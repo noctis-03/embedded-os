@@ -32,11 +32,12 @@
   .join { margin: 0; }
   .card h2 { margin: 0; font-size: 17px; }
   .cardhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
-  .devices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .dev { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 12px 14px; background: #F1EFEA; min-width: 0; }
-  .dev .r { font-size: 12px; font-weight: 700; color: #3F3F46; }
-  .dev b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dev small { font-size: 12px; color: #52525B; }
+  .devcard { flex: 0 0 360px; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
+  .devices { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dev { display: flex; flex-direction: column; justify-content: center; gap: 6px; border-radius: 16px; padding: 14px 18px; background: #F1EFEA; min-width: 0; }
+  .dev .r { font-size: 13px; font-weight: 700; color: #3F3F46; }
+  .dev b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev small { font-size: 13px; color: #52525B; }
   .dev.resident { background: #F4F7FE; } .dev.resident .r { color: #1B3FA6; }
   .dev.visitor { background: #FDF0E6; } .dev.visitor .r { color: #9A4A0E; }
   .dev.wait { background: transparent; border: 1.5px dashed #D4D2CC; justify-content: center; font-size: 14px; color: #52525B; }
@@ -88,7 +89,7 @@
   </section>
 
   <div class="main">
-    <section class="card">
+    <section class="card devcard">
       <div class="cardhead"><h2 id="devTitle">참여한 기기</h2><span class="muted">5초마다 확인</span></div>
       <div class="devices" id="devices"><div class="dev wait">다음 기기를 기다리는 중…</div></div>
     </section>
