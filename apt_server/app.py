@@ -84,7 +84,21 @@ def show_invite(invite_id):
     if invite is None:
         abort(404)
     link = url_for("visitor_page", invite_id=invite_id, _external=True)
-    return render_template("invite.html", invite=invite, link=link)
+    return render_template("invite.html", invite=invite, link=reachable(link))
+
+
+def reachable(link: str) -> str:
+    """Pi 화면에서 관리 화면을 열면 링크가 localhost로 만들어진다.
+    방문자 폰에서 열 수 있게 Pi의 네트워크 주소로 바꾼다."""
+    from urllib.parse import urlsplit, urlunsplit
+    from apt_server.certs import preferred_ip
+    parts = urlsplit(link)
+    if parts.hostname in ("localhost", "127.0.0.1"):
+        ip = preferred_ip()
+        if ip:
+            netloc = ip + (f":{parts.port}" if parts.port else "")
+            return urlunsplit(parts._replace(netloc=netloc))
+    return link
 
 
 @app.post("/parcels/revoke")

@@ -9,6 +9,7 @@ import datetime as dt
 import ipaddress
 import os
 import socket
+import subprocess
 from pathlib import Path
 
 from cryptography import x509
@@ -22,8 +23,11 @@ KEY_PATH = CERT_DIR / "key.pem"
 HOSTNAMES = ["ai-fusion.local", "localhost"]
 
 
-def local_ip() -> str | None:
-    """이 기기의 네트워크 IP (실제로 패킷을 보내지는 않음)."""
+HOTSPOT_IP = "10.42.0.1"      # 라즈베리파이 핫스팟(NetworkManager)의 기본 주소
+
+
+def _route_ip() -> str | None:
+    """인터넷 쪽으로 나가는 IP (실제로 패킷을 보내지는 않음). 인터넷이 없으면 None."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("8.8.8.8", 80))
@@ -32,12 +36,34 @@ def local_ip() -> str | None:
         return None
 
 
+def local_ips() -> list[str]:
+    """이 기기의 IPv4 주소 전부 (핫스팟처럼 인터넷이 없는 네트워크 포함)."""
+    found = []
+    try:
+        out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=2).stdout
+        found += [ip for ip in out.split() if ":" not in ip]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    route = _route_ip()
+    if route:
+        found.append(route)
+    result = []
+    for ip in found:
+        if not ip.startswith("127.") and ip not in result:
+            result.append(ip)
+    return result
+
+
+def preferred_ip() -> str | None:
+    """다른 기기가 접속할 때 쓸 주소: 핫스팟이 켜져 있으면 핫스팟 주소."""
+    ips = local_ips()
+    if HOTSPOT_IP in ips:
+        return HOTSPOT_IP
+    return ips[0] if ips else None
+
+
 def _wanted_ips() -> list[str]:
-    ips = ["127.0.0.1"]
-    ip = local_ip()
-    if ip and ip not in ips:
-        ips.append(ip)
-    return ips
+    return ["127.0.0.1"] + local_ips()
 
 
 def _cert_covers(ips) -> bool:

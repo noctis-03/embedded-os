@@ -52,6 +52,21 @@ python3 run.py --kiosk       # Pi: 로비폰 화면을 전체 화면으로 (시�
 
 로비폰 화면 위쪽 **네트워크 차단** 버튼을 누르면 로비폰이 서버와 끊긴 것처럼 동작한다 (오프라인 시연).
 
+### 시연 당일 (Pi 단독, 핫스팟)
+
+Pi에 모니터(HDMI)·카메라를 연결하고, Pi 화면의 터미널에서:
+```
+cd ~/embedded-os && source .venv/bin/activate   # venv를 쓰는 경우
+python3 run.py --camera --kiosk --hotspot
+```
+- Pi가 와이파이 `DEADLOCK-DEMO` (비밀번호 `deadlock1234`)를 만든다. 바꾸려면 `--ssid 이름 --wifi-password 비번`.
+- 터미널에 **와이파이 QR**과 **관리 화면 QR**이 찍힌다 → 폰으로 찍으면 연결·접속.
+- 폰에서 `https://10.42.0.1:5000` = 입주민(관리) 화면. 여기서 만든 초대 링크도 `10.42.0.1`로 나오므로 방문자 폰에서 바로 열린다.
+- 모니터에는 로비폰 화면이 전체 화면으로 뜬다. 테스트 패널은 노트북·폰에서 `http://10.42.0.1:8100`.
+- 핫스팟을 켜면 와이파이로 연결한 Connect·SSH는 끊긴다 → 반드시 **Pi 모니터+키보드**에서 실행.
+- 끝나면 `sudo nmcli connection down Hotspot` (집 와이파이로 돌아감).
+- 핫스팟이 안 켜지면 `sudo raspi-config` → Localisation → WLAN Country → KR.
+
 **프로그램을 따로 켜고 싶을 때** (디버깅용)
 ```
 python3 -m apt_server.app                         # 단지 서버

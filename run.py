@@ -3,6 +3,7 @@
     python3 run.py              # 개발 컴퓨터(WSL)·Pi: 서버 + 로비폰 + 테스트 패널, 브라우저 자동 열기
     python3 run.py --camera     # Pi: 카메라로 QR 읽기 + 부품(GPIO) 제어 (테스트 패널도 함께)
     python3 run.py --kiosk      # Pi: 로비폰 화면을 전체 화면으로 (시연용)
+    python3 run.py --camera --kiosk --hotspot   # 시연 당일: Pi가 와이파이를 직접 만든다
 
 처음 실행하면 택배사 키와 HTTPS 인증서를 자동으로 만든다. 끄려면 Ctrl+C.
 """
@@ -71,6 +72,38 @@ def open_kiosk(url: str) -> None:
     open_browser(url)
 
 
+def start_hotspot(ssid: str, password: str) -> str | None:
+    """Pi의 와이파이를 핫스팟으로 바꾼다. 성공하면 Pi 주소(보통 10.42.0.1)를 돌려준다."""
+    from apt_server.certs import HOTSPOT_IP, local_ips
+    if not shutil.which("nmcli"):
+        print("nmcli가 없어서 핫스팟을 켤 수 없어요 (Pi에서만 됩니다)")
+        return None
+    print(f"핫스팟 켜는 중… (와이파이로 연결한 SSH·Connect는 끊겨요)")
+    result = subprocess.run(["sudo", "nmcli", "device", "wifi", "hotspot", "ifname", "wlan0",
+                             "con-name", "Hotspot", "ssid", ssid, "password", password],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        print("핫스팟을 켜지 못했어요:", (result.stderr or result.stdout).strip())
+        print("  → sudo raspi-config 에서 WLAN Country를 KR로 설정했는지 확인하세요")
+        return None
+    for _ in range(20):                            # 주소가 붙을 때까지 잠깐 기다린다
+        if HOTSPOT_IP in local_ips():
+            return HOTSPOT_IP
+        time.sleep(0.5)
+    ips = local_ips()
+    return ips[0] if ips else None
+
+
+def print_qr(text: str) -> None:
+    try:
+        import qrcode
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(text)
+        qr.print_ascii(invert=True)
+    except Exception:
+        pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="QR 출입 시스템 한 번에 실행")
     parser.add_argument("--camera", action="store_true", help="카메라로 QR 읽기 (Pi)")
@@ -78,7 +111,12 @@ def main() -> None:
     parser.add_argument("--kiosk", action="store_true", help="로비폰 화면을 전체 화면으로 열기 (Pi)")
     parser.add_argument("--no-browser", action="store_true", help="브라우저 자동으로 열지 않기")
     parser.add_argument("--no-panel", action="store_true", help="테스트 패널 끄기")
+    parser.add_argument("--hotspot", action="store_true", help="Pi가 와이파이(핫스팟)를 직접 만든다 (시연용)")
+    parser.add_argument("--ssid", default="DEADLOCK-DEMO", help="핫스팟 이름")
+    parser.add_argument("--wifi-password", default="deadlock1234", help="핫스팟 비밀번호 (8자 이상)")
     args = parser.parse_args()
+    if args.hotspot and len(args.wifi_password) < 8:
+        parser.error("핫스팟 비밀번호는 8자 이상이어야 해요")
 
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
@@ -89,7 +127,8 @@ def main() -> None:
     from lobby import config
     if ensure_courier_key("CJ"):
         print("택배사(CJ) 키를 새로 만들었어요")
-    ensure_cert()
+    pi_ip = start_hotspot(args.ssid, args.wifi_password) if args.hotspot else None
+    ensure_cert()                                  # 핫스팟 주소까지 들어간 인증서
 
     procs = []
     try:
@@ -119,8 +158,23 @@ def main() -> None:
         print("  관리 화면       https://localhost:5000")
         if not args.no_panel:
             print(f"  테스트 패널     {panel_url}   ← 버튼으로 QR 보내기")
-        print("  다른 기기에서는 localhost 대신 Pi 주소(ai-fusion.local 또는 IP)")
-        print("=" * 60 + "\n")
+        if pi_ip:
+            print("-" * 60)
+            print(f"  와이파이  {args.ssid}   비밀번호  {args.wifi_password}")
+            print(f"  폰·노트북에서 → 관리(입주민) https://{pi_ip}:5000")
+            print(f"                  로비폰 화면   http://{pi_ip}:{config.WEB_PORT}")
+            if not args.no_panel:
+                print(f"                  테스트 패널   http://{pi_ip}:8100")
+            print("  (처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속)")
+            print("  핫스팟 끄기: sudo nmcli connection down Hotspot")
+            print("=" * 60)
+            print("\n[1] 폰 카메라로 찍으면 와이파이 연결")
+            print_qr(f"WIFI:T:WPA;S:{args.ssid};P:{args.wifi_password};;")
+            print(f"[2] 연결 후 찍으면 관리 화면")
+            print_qr(f"https://{pi_ip}:5000")
+        else:
+            print("  다른 기기에서는 localhost 대신 Pi 주소(ai-fusion.local 또는 IP)")
+            print("=" * 60 + "\n")
 
         if args.kiosk:
             open_kiosk(lobby_url)
