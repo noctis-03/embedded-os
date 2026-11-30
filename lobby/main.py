@@ -26,8 +26,10 @@ from common.tokens import (
 from common.visitor_token import VISITOR_PREFIX
 from lobby import config
 from lobby.hardware import Hardware
+from lobby.messages import friendly
 from lobby.server_client import AptClient, ServerDown
 from lobby.store import Store
+from lobby.ui_state import UIState
 
 
 def make_client() -> AptClient:
@@ -37,12 +39,13 @@ def make_client() -> AptClient:
 
 class Lobby:
     def __init__(self, store: Store, client: AptClient, trusted_keys: dict, hardware=None,
-                 wake: threading.Event | None = None):
+                 wake: threading.Event | None = None, ui: UIState | None = None):
         self.store = store
         self.client = client
         self.trusted_keys = trusted_keys
         self.hardware = hardware
         self.wake = wake          # 판정 직후 동기화 스레드를 깨워 기록을 바로 서버로 보낸다
+        self.ui = ui              # 로비폰 화면 상태 (없으면 화면 없이 동작)
 
     # ----- 판정 -----
     def decide(self, text: str, now: dt.datetime):
@@ -85,22 +88,36 @@ class Lobby:
 
     # ----- 처리 -----
     def handle(self, text: str, decode_seconds: float = 0.0):
+        started = time.monotonic()
+        if self.ui:
+            self.ui.update(status="checking")
         if self.hardware:
             self.hardware.processing()
         allowed, kind, reason, label = self.decide(text, dt.datetime.now())
+        title, explain = friendly(reason, allowed, config.LOBBY_DONG)
         self.store.log(kind, allowed, reason, label or text[:60])
         if self.wake:
             self.wake.set()
         print(f"[{dt.datetime.now():%H:%M:%S}] {'허용' if allowed else '거부'} - {reason}"
               + (f" | {label}" if label else "")
               + (f" (인식 {decode_seconds:.2f}초)" if decode_seconds else ""))
+        show_seconds = config.DOOR_OPEN_SECONDS if allowed else config.DENIED_SHOW_SECONDS
+        if self.ui:
+            time.sleep(max(0.0, config.CHECKING_MIN_SECONDS - (time.monotonic() - started)))
+            self.ui.update(status="allowed" if allowed else "denied", kind=kind, title=title,
+                           explain=explain, label=label, reason=reason,
+                           until=time.time() + show_seconds, duration=show_seconds)
+        shown_at = time.monotonic()
         if self.hardware:
             if allowed:
-                self.hardware.show("문이 열립니다", label)
+                self.hardware.show(title, label)
                 self.hardware.allow(config.DOOR_OPEN_SECONDS)
             else:
-                self.hardware.show("출입 거부", reason)
+                self.hardware.show(title, explain or reason)
                 self.hardware.reject()
+        if self.ui:
+            time.sleep(max(0.0, show_seconds - (time.monotonic() - shown_at)))
+            self.ui.update(status="idle")
         return allowed, reason
 
 
@@ -133,11 +150,12 @@ def sync_once(store: Store, client: AptClient) -> int:
 
 
 def sync_loop(stop: threading.Event, wake: threading.Event) -> None:
+    """주기적으로 서버 연결을 확인하고 (화면의 온라인 표시), 밀린 기록을 올린다."""
     store, client = Store(config.DB_PATH), make_client()      # 스레드 전용 연결
     while not stop.is_set():
         wake.wait(config.SYNC_INTERVAL_SECONDS)
         wake.clear()
-        if not stop.is_set():
+        if not stop.is_set() and client.health():
             sync_once(store, client)
 
 
@@ -155,29 +173,40 @@ def main() -> None:
     parser.add_argument("--input", choices=["camera", "stdin"], default="camera",
                         help="QR 입력 방식 (기본: camera)")
     parser.add_argument("--camera", choices=["picamera2", "usb"], help="카메라 종류 덮어쓰기")
+    parser.add_argument("--no-web", action="store_true", help="로비폰 화면(웹) 끄기")
     args = parser.parse_args()
     if args.no_gpio:
         config.USE_GPIO = False
 
     trusted_keys = load_trusted_keys(config.TRUSTED_KEYS_DIR)
     print(f"허용 택배사: {', '.join(trusted_keys) or '없음 (python3 -m courier_server.keygen CJ)'}")
+    ui = None
+    if not args.no_web:
+        from lobby import web
+        ui = UIState(config.LOBBY_ID)
+        AptClient.on_status = lambda online: ui.update(online=online and not AptClient.blocked)
+        web.start(ui, config.WEB_PORT)
+        print(f"로비폰 화면: http://localhost:{config.WEB_PORT}  (다른 기기: http://<Pi 주소>:{config.WEB_PORT})")
+
     store, client = Store(config.DB_PATH), make_client()
-    try:
-        client._post("/api/log", {"lobby_id": config.LOBBY_ID, "kind": "system",
-                                  "allowed": True, "reason": "로비폰 시작"})
+    if client.health():
         print(f"단지 서버 연결됨: {config.APT_SERVER_URL}")
-    except ServerDown:
+        client.log("system", True, "로비폰 시작")
+    else:
         print("단지 서버에 연결할 수 없어요 → 오프라인 모드 (택배 QR만 허용)")
 
     stop, wake = threading.Event(), threading.Event()
-    lobby = Lobby(store, client, trusted_keys, Hardware(config), wake)
+    lobby = Lobby(store, client, trusted_keys, Hardware(config), wake, ui)
     threading.Thread(target=sync_loop, args=(stop, wake), daemon=True).start()
 
     if args.input == "stdin":
         codes = stdin_codes()
     else:
         from lobby.scanner import iter_qr_codes
-        codes = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX)
+        if ui:
+            ui.update(camera=True)
+        codes = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX,
+                              on_frame=ui.set_frame if ui else None)
         print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
 
     last_seen = {}

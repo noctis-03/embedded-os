@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ lobby }} · 로비폰</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0F1115; overflow: hidden; }
+  body { font-family: "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #F4F5F7; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1024px; height: 600px; transform-origin: center; display: flex; flex-direction: column; background: #0F1115; }
+  header { height: 64px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #262A33; flex: none; }
+  .lobby { font-size: 20px; font-weight: 700; }
+  .right { display: flex; align-items: center; gap: 16px; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 15px; font-weight: 500; background: #12301F; color: #86EFAC; }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #22C55E; }
+  .offline .pill { background: #3A2A0A; color: #FCD34D; }
+  .offline .pill .dot { background: #F59E0B; }
+  #clock { font-size: 18px; font-weight: 500; color: #C9CED6; min-width: 48px; }
+  #netbtn { font: inherit; font-size: 13px; color: #9AA1AC; background: transparent; border: 1px solid #3A3F4A; border-radius: 8px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+  #netbtn[aria-pressed="true"] { color: #FDE68A; background: #3A2A0A; border-color: #F59E0B; }
+  main { flex: 1; box-sizing: border-box; display: none; }
+  main.on { display: flex; }
+  h1 { margin: 0; font-weight: 700; }
+  p { margin: 0; }
+  .muted { color: #9AA1AC; }
+
+  /* 대기 */
+  #idle { padding: 24px 36px; flex-direction: column; gap: 20px; justify-content: center; }
+  .banner { display: none; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px; background: #3A2A0A; color: #FDE68A; font-size: 17px; }
+  .offline .banner { display: flex; }
+  .row { display: flex; gap: 40px; align-items: center; }
+  .cam { width: 400px; height: 400px; flex: none; border-radius: 20px; background: #1A1D23; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .offline .cam { width: 360px; height: 360px; }
+  .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  .cam.live img { display: block; }
+  .cam.live .placeholder { display: none; }
+  .cam .corners { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cam .corners g { stroke: #3B82F6; }
+  .offline .cam .corners g { stroke: #F59E0B; }
+  .cam .caption { position: absolute; bottom: 18px; font-size: 13px; color: #6B7280; }
+  .texts { flex: 1; display: flex; flex-direction: column; gap: 26px; }
+  .texts h1 { font-size: 44px; line-height: 1.25; }
+  .offline .texts h1 { font-size: 40px; }
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .card { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 14px; background: #1A1D23; }
+  .card b { display: block; font-size: 18px; font-weight: 500; }
+  .card span { display: block; font-size: 15px; color: #9AA1AC; margin-top: 2px; }
+  .offline .card.visitor { background: #15171C; border: 1px dashed #3A3F4A; }
+  .offline .card.visitor b { color: #9AA1AC; }
+  body:not(.offline) .only-offline, .offline .only-online { display: none !important; }
+  .offline .card.visitor svg { stroke: #6B7280; }
+
+  /* 확인 중 */
+  #checking { flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+  #checking h1 { font-size: 44px; }
+  .spin { animation: spin 1s linear infinite; transform-origin: 60px 60px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; gap: 12px; }
+  .steps li { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 12px; background: #1A1D23; font-size: 17px; }
+  .steps li.now { background: #2A2312; border: 1px solid #F59E0B; color: #FDE68A; }
+
+  /* 허용 · 거부 */
+  #allowed, #denied { flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #FFFFFF; padding: 32px 36px; }
+  #allowed { background: #15803D; gap: 22px; }
+  #denied { background: #B91C1C; gap: 18px; }
+  #allowed h1 { font-size: 56px; line-height: 1.2; }
+  #denied h1 { font-size: 52px; line-height: 1.2; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 999px; background: #0F5E2D; font-size: 24px; font-weight: 500; }
+  .bar { width: 420px; height: 10px; border-radius: 999px; background: #0F5E2D; overflow: hidden; }
+  .bar div { height: 100%; width: 100%; background: #FFFFFF; border-radius: 999px; }
+  .small-green { font-size: 17px; color: #DCFCE7; }
+  .tiny-green { font-size: 14px; color: #DCFCE7; }
+  #d-title { font-size: 30px; font-weight: 700; }
+  #d-explain { max-width: 640px; font-size: 19px; line-height: 1.5; color: #FEE2E2; }
+  .chip { padding: 8px 16px; border-radius: 10px; background: #8F1515; font-size: 14px; color: #FEE2E2; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div class="lobby" id="lobby">{{ lobby }}</div>
+    <div class="right">
+      <div class="pill"><span class="dot"></span><span id="net">연결 확인 중</span></div>
+      <div id="clock"></div>
+      <button type="button" id="netbtn" aria-pressed="false">네트워크 차단</button>
+    </div>
+  </header>
+
+  <main id="idle" class="on">
+    <div class="banner" role="status">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18v.01"></path></svg>
+      단지 서버에 연결할 수 없어요. 택배 QR은 이 기기에서 직접 확인하고, 연결되면 기록을 올려요.
+    </div>
+    <div class="row">
+      <div class="cam" id="cam">
+        <img id="camimg" alt="카메라 미리보기">
+        <svg class="corners" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke-width="6" stroke-linecap="round">
+            <path d="M70 120V70h50"></path><path d="M280 70h50v50"></path>
+            <path d="M330 280v50h-50"></path><path d="M120 330H70v-50"></path>
+          </g>
+        </svg>
+        <svg class="placeholder" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#4B5260" stroke-width="1.5" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4z"></path>
+        </svg>
+        <div class="caption placeholder">카메라 미리보기</div>
+      </div>
+      <div class="texts">
+        <div>
+          <h1><span class="only-online">QR을</span><span class="only-offline">택배 QR을</span><br>카메라에 보여 주세요</h1>
+          <p class="muted only-online" style="font-size:19px;margin-top:12px">비밀번호 없이 QR 하나로 들어올 수 있어요.</p>
+        </div>
+        <div class="cards">
+          <div class="card visitor">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+            <div>
+              <b><span class="only-online">방문자</span><span class="only-offline">방문자 · 지금은 사용할 수 없어요</span></b>
+              <span><span class="only-online">거주자에게 받은 링크의 QR · 30초마다 바뀌어요</span><span class="only-offline">서버 확인이 필요해요. 방문할 세대에 연락해 주세요</span></span>
+            </div>
+          </div>
+          <div class="card">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg>
+            <div>
+              <b><span class="only-online">택배</span><span class="only-offline">택배 · 사용 가능</span></b>
+              <span><span class="only-online">택배기사 단말에 표시된 QR</span><span class="only-offline">택배사 서명과 배송 시간을 이 기기에서 확인해요</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="checking">
+    <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="확인 진행 중">
+      <circle cx="60" cy="60" r="50" fill="none" stroke="#2A2E37" stroke-width="10"></circle>
+      <path class="spin" d="M60 10a50 50 0 0 1 50 50" fill="none" stroke="#F59E0B" stroke-width="10" stroke-linecap="round"></path>
+    </svg>
+    <h1>확인 중이에요</h1>
+    <ol class="steps">
+      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>QR 인식</li>
+      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>서명 확인</li>
+      <li class="now"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-dasharray="4 4"></circle></svg>출입 권한 확인</li>
+    </ol>
+    <p class="muted" style="font-size:17px">잠시만 그대로 기다려 주세요</p>
+  </main>
+
+  <main id="allowed" role="status">
+    <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="허용">
+      <circle cx="56" cy="56" r="56" fill="#FFFFFF"></circle>
+      <path d="M32 58l16 16 32-34" fill="none" stroke="#15803D" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+    <h1 id="a-title">문이 열렸어요</h1>
+    <div class="who">
+      <svg id="ico-parcel" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg>
+      <svg id="ico-visitor" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+      <span id="a-label"></span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+      <div class="bar"><div id="a-bar"></div></div>
+      <div class="small-green" id="a-left"></div>
+    </div>
+    <div class="tiny-green" id="a-reason"></div>
+  </main>
+
+  <main id="denied" role="alert">
+    <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="거부">
+      <circle cx="52" cy="52" r="52" fill="#FFFFFF"></circle>
+      <path d="M36 36l32 32M68 36L36 68" fill="none" stroke="#B91C1C" stroke-width="10" stroke-linecap="round"></path>
+    </svg>
+    <h1>들어갈 수 없어요</h1>
+    <div id="d-title"></div>
+    <p id="d-explain"></p>
+    <div class="chip" id="d-reason"></div>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let st = { status: "idle", online: false, blocked: false };
+let skew = 0;   // 서버 시각 - 이 브라우저 시각 (ms)
+
+function fit() {
+  const s = Math.min(innerWidth / 1024, innerHeight / 600);
+  $("stage").style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+
+function render() {
+  const offline = !st.online || st.blocked;
+  document.body.classList.toggle("offline", offline);
+  $("net").textContent = offline ? "오프라인" : "온라인";
+  $("netbtn").textContent = st.blocked ? "네트워크 차단됨" : "네트워크 차단";
+  $("netbtn").setAttribute("aria-pressed", String(!!st.blocked));
+  $("lobby").textContent = st.lobby || $("lobby").textContent;
+
+  for (const id of ["idle", "checking", "allowed", "denied"]) {
+    $(id).classList.toggle("on", st.status === id);
+  }
+  $("cam").classList.toggle("live", !!st.camera);
+  if (st.camera && !$("camimg").getAttribute("src")) $("camimg").src = "/camera.mjpg";
+
+  const parcel = st.kind === "parcel";
+  $("ico-parcel").style.display = parcel ? "" : "none";
+  $("ico-visitor").style.display = parcel ? "none" : "";
+  $("a-title").textContent = st.title || "문이 열렸어요";
+  $("a-label").textContent = st.label || "";
+  $("a-reason").textContent = st.reason || "";
+  $("d-title").textContent = st.title || "";
+  $("d-explain").textContent = st.explain || "";
+  $("d-reason").textContent = st.reason ? "사유: " + st.reason : "";
+}
+
+function tick() {
+  const now = new Date(Date.now() + skew);
+  $("clock").textContent = now.toTimeString().slice(0, 5);
+  if (st.status === "allowed" && st.duration) {
+    const left = Math.max(0, st.until * 1000 - now.getTime()) / 1000;
+    $("a-bar").style.width = (100 * left / st.duration) + "%";
+    $("a-left").textContent = `${Math.ceil(left)}초 후 닫혀요`;
+  }
+}
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onmessage = (event) => {
+    st = JSON.parse(event.data);
+    skew = st.now * 1000 - Date.now();
+    render();
+  };
+  es.onerror = () => { $("net").textContent = "로비폰 연결 끊김"; };
+}
+
+$("netbtn").addEventListener("click", () => {
+  fetch("/api/network", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ blocked: !st.blocked }),
+  });
+});
+
+addEventListener("resize", fit);
+fit();
+render();
+tick();
+setInterval(tick, 100);
+connect();
+</script>
+</body>
+</html>

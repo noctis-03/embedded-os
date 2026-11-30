@@ -33,4 +33,9 @@ LOBBY_ID = "101동 로비"
 # 서버를 다른 컴퓨터로 옮기면 이 주소만 바꾸면 된다. None이면 항상 오프라인.
 APT_SERVER_URL = "https://127.0.0.1:5000"
 SERVER_TIMEOUT_SECONDS = 1.5
-SYNC_INTERVAL_SECONDS = 10   # 오프라인 기록을 서버로 올려 보는 주기
+SYNC_INTERVAL_SECONDS = 3    # 서버 연결 확인 + 오프라인 기록 올리기 주기
+
+# 로비폰 화면 (웹). Pi 모니터에서 http://localhost:8000 을 전체 화면으로 연다.
+WEB_PORT = 8000
+CHECKING_MIN_SECONDS = 0.5   # '확인 중' 화면을 최소한 보여 주는 시간
+DENIED_SHOW_SECONDS = 4      # 거부 화면을 보여 주는 시간

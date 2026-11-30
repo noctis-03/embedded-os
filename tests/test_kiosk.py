@@ -1,0 +1,130 @@
+"""로비폰 화면 테스트: 사유 문구, 화면 상태 변화, 웹 경로, 네트워크 차단 스위치."""
+import datetime as dt
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from apt_server.app import app as apt_app
+from common.tokens import make_parcel_token
+from lobby import config
+from lobby.main import Lobby
+from lobby.messages import friendly
+from lobby.server_client import AptClient, ServerDown
+from lobby.store import Store
+from lobby.ui_state import UIState
+from lobby.web import create_app
+from tests.test_system import TestClient
+
+
+class MessagesTest(unittest.TestCase):
+    def test_known_reasons(self):
+        self.assertEqual(friendly("만료된 QR (캡처 의심)", False)[0], "이 QR은 만료됐어요")
+        self.assertEqual(friendly("이미 사용된 QR (102동 로비)", False)[0], "이미 사용된 QR이에요")
+        self.assertEqual(friendly("서명 불일치 (위조 의심)", False)[0], "확인할 수 없는 QR이에요")
+        self.assertIn("102동", friendly("다른 동(101동) 택배", False, "102")[1])
+        self.assertEqual(friendly("택배 QR 확인 (온라인)", True), ("문이 열렸어요", ""))
+
+    def test_unknown_reason_falls_back(self):
+        self.assertEqual(friendly("처음 보는 사유", False), ("들어갈 수 없어요", "처음 보는 사유"))
+
+
+class UIStateTest(unittest.TestCase):
+    def test_wait_change_wakes_on_update(self):
+        state = UIState("101동 로비")
+        version, _ = state.snapshot()
+        threading.Timer(0.05, lambda: state.update(status="checking")).start()
+        new_version, data = state.wait_change(version, timeout=2)
+        self.assertGreater(new_version, version)
+        self.assertEqual(data["status"], "checking")
+
+    def test_same_value_does_not_bump_version(self):
+        state = UIState("x")
+        state.update(online=True)
+        version, _ = state.snapshot()
+        state.update(online=True)
+        self.assertEqual(state.snapshot()[0], version)
+
+
+class KioskFlowTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        apt_app.config["DB_PATH"] = Path(self.tmp.name) / "apt.db"
+        self.client = TestClient(apt_app.test_client())
+        self.store = Store(Path(self.tmp.name) / "lobby.db")
+        self.courier = Ed25519PrivateKey.generate()
+        self.ui = UIState(config.LOBBY_ID)
+        self.lobby = Lobby(self.store, self.client, {"CJ": self.courier.public_key()}, ui=self.ui)
+        self.updates = []           # 화면 상태 변경 기록
+        original = self.ui.update
+
+        def record(**changes):
+            self.updates.append(changes)
+            original(**changes)
+        self.ui.update = record
+        patcher = mock.patch.multiple(config, CHECKING_MIN_SECONDS=0, DOOR_OPEN_SECONDS=0,
+                                      DENIED_SHOW_SECONDS=0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        self.store.db.close()
+        self.tmp.cleanup()
+
+    def parcel(self, invoice):
+        return make_parcel_token(self.courier, "CJ", "101", "1203",
+                                 dt.date.today().isoformat(), "00:00-23:59", invoice)
+
+    def statuses(self):
+        return [u["status"] for u in self.updates if "status" in u]
+
+    def test_allowed_screen_sequence(self):
+        self.lobby.handle(self.parcel("1"))
+        self.assertEqual(self.statuses(), ["checking", "allowed", "idle"])
+        allowed = next(u for u in self.updates if u.get("status") == "allowed")
+        self.assertEqual(allowed["label"], "101동 1203호 택배")
+
+    def test_denied_screen_shows_friendly_text(self):
+        self.lobby.handle("hello")
+        self.assertEqual(self.statuses(), ["checking", "denied", "idle"])
+        denied = next(u for u in self.updates if u.get("status") == "denied")
+        self.assertEqual(denied["title"], "출입용 QR이 아니에요")
+        self.assertEqual(denied["reason"], "알 수 없는 QR")
+
+
+class KioskWebTest(unittest.TestCase):
+    def setUp(self):
+        self.state = UIState("101동 로비")
+        self.web = create_app(self.state).test_client()
+        self.addCleanup(setattr, AptClient, "blocked", False)
+
+    def test_page_and_state(self):
+        page = self.web.get("/").get_data(as_text=True)
+        self.assertIn("101동 로비", page)
+        self.assertIn("EventSource", page)
+        self.assertEqual(self.web.get("/api/state").get_json()["status"], "idle")
+
+    def test_network_toggle_blocks_client(self):
+        res = self.web.post("/api/network", json={"blocked": True}).get_json()
+        self.assertTrue(res["blocked"])
+        self.assertTrue(self.state.data["blocked"])
+        client = AptClient("https://127.0.0.1:1", "x", "101")
+        with self.assertRaises(ServerDown):
+            client.verify_visitor("V1.a.1.b")
+        self.web.post("/api/network", json={"blocked": False})
+        self.assertFalse(AptClient.blocked)
+
+    def test_events_stream_sends_state(self):
+        response = self.web.get("/events", buffered=False)
+        first = next(response.response).decode()
+        response.close()
+        self.assertTrue(first.startswith("data: "))
+        self.assertEqual(json.loads(first[6:])["lobby"], "101동 로비")
+
+
+if __name__ == "__main__":
+    unittest.main()

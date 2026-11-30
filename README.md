@@ -4,7 +4,7 @@
 
 | 폴더 | 역할 | 실제 구조 |
 |---|---|---|
-| `lobby/` | 로비폰: QR 인식·검증, 문 제어, 오프라인 기록·동기화 | 공동현관 단말 |
+| `lobby/` | 로비폰: QR 인식·검증, 문 제어, 로비폰 화면(웹), 오프라인 기록·동기화 | 공동현관 단말 |
 | `apt_server/` | 단지 서버: 방문자 초대·기기 등록, 토큰 상태, 출입 기록 화면 | 관리사무소 서버 |
 | `courier_server/` | 택배사 서버: 택배 QR 서명·발급 (개인키 보관) | 택배회사 서버 |
 | `common/` | QR 토큰 형식·서명·검증 공통 코드 | — |
@@ -15,14 +15,16 @@
 
 ```
 sudo apt install -y python3-cryptography python3-qrcode python3-pil python3-opencv \
-    python3-picamera2 python3-gpiozero python3-flask python3-requests libzbar0t64
+    python3-picamera2 python3-gpiozero python3-flask python3-requests libzbar0t64 fonts-noto-cjk
 pip install --break-system-packages pyzbar
 ```
+
+`fonts-noto-cjk`는 로비폰 화면의 한글 글꼴이다 (인터넷 없이도 한글이 보이게).
 
 모든 명령은 이 폴더(`qr-entry`) 안에서 실행한다.
 
 ```
-python3 -m unittest -v                 # 자동 테스트 18개 통과 확인
+python3 -m unittest -v                 # 자동 테스트 27개 통과 확인
 python3 -m courier_server.keygen CJ    # 택배사 키 (한 번만)
 bash apt_server/make_cert.sh           # 단지 서버 HTTPS 인증서 (한 번만, IP가 바뀌면 다시)
 ```
@@ -42,6 +44,17 @@ python3 -m lobby.main --input stdin --no-gpio   # 카메라·부품 없이: QR �
 python3 -m lobby.main --no-gpio                 # 카메라로 읽기, 결과는 화면에만
 python3 -m lobby.main                           # 카메라 + 릴레이·신호등·부저
 ```
+
+**로비폰 화면**
+
+로비폰을 실행하면 화면(웹)도 함께 켜진다.
+- Pi 모니터: `chromium --kiosk http://localhost:8000` (전체 화면, 끄기는 Alt+F4)
+- 노트북·폰 (시연용): `http://ai-fusion.local:8000` 또는 `http://<Pi IP>:8000`
+- WSL에서 개발할 때: 윈도우 브라우저로 `http://localhost:8000`
+
+화면 상태: 대기 → 확인 중 → 허용(초록) 또는 거부(빨강, 이유 표시) → 대기.
+위쪽 **네트워크 차단** 버튼을 누르면 로비폰이 서버와 끊긴 것처럼 동작한다 (오프라인 시연).
+화면 없이 실행하려면 `--no-web`.
 
 ## 3. 시험해 볼 시나리오
 
@@ -63,9 +76,9 @@ python3 -m courier_server.issue --dong 101 --ho 1203
 5. QR을 캡처해 두었다가 1분 뒤 사용 → 만료된 QR (캡처 의심)
 
 **오프라인 검증**
-1. 단지 서버 터미널에서 Ctrl+C (서버 중지 = 네트워크 장애 재현)
+1. 로비폰 화면의 **네트워크 차단** 버튼을 누른다 (또는 단지 서버 터미널에서 Ctrl+C)
 2. 택배 QR → 허용 (오프라인), 방문자 QR → 서버 연결 안 됨
-3. 서버 다시 실행 → 10초 안에 로비폰이 오프라인 기록을 서버로 동기화, 관리 화면에 표시
+3. 버튼을 다시 누르거나 서버를 다시 실행 → 몇 초 안에 오프라인 기록이 서버로 동기화되어 관리 화면에 표시
 4. 오프라인 동안 같은 택배 QR이 다른 곳에서 쓰였다면 "중복 사용 경고"
 
 ## 핀 (BCM, 보고서 2.1과 동일)
