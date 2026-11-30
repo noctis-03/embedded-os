@@ -1,0 +1,94 @@
+{% extends "resident_base.html" %}
+{% block title %}택배기사 단말{% endblock %}
+{% block head %}
+{{ super() }}
+<style>
+  .epaper { background: #fff; border: 2px solid #1c1917; border-radius: 10px; padding: 16px; text-align: center; }
+  .epaper .addr { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+  .epaper .meta { font-size: 14px; color: #44403c; margin-top: 2px; }
+  .epaper img { width: 100%; max-width: 280px; image-rendering: pixelated; margin: 10px 0 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .error { color: #b91c1c; font-size: 14px; text-align: center; min-height: 1.2em; margin: 8px 0 0; }
+  .inv .actions button.again { background: #f5f5f4; color: #1c1917; border: 0; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="top"><h1>택배기사 단말</h1><span class="unit">CJ대한통운</span></div>
+
+<section id="formBox">
+  <form id="form">
+    <div class="grid2">
+      <label class="field"><span>동</span><input name="dong" value="101" inputmode="numeric" maxlength="4" required></label>
+      <label class="field"><span>호</span><input name="ho" value="1203" inputmode="numeric" maxlength="5" required></label>
+    </div>
+    <div class="field"><span>배송 시간</span>
+      <div class="chips">
+        <input type="radio" name="window" id="w2" value="now2h" checked><label for="w2">지금부터 2시간</label>
+        <input type="radio" name="window" id="wt" value="today"><label for="wt">오늘 하루</label>
+      </div>
+    </div>
+    <button class="big primary">배송 QR 받기</button>
+    <p class="error" id="error"></p>
+  </form>
+</section>
+
+<section id="qrBox" style="display:none">
+  <div class="epaper">
+    <div class="addr" id="addr"></div>
+    <div class="meta" id="meta"></div>
+    <img id="qr" alt="택배 QR">
+    <div class="meta">로비폰 카메라에 보여 주세요 · 공동현관까지만 열려요</div>
+  </div>
+  <button class="big ghost" id="next" style="margin-top:10px">다음 배송</button>
+  <details style="margin-top:12px"><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
+</section>
+
+<section>
+  <h2>오늘 받은 배송 QR</h2>
+  <div id="list"><p class="empty">아직 없어요.</p></div>
+</section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let items = [];
+
+  function show(it) {
+    $("addr").textContent = `${it.dong}동 ${it.ho}호`;
+    $("meta").textContent = `운송장 ${it.invoice} · ${it.date.slice(5).replace("-", "/")} ${it.window}`;
+    $("qr").src = "/qr.png?d=" + encodeURIComponent(it.token);
+    $("token").textContent = it.token;
+    $("formBox").style.display = "none";
+    $("qrBox").style.display = "";
+    window.scrollTo(0, 0);
+  }
+  function render() {
+    $("list").innerHTML = items.length ? items.map((it, i) => `
+      <div class="inv"><div class="grow"><div class="who">${esc(it.dong)}동 ${esc(it.ho)}호</div>
+        <div class="when">${esc(it.issued)} 발급 · ${esc(it.window)} · ${esc(it.invoice)}</div></div>
+        <div class="actions"><button class="again" data-i="${i}">QR 보기</button></div></div>`).join("")
+      : '<p class="empty">아직 없어요.</p>';
+    document.querySelectorAll("button.again").forEach((b) =>
+      b.addEventListener("click", () => show(items[+b.dataset.i])));
+  }
+  async function load() {
+    try { items = (await (await fetch("/courier/api/deliveries", { cache: "no-store" })).json()).items || []; render(); }
+    catch (e) {}
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("error").textContent = "";
+    const f = new FormData(e.target);
+    try {
+      const res = await fetch("/courier/api/issue", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dong: f.get("dong"), ho: f.get("ho"), window: f.get("window") }) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "발급 실패");
+      show(body); load();
+    } catch (err) { $("error").textContent = err.message; }
+  });
+  $("next").addEventListener("click", () => { $("qrBox").style.display = "none"; $("formBox").style.display = ""; });
+  load();
+</script>
+{% endblock %}

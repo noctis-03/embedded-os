@@ -136,6 +136,10 @@ def main() -> None:
         if not wait_until_up("https://127.0.0.1:5000/api/health"):
             sys.exit("단지 서버가 켜지지 않았어요. 위의 오류를 확인하세요 (포트 5000 사용 중?)")
 
+        procs.append(subprocess.Popen([sys.executable, "-m", "courier_server.web"]))
+        if not wait_until_up("http://127.0.0.1:7000/api/health"):
+            sys.exit("택배사 서버가 켜지지 않았어요. 위의 오류를 확인하세요 (포트 7000 사용 중?)")
+
         lobby_cmd = [sys.executable, "-m", "lobby.main"]
         if args.camera:
             lobby_cmd += ["--input", "camera", "--sim-scan"] + (["--no-gpio"] if args.no_gpio else [])
@@ -146,42 +150,36 @@ def main() -> None:
         if not wait_until_up(f"http://127.0.0.1:{config.WEB_PORT}/api/state"):
             sys.exit("로비폰이 켜지지 않았어요. 위의 오류를 확인하세요 (포트 8000 사용 중?)")
 
-        panel_url = "http://localhost:8100"
         if not args.no_panel:
             from devtools import panel
             panel.start(8100)
             wait_until_up("http://127.0.0.1:8100/")
 
+        from apt_server.certs import preferred_ip
+        host = pi_ip or (None if is_wsl() else preferred_ip()) or "localhost"
+        hub_url = f"https://{host}:5000"
         print("\n" + "=" * 60)
         print(" QR 출입 시스템 실행 중  (끄기: Ctrl+C)")
-        print(f"  로비폰 화면     {lobby_url}")
-        print("  입주민 화면     https://localhost:5000/home   ← 방문자 초대 (폰용)")
-        print("  관리사무소      https://localhost:5000")
-        if not args.no_panel:
-            print(f"  테스트 패널     {panel_url}   ← 버튼으로 QR 보내기")
+        print(f"  모든 기기 → {hub_url}   (들어가서 역할 선택)")
+        print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소 · 테스트 패널")
+        print(f"  이 컴퓨터에서는 https://localhost:5000")
+        print("  처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속 (시연용 인증서)")
         if pi_ip:
             print("-" * 60)
             print(f"  와이파이  {args.ssid}   비밀번호  {args.wifi_password}")
-            print(f"  폰·노트북에서 → 입주민 화면   https://{pi_ip}:5000/home")
-            print(f"                  관리사무소    https://{pi_ip}:5000")
-            print(f"                  로비폰 화면   http://{pi_ip}:{config.WEB_PORT}")
-            if not args.no_panel:
-                print(f"                  테스트 패널   http://{pi_ip}:8100")
-            print("  (처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속)")
             print("  핫스팟 끄기: sudo nmcli connection down Hotspot")
             print("=" * 60)
             print("\n[1] 폰 카메라로 찍으면 와이파이 연결")
             print_qr(f"WIFI:T:WPA;S:{args.ssid};P:{args.wifi_password};;")
-            print(f"[2] 연결 후 찍으면 입주민 화면 (방문자 초대)")
-            print_qr(f"https://{pi_ip}:5000/home")
+            print("[2] 연결 후 찍으면 역할 선택 화면")
+            print_qr(hub_url)
         else:
-            print("  다른 기기에서는 localhost 대신 Pi 주소(ai-fusion.local 또는 IP)")
             print("=" * 60 + "\n")
 
         if args.kiosk:
             open_kiosk(lobby_url)
         elif not args.no_browser:
-            open_browser(panel_url if not args.no_panel else lobby_url)
+            open_browser("https://localhost:5000")
 
         while all(p.poll() is None for p in procs):
             time.sleep(1)

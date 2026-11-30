@@ -35,7 +35,9 @@ class AptClient:
             raise ServerDown("서버 주소 없음")
         try:
             response = requests.request(method, self.base_url + path, json=data,
-                                        timeout=self.timeout, verify=False)
+                                        timeout=self.timeout, verify=False,
+                                        headers={"X-Device": "lobby",
+                                                 "X-Lobby": self.lobby_id.encode().hex()})
         except requests.RequestException as error:
             self._report(False)
             raise ServerDown(str(error))

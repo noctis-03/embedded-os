@@ -2,8 +2,11 @@
 
     python3 -m apt_server.app           # https://<Pi 주소>:5000 (인증서는 자동으로 만든다)
 
-화면
-  /                 관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
+화면  (모든 기기는 https://<Pi 주소>:5000 하나로 들어와서 역할을 고른다)
+  /                 역할 선택: 입주민·방문자·택배기사·로비폰·관리사무소·테스트 패널
+  /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
+  /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
+  /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
   /v/<id>           방문자 페이지: 기기 등록 후 30초마다 새 QR 표시
 
@@ -16,6 +19,8 @@ API (로비폰이 호출)
 import datetime as dt
 import io
 import secrets
+import threading
+import time
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
 
@@ -32,6 +37,34 @@ from common.visitor_token import (
 
 app = Flask(__name__)
 app.config["DB_PATH"] = None          # 테스트에서 바꿀 수 있게
+app.config["COURIER_URL"] = "http://127.0.0.1:7000"   # 택배사 서버
+
+ROLES = ["resident", "visitor", "courier", "lobby", "admin", "panel"]
+PRESENCE_SECONDS = 12
+_presence: dict[str, tuple[str, float]] = {}      # 기기 ID → (역할, 마지막 신호 시각)
+_presence_lock = threading.Lock()
+
+
+def mark_present(device: str, role: str) -> None:
+    if role in ROLES and device and len(device) <= 40:
+        with _presence_lock:
+            _presence[device] = (role, time.monotonic())
+
+
+ROLE_NAMES = {"resident": "입주민", "visitor": "방문자", "courier": "택배기사",
+              "lobby": "로비폰", "admin": "관리사무소", "panel": "테스트 패널"}
+
+
+@app.context_processor
+def role_names():
+    return {"role_names": ROLE_NAMES}
+
+
+@app.before_request
+def note_lobby():
+    """로비폰 프로그램은 3초마다 서버에 묻는다 → 그 신호로 '연결됨' 표시."""
+    if request.headers.get("X-Device") == "lobby":
+        mark_present("lobby:" + request.headers.get("X-Lobby", "?")[:30], "lobby")
 
 
 def db():
@@ -42,9 +75,37 @@ def parse_local(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(text)
 
 
-# ---------------- 관리 화면 ----------------
+# ---------------- 역할 선택 ----------------
 
 @app.get("/")
+def hub():
+    hub_url = reachable(url_for("hub", _external=True))
+    return render_template("hub.html", hub_url=hub_url)
+
+
+@app.post("/api/hub/ping")
+def hub_ping():
+    data = request.get_json(silent=True) or {}
+    mark_present(str(data.get("device", "")), str(data.get("role", "")))
+    return jsonify(ok=True)
+
+
+@app.get("/api/hub/status")
+def hub_status():
+    now = time.monotonic()
+    counts = {role: 0 for role in ROLES}
+    with _presence_lock:
+        for device, (role, seen) in list(_presence.items()):
+            if now - seen > PRESENCE_SECONDS:
+                del _presence[device]
+            else:
+                counts[role] += 1
+    return jsonify(counts=counts)
+
+
+# ---------------- 관리사무소 화면 ----------------
+
+@app.get("/admin")
 def dashboard():
     with db() as conn:
         invites = conn.execute("SELECT * FROM invites ORDER BY created DESC LIMIT 20").fetchall()
@@ -53,7 +114,7 @@ def dashboard():
             "SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC LIMIT 20").fetchall()
     resident_url = reachable(url_for("resident_home", dong="101", ho="1203", _external=True))
     return render_template("dashboard.html", invites=invites, logs=logs, parcels=parcels,
-                           resident_url=resident_url)
+                           resident_url=resident_url, role="admin")
 
 
 def visit_window(form, now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
@@ -113,7 +174,7 @@ def show_invite(invite_id):
     if invite is None:
         abort(404)
     link = url_for("visitor_page", invite_id=invite_id, _external=True)
-    return render_template("invite.html", invite=invite, link=reachable(link))
+    return render_template("invite.html", invite=invite, link=reachable(link), role="admin")
 
 
 def reachable(link: str) -> str:
@@ -157,6 +218,7 @@ def resident_home(dong, ho):
     dong, ho = unit_or_404(dong, ho)
     now = dt.datetime.now()
     return render_template("resident.html", dong=dong, ho=ho, invites=unit_invites(dong, ho),
+                           role="resident",
                            default_start=now.strftime("%Y-%m-%dT%H:%M"),
                            default_end=(now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"))
 
@@ -194,6 +256,7 @@ def resident_share(dong, ho, invite_id):
     invite = unit_invite_or_404(dong, ho, invite_id)
     link = reachable(url_for("visitor_page", invite_id=invite_id, _external=True))
     return render_template("resident_share.html", dong=dong, ho=ho, invite=invite, link=link,
+                           role="resident",
                            text=share_text(invite, link),
                            status=invite_status(invite, dt.datetime.now()))
 
@@ -252,7 +315,48 @@ def visitor_page(invite_id):
         invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
     if invite is None:
         abort(404)
-    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS)
+    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS, role="visitor")
+
+
+@app.get("/visit")
+def visitor_inbox():
+    return render_template("visit.html", role="visitor")
+
+
+@app.get("/api/visit/open")
+def open_invites():
+    """시뮬레이션용 '받은 초대함': 아직 아무 폰도 열지 않은, 유효한 초대.
+    실제로는 입주민이 보낸 링크(카톡·문자)나 QR로 받는다."""
+    now = dt.datetime.now()
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM invites WHERE device_pub IS NULL AND revoked = 0 "
+                            "AND used_at IS NULL ORDER BY created DESC LIMIT 20").fetchall()
+    items = [{"id": r["id"], "guest": r["guest"] or "방문자", "dong": r["dong"], "ho": r["ho"],
+              "start": r["start"], "end": r["end"]}
+             for r in rows if now <= parse_local(r["end"])]
+    return jsonify(items=items)
+
+
+# ---------------- 택배기사 단말 ----------------
+# 단말 화면은 이 주소로 열지만, QR 서명은 택배사 서버(별도 프로그램, 개인키 보관)가 한다.
+# 시연에서 기기들이 주소 하나만 알면 되도록 단지 서버가 요청을 그대로 넘겨 준다.
+
+@app.get("/courier")
+def courier_page():
+    return render_template("courier.html", role="courier")
+
+
+@app.route("/courier/api/<path:path>", methods=["GET", "POST"])
+def courier_proxy(path):
+    import requests
+    if path not in ("issue", "deliveries", "health"):
+        abort(404)
+    try:
+        res = requests.request(request.method, f"{app.config['COURIER_URL']}/api/{path}",
+                               json=request.get_json(silent=True), timeout=3)
+    except requests.RequestException:
+        return jsonify(error="택배사 서버에 연결할 수 없어요"), 502
+    return res.content, res.status_code, {"Content-Type": "application/json"}
 
 
 @app.post("/api/visitor/<invite_id>/register")

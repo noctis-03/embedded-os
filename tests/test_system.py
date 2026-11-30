@@ -179,12 +179,12 @@ class SystemTest(unittest.TestCase):
         self.client.down = False
         sync_once(self.store, self.client)
         self.assertEqual(self.store.unsynced_logs(), [])
-        self.assertIn("택배 QR 확인 (오프라인)", self.web.get("/").get_data(as_text=True))
+        self.assertIn("택배 QR 확인 (오프라인)", self.web.get("/admin").get_data(as_text=True))
 
     # ---------- 화면 ----------
     def test_pages_render(self):
         invite_id = self.new_invite()
-        self.assertEqual(self.web.get("/").status_code, 200)
+        self.assertEqual(self.web.get("/admin").status_code, 200)
         self.assertEqual(self.web.get(f"/invites/{invite_id}").status_code, 200)
         page = self.web.get(f"/v/{invite_id}")
         self.assertEqual(page.status_code, 200)
@@ -251,6 +251,71 @@ class SystemTest(unittest.TestCase):
         with session(path) as conn:
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(invites)")}
         self.assertTrue({"guest", "revoked"} <= cols)
+
+
+    # ---------- 역할 선택 (기기 하나의 주소로 접속) ----------
+    def test_hub_lists_every_role(self):
+        page = self.web.get("/").get_data(as_text=True)
+        for path in ('href="/home"', 'href="/visit"', 'href="/courier"', 'href="/admin"',
+                     'data-port="8000"', 'data-port="8100"'):
+            self.assertIn(path, page)
+        for path in ("/home/101/1203", "/visit", "/courier", "/admin"):
+            self.assertIn("역할 바꾸기", self.web.get(path).get_data(as_text=True), path)
+
+    def test_presence_counts_devices_by_role(self):
+        from apt_server import app as app_module
+        app_module._presence.clear()
+        self.web.post("/api/hub/ping", json={"device": "phoneA", "role": "resident"})
+        self.web.post("/api/hub/ping", json={"device": "phoneA", "role": "resident"})
+        self.web.post("/api/hub/ping", json={"device": "phoneB", "role": "visitor"})
+        self.web.post("/api/hub/ping", json={"device": "x", "role": "hacker"})
+        self.web.get("/api/health", headers={"X-Device": "lobby", "X-Lobby": "31"})
+        counts = self.web.get("/api/hub/status").get_json()["counts"]
+        self.assertEqual((counts["resident"], counts["visitor"], counts["lobby"], counts["courier"]),
+                         (1, 1, 1, 0))
+        app_module._presence["old"] = ("courier", time.monotonic() - 60)
+        self.assertEqual(self.web.get("/api/hub/status").get_json()["counts"]["courier"], 0)
+
+    def test_visitor_inbox_shows_only_unopened_valid_invites(self):
+        fresh = self.resident_invite("민수")
+        opened = self.resident_invite("지은")
+        self.register(opened, FakePhone())
+        cancelled = self.resident_invite("취소")
+        self.web.post(f"/home/101/1203/invites/{cancelled}/cancel")
+        expired = self.new_invite(start_offset_h=-3, end_offset_h=-1)
+        ids = [it["id"] for it in self.web.get("/api/visit/open").get_json()["items"]]
+        self.assertEqual(ids, [fresh])
+        self.assertNotIn(expired, ids)
+
+    def test_courier_device_gets_signed_qr_through_courier_server(self):
+        from unittest import mock
+        from courier_server.web import create_app as courier_app
+        courier = courier_app().test_client()
+
+        class Res:                                     # requests 응답 흉내
+            def __init__(self, r): self.content, self.status_code = r.data, r.status_code
+
+        def fake_request(method, url, json=None, timeout=None):
+            path = url.split("7000", 1)[1]
+            return Res(courier.post(path, json=json) if method == "POST" else courier.get(path))
+
+        with mock.patch("requests.request", fake_request):
+            item = self.web.post("/courier/api/issue", json={"dong": "101", "ho": "1203"}).get_json()
+            listed = self.web.get("/courier/api/deliveries").get_json()["items"]
+            bad = self.web.post("/courier/api/issue", json={"dong": "1x", "ho": "1203"})
+        self.assertEqual(listed[0]["invoice"], item["invoice"])
+        self.assertEqual(bad.status_code, 400)
+        from common.tokens import load_trusted_keys
+        from courier_server.keygen import TRUSTED_DIR
+        lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
+        allowed, _, reason, _ = lobby.decide(item["token"], dt.datetime.now())
+        self.assertTrue(allowed, reason)
+
+    def test_courier_server_down(self):
+        app.config["COURIER_URL"] = "http://127.0.0.1:1"
+        self.addCleanup(app.config.__setitem__, "COURIER_URL", "http://127.0.0.1:7000")
+        self.assertEqual(self.web.post("/courier/api/issue", json={"dong": "101", "ho": "1"}).status_code, 502)
+        self.assertEqual(self.web.get("/courier/api/secret").status_code, 404)
 
 
 if __name__ == "__main__":

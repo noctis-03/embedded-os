@@ -22,8 +22,28 @@
   button { font-size: 15px; padding: 8px 14px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; cursor: pointer; }
   button.secondary { background: #57534e; }
   code { font-size: 12px; word-break: break-all; }
+  .rolebar { display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+             color: #57534e; margin: -4px 0 10px; }
+  .rolebar a { color: #57534e; text-decoration: none; padding: 6px 0; }
+  .rolebar span { background: #e7e5e4; border-radius: 999px; padding: 3px 10px; }
 </style>
 {% block head %}{% endblock %}
 </head>
-<body><main>{% block body %}{% endblock %}</main></body>
+<body><main>
+{% if role %}
+<nav class="rolebar"><a href="/">← 역할 바꾸기</a><span>{{ role_names[role] }}</span></nav>
+<script>
+  // 역할 선택 화면에 '연결된 기기'로 보이도록 5초마다 신호를 보낸다
+  (() => {
+    let id;
+    try { id = localStorage.getItem("deviceId") || Math.random().toString(36).slice(2, 12);
+          localStorage.setItem("deviceId", id); localStorage.setItem("role", {{ role | tojson }}); }
+    catch (e) { id = Math.random().toString(36).slice(2, 12); }
+    const ping = () => fetch("/api/hub/ping", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device: id, role: {{ role | tojson }} }) }).catch(() => {});
+    ping(); setInterval(ping, 5000);
+  })();
+</script>
+{% endif %}
+{% block body %}{% endblock %}</main></body>
 </html>

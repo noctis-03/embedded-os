@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}QR 출입 시스템 · 역할 선택{% endblock %}
+{% block head %}
+<style>
+  main { max-width: 720px; padding: 20px 16px 40px; }
+  header { margin: 4px 2px 18px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0; color: #57534e; font-size: 14px; }
+  .group { font-size: 13px; color: #78716c; margin: 18px 2px 8px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  a.role { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #e7e5e4;
+           border-radius: 16px; padding: 16px; text-decoration: none; color: #1c1917; transition: border-color .15s; }
+  a.role:hover, a.role:focus-visible { border-color: #1d4ed8; outline: none; }
+  a.role.mine { border-color: #1d4ed8; box-shadow: 0 0 0 1px #1d4ed8 inset; }
+  .icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center;
+          justify-content: center; font-size: 22px; }
+  .resident .icon { background: #dbeafe; } .visitor .icon { background: #fce7f3; }
+  .courier .icon { background: #fef3c7; } .lobby .icon { background: #dcfce7; }
+  .admin .icon { background: #e7e5e4; } .panel .icon { background: #ede9fe; }
+  .name { font-weight: 700; font-size: 16px; }
+  .desc { font-size: 13px; color: #57534e; margin-top: 3px; line-height: 1.4; }
+  .live { font-size: 12px; margin-top: 8px; color: #a8a29e; }
+  .live.on { color: #15803d; font-weight: 600; }
+  .mine-tag { display: none; font-size: 11px; color: #1d4ed8; font-weight: 600; margin-left: 4px; }
+  a.role.mine .mine-tag { display: inline; }
+  .join { display: flex; gap: 16px; align-items: center; background: #fff; border: 1px solid #e7e5e4;
+          border-radius: 16px; padding: 16px; margin-top: 22px; }
+  .join img { flex: none; }
+  .join b { display: block; margin-bottom: 4px; }
+  .join code { font-size: 13px; }
+</style>
+{% endblock %}
+{% block body %}
+<header>
+  <h1>QR 출입 시스템 · 시연</h1>
+  <p>이 기기가 맡을 역할을 고르세요. 모든 기기는 Pi 한 대에 연결돼 함께 움직여요.</p>
+</header>
+
+<div class="group">사람이 들고 있는 폰</div>
+<div class="grid">
+  <a class="role resident" data-role="resident" href="/home">
+    <div class="icon">🏠</div>
+    <div><div class="name">입주민<span class="mine-tag">이 기기</span></div>
+      <div class="desc">방문자 초대 만들기, 입장 알림 받기, 초대 취소</div>
+      <div class="live" data-live="resident"></div></div>
+  </a>
+  <a class="role visitor" data-role="visitor" href="/visit">
+    <div class="icon">🙋</div>
+    <div><div class="name">방문자<span class="mine-tag">이 기기</span></div>
+      <div class="desc">받은 초대를 열고, 30초마다 바뀌는 QR을 로비폰에 보여 주기</div>
+      <div class="live" data-live="visitor"></div></div>
+  </a>
+  <a class="role courier" data-role="courier" href="/courier">
+    <div class="icon">📦</div>
+    <div><div class="name">택배기사<span class="mine-tag">이 기기</span></div>
+      <div class="desc">배송지를 고르면 택배사 서버가 서명한 QR을 받아 보여 주기</div>
+      <div class="live" data-live="courier"></div></div>
+  </a>
+</div>
+
+<div class="group">설치된 기기 · 운영</div>
+<div class="grid">
+  <a class="role lobby" data-role="lobby" data-port="8000" href="#">
+    <div class="icon">🚪</div>
+    <div><div class="name">로비폰 화면</div>
+      <div class="desc">공동현관 모니터. Pi에서는 자동으로 떠요 (다른 기기에서는 같은 화면 보기)</div>
+      <div class="live" data-live="lobby"></div></div>
+  </a>
+  <a class="role admin" data-role="admin" href="/admin">
+    <div class="icon">🗂️</div>
+    <div><div class="name">관리사무소<span class="mine-tag">이 기기</span></div>
+      <div class="desc">출입 기록, 초대·택배 상태, 택배 QR 폐기</div>
+      <div class="live" data-live="admin"></div></div>
+  </a>
+  <a class="role panel" data-role="panel" data-port="8100" href="#">
+    <div class="icon">🧪</div>
+    <div><div class="name">테스트 패널</div>
+      <div class="desc">버튼 하나로 위조·재사용·캡처 같은 상황을 로비폰에 보내기</div></div>
+  </a>
+</div>
+
+<div class="join">
+  <img src="/qr.png?d={{ hub_url | urlencode }}" alt="이 화면 주소 QR" width="112" height="112">
+  <div><b>다른 기기도 여기로</b>
+    폰 카메라로 QR을 찍거나 주소를 입력하세요.<br><code>{{ hub_url }}</code></div>
+</div>
+
+<script>
+  // 로비폰·테스트 패널은 다른 포트(http)에서 돈다 → 지금 접속한 주소로 링크를 만든다
+  document.querySelectorAll("a[data-port]").forEach((a) =>
+    (a.href = `http://${location.hostname}:${a.dataset.port}`));
+
+  try {                                  // 이 기기가 마지막으로 고른 역할 표시
+    const mine = localStorage.getItem("role");
+    const card = mine && document.querySelector(`a.role[data-role="${mine}"]`);
+    if (card) card.classList.add("mine");
+  } catch (e) {}
+
+  async function refresh() {
+    try {
+      const { counts } = await (await fetch("/api/hub/status", { cache: "no-store" })).json();
+      document.querySelectorAll("[data-live]").forEach((el) => {
+        const n = counts[el.dataset.live] || 0;
+        el.className = "live" + (n ? " on" : "");
+        el.textContent = el.dataset.live === "lobby"
+          ? (n ? "● 로비폰 작동 중" : "○ 로비폰 꺼짐")
+          : (n ? `● ${n}대 연결됨` : "○ 연결된 기기 없음");
+      });
+    } catch (e) {}
+  }
+  refresh(); setInterval(refresh, 3000);
+</script>
+{% endblock %}

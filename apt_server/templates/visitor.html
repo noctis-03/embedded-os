@@ -78,6 +78,12 @@ async function tick(pair) {
     const pair = await getKeyPair();
     await register(pair);
     $("status").textContent = "이 기기에 등록됨";
+    try {                                    // 방문자 초대함의 '이 폰에서 연 초대'에 남긴다
+      const mine = JSON.parse(localStorage.getItem("myInvites") || "[]").filter((it) => it.id !== INVITE_ID);
+      mine.unshift({{ {"id": invite.id, "guest": invite.guest or "방문자", "dong": invite.dong,
+                      "ho": invite.ho, "start": invite.start, "end": invite.end} | tojson }});
+      localStorage.setItem("myInvites", JSON.stringify(mine.slice(0, 10)));
+    } catch (e) {}
     await tick(pair);
     setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
   } catch (e) {
