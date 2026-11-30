@@ -1,0 +1,6 @@
+{# 입주민 화면 위쪽 탭: 방문자 초대 · 쇼핑 · 내 택배 #}
+<nav class="rtabs" aria-label="입주민 메뉴">
+  <a href="{{ url_for('resident_home', dong=dong, ho=ho) }}" class="{{ 'on' if tab == 'invite' }}">방문자 초대</a>
+  <a href="{{ url_for('resident_shop', dong=dong, ho=ho) }}" class="{{ 'on' if tab == 'shop' }}">쇼핑</a>
+  <a href="{{ url_for('resident_parcels', dong=dong, ho=ho) }}" class="{{ 'on' if tab == 'parcels' }}">내 택배</a>
+</nav>

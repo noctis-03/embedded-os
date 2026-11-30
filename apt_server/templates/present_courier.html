@@ -1,21 +1,117 @@
 {% extends "base.html" %}
 {% block title %}택배사 시연 · QR 출입 시스템{% endblock %}
 {% block head %}
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  main { max-width: 1100px; padding: 14px 20px 24px; }
-  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  main { max-width: none; padding: 10px 18px 20px; }
+  .rolebar { margin: 0 0 6px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
   .top h1 { margin: 0; font-size: 20px; padding: 4px 12px; border-radius: 10px; color: #fff; background: #2453D6; }
+  .top .grow { flex: 1; }
   .back { display: inline-flex; align-items: center; font-size: 14px; border: 1px solid #d6d3d1; background: #fff; color: #1c1917; border-radius: 12px; padding: 9px 14px; min-height: 44px; box-sizing: border-box; text-decoration: none; }
-  .empty { border: 1.5px dashed #D4D2CC; border-radius: 18px; min-height: 60vh; display: flex; align-items: center; justify-content: center; text-align: center; color: #57534e; font-size: 16px; line-height: 1.6; background: #fff; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: #fff; border: 1px solid #e7e5e4; border-radius: 999px; padding: 6px 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a29e; display: inline-block; } .dot.on { background: #12805C; } .dot.off { background: #B42318; }
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .dates { display: flex; gap: 4px; background: #ECE9E3; border-radius: 12px; padding: 4px; }
+  .dates button { font: inherit; font-size: 14px; border: 0; border-radius: 9px; padding: 8px 14px; background: transparent; color: #3F3F46; min-height: 40px; cursor: pointer; }
+  .dates button.on { background: #fff; color: #18181B; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .counts { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .counts span { background: #fff; border: 1px solid #e7e5e4; border-radius: 999px; padding: 6px 12px; }
+  .counts b { margin-left: 4px; }
+  .board { background: #fff; border: 1px solid #e7e5e4; border-radius: 18px; overflow: hidden; }
+  .slot { display: flex; border-bottom: 1px solid #F0EFEA; min-height: 92px; }
+  .slot:last-child { border-bottom: 0; }
+  .slot .time { flex: none; width: 128px; padding: 14px 16px; border-right: 1px solid #F0EFEA; display: flex; flex-direction: column; gap: 4px; }
+  .slot .time b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .slot .time small { font-size: 12px; color: #57534e; }
+  .slot.now { background: #F4F7FE; }
+  .slot.now .time small { color: #2453D6; font-weight: 700; }
+  .slot.past .time b { color: #a8a29e; }
+  .cards { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; align-content: flex-start; }
+  .card { width: 200px; border-radius: 14px; padding: 10px 12px; background: #F6F5F2; border: 1px solid #ECEAE5; display: flex; flex-direction: column; gap: 3px; box-sizing: border-box; }
+  .card .unit { font-size: 17px; font-weight: 800; }
+  .card .what { font-size: 13px; color: #3F3F46; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .inv { font-size: 11px; color: #78716c; font-variant-numeric: tabular-nums; }
+  .card .st { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #fff; color: #1B3FA6; border: 1px solid #D6E0F8; }
+  .card.issued { background: #EEF3FC; border-color: #D6E0F8; } .card.issued .st { background: #2453D6; color: #fff; border-color: #2453D6; }
+  .card.passed { background: #ECF7F1; border-color: #CDEBDD; } .card.passed .st { background: #12805C; color: #fff; border-color: #12805C; }
+  .card.cancelled { opacity: .55; } .card.cancelled .unit { text-decoration: line-through; } .card.cancelled .st { color: #57534e; border-color: #d6d3d1; }
+  .card.new { animation: pop 2s ease-out; }
+  @keyframes pop { 0% { box-shadow: 0 0 0 4px #F5C77E; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .none { color: #a8a29e; font-size: 13px; align-self: center; padding: 0 4px; }
+  .msg { padding: 40px; text-align: center; color: #57534e; }
 </style>
 {% endblock %}
 {% block body %}
 <div class="top">
   <a class="back" href="/present">← 발표자 홈</a>
   <h1>택배사 시연</h1>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="clock">연결 중…</span></span>
+  <span class="grow"></span>
+  <span class="muted">CJ대한통운 · 배송 일정표 (입주민 주문 → 택배사가 시간창 배정)</span>
 </div>
-<div class="empty">
-  <div><b>배송 일정표</b><br>입주민이 쇼핑으로 주문하면, 택배사가 날짜·시간창을 정해 여기에 배송 일정이 쌓여요.<br>
-  <span class="muted">다음 단계에서 만들어요.</span></div>
+
+<div class="bar">
+  <div class="dates" id="dates">
+    {% for d in dates %}<button type="button" data-date="{{ d.date }}" class="{{ 'on' if loop.first }}">{{ d.label }}</button>{% endfor %}
+    <button type="button" data-date="">전체</button>
+  </div>
+  <div class="counts" id="counts"></div>
 </div>
+
+<div class="board" id="board"><div class="msg">불러오는 중…</div></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let date = {{ dates[0].date | tojson }};
+  let known = null;
+
+  document.querySelectorAll("#dates button").forEach((b) => b.addEventListener("click", () => {
+    date = b.dataset.date; known = null;
+    document.querySelectorAll("#dates button").forEach((x) => x.classList.toggle("on", x === b));
+    load();
+  }));
+
+  function card(d, fresh) {
+    const when = date ? "" : `${d.date.slice(5).replace("-", "/")} · `;
+    const extra = d.state === "passed" && d.passed_at ? ` ${d.passed_at}` : "";
+    return `<div class="card ${esc(d.state)}${fresh ? " new" : ""}">
+      <span class="unit">${esc(d.dong)}동 ${esc(d.ho)}호</span>
+      <span class="what">${esc(when)}${esc(d.item)} · ${esc(d.shop)}</span>
+      <span class="inv">${esc(d.company)} ${esc(d.invoice)}</span>
+      <span class="st">${esc(d.label)}${esc(extra)}</span></div>`;
+  }
+
+  async function load() {
+    try {
+      const body = await (await fetch(`/api/courier/schedule?date=${encodeURIComponent(date)}`, { cache: "no-store" })).json();
+      if (!body.ok) throw new Error(body.error);
+      const items = body.items;
+      const fresh = new Set(known ? items.filter((d) => !known.has(d.invoice + d.state)).map((d) => d.invoice) : []);
+      known = new Set(items.map((d) => d.invoice + d.state));
+      const n = (s) => items.filter((d) => d.state === s).length;
+      $("counts").innerHTML = `<span>전체<b>${items.length}</b></span><span>배송 예정<b>${n("scheduled")}</b></span>
+        <span>배송 출발<b>${n("issued")}</b></span><span>공동현관 통과<b>${n("passed")}</b></span><span>취소<b>${n("cancelled")}</b></span>`;
+      const isToday = date === body.today;
+      $("board").innerHTML = body.windows.map((w) => {
+        const [s, e] = w.split("-");
+        const here = items.filter((d) => d.window === w);
+        const now = isToday && s <= body.now && body.now <= e;
+        const past = isToday && e < body.now;
+        return `<div class="slot ${now ? "now" : ""} ${past ? "past" : ""}">
+          <div class="time"><b>${s}–${e}</b><small>${now ? "지금 배송 중" : past ? "지남" : here.length + "건"}</small></div>
+          <div class="cards">${here.length ? here.map((d) => card(d, fresh.has(d.invoice))).join("") : '<span class="none">배송 없음</span>'}</div></div>`;
+      }).join("");
+      $("clock").textContent = `실시간 · ${body.now}`;
+      $("liveDot").className = "dot on";
+    } catch (e) {
+      $("liveDot").className = "dot off";
+      $("clock").textContent = "택배사 서버 연결 끊김";
+    }
+  }
+  load(); setInterval(load, 2000);
+})();
+</script>
 {% endblock %}

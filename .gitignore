@@ -4,6 +4,7 @@ __pycache__/
 courier_server/keys/
 apt_server/certs/
 courier_server/out/
+courier_server/data/
 lobby/data/
 apt_server/data/
 .venv/

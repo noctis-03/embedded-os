@@ -1,0 +1,71 @@
+{% extends "resident_base.html" %}
+{% block title %}내 택배{% endblock %}
+{% block head %}
+{{ super() }}
+<style>
+  .pc { padding: 14px 0; border-bottom: 1px solid #f0efed; display: flex; flex-direction: column; gap: 8px; }
+  .pc:last-child { border-bottom: 0; padding-bottom: 0; }
+  .pc .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .pc b { font-size: 15px; }
+  .pc small { display: block; font-size: 13px; color: #57534e; margin-top: 2px; }
+  .st { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #EEF3FC; color: #1B3FA6; }
+  .st.issued { background: #DBEAFE; color: #1E40AF; } .st.passed { background: #DCFCE7; color: #166534; }
+  .st.cancelled { background: #F5F5F4; color: #a8a29e; }
+  .steps { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #78716c; }
+  .steps i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #a8a29e; box-sizing: border-box; flex: none; }
+  .steps i.on { background: #12805C; border-color: #12805C; }
+  .steps span.on { color: #12805C; font-weight: 700; }
+  .steps em { flex: 1; height: 2px; background: #E4E2DD; }
+  .steps em.on { background: #12805C; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="top">
+  <h1>내 택배</h1>
+  <span class="unit">{{ dong }}동 {{ ho }}호</span>
+</div>
+{% include "_resident_tabs.html" %}
+
+<section>
+  <div id="list"><p class="empty">불러오는 중…</p></div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ORDER = ["scheduled", "issued", "passed"];
+  let seen = null;
+
+  function steps(d) {
+    if (d.state === "cancelled") return "";
+    const at = ORDER.indexOf(d.state);
+    const names = ["배송 예정", "배송 출발", "공동현관 통과"];
+    return '<div class="steps">' + names.map((n, i) =>
+      `${i ? `<em class="${i <= at ? "on" : ""}"></em>` : ""}<i class="${i <= at ? "on" : ""}"></i><span class="${i <= at ? "on" : ""}">${n}</span>`).join("") + "</div>";
+  }
+  async function load() {
+    try {
+      const body = await (await fetch(location.pathname + ".json", { cache: "no-store" })).json();
+      if (!body.ok) throw new Error(body.error);
+      const items = body.items;
+      if (seen) {
+        items.filter((d) => d.state === "passed" && seen[d.invoice] && seen[d.invoice] !== "passed")
+             .forEach((d) => { $("toast").textContent = `📦 ${d.item} 택배가 공동현관을 통과했어요`; $("toast").classList.add("show");
+                               setTimeout(() => $("toast").classList.remove("show"), 5000); });
+      }
+      seen = Object.fromEntries(items.map((d) => [d.invoice, d.state]));
+      $("list").innerHTML = items.length ? items.map((d) => `<div class="pc">
+          <div class="hd"><div><b>${esc(d.item)}</b><small>${esc(d.shop)} · ${esc(d.company)} ${esc(d.invoice)}</small>
+            <small>${esc(d.date.slice(5).replace("-", "/"))} ${esc(d.window.replace("-", " ~ "))}${d.passed_at ? " · " + esc(d.passed_at) + " 통과" : ""}</small></div>
+            <span class="st ${esc(d.state)}">${esc(d.label)}</span></div>${steps(d)}</div>`).join("")
+        : '<p class="empty">주문한 택배가 없어요. ‘쇼핑’에서 주문해 보세요.</p>';
+    } catch (e) {
+      $("list").innerHTML = `<p class="empty">${esc(e.message || "불러오지 못했어요")}</p>`;
+    }
+  }
+  load(); setInterval(load, 3000);
+})();
+</script>
+{% endblock %}

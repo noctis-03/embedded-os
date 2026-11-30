@@ -290,19 +290,29 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(ids, [fresh])
         self.assertNotIn(expired, ids)
 
-    def test_courier_device_gets_signed_qr_through_courier_server(self):
+    def fake_courier(self):
+        """택배사 서버를 HTTP 대신 테스트 클라이언트로 (임시 DB)."""
+        import json as jsonlib
         from unittest import mock
         from courier_server.web import create_app as courier_app
-        courier = courier_app().test_client()
+        courier = courier_app(Path(self.tmp.name) / "courier.db").test_client()
 
         class Res:                                     # requests 응답 흉내
-            def __init__(self, r): self.content, self.status_code = r.data, r.status_code
+            def __init__(self, r):
+                self.content, self.status_code = r.data, r.status_code
+            def json(self):
+                return jsonlib.loads(self.content)
 
-        def fake_request(method, url, json=None, timeout=None):
+        def fake_request(method, url, json=None, timeout=None, params=None):
             path = url.split("7000", 1)[1]
-            return Res(courier.post(path, json=json) if method == "POST" else courier.get(path))
+            if method == "POST":
+                return Res(courier.post(path, json=json))
+            return Res(courier.get(path, query_string=params or {}))
 
-        with mock.patch("requests.request", fake_request):
+        return mock.patch("requests.request", fake_request)
+
+    def test_courier_device_gets_signed_qr_through_courier_server(self):
+        with self.fake_courier():
             item = self.web.post("/courier/api/issue", json={"dong": "101", "ho": "1203"}).get_json()
             listed = self.web.get("/courier/api/deliveries").get_json()["items"]
             bad = self.web.post("/courier/api/issue", json={"dong": "1x", "ho": "1203"})
@@ -313,6 +323,54 @@ class SystemTest(unittest.TestCase):
         lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
         allowed, _, reason, _ = lobby.decide(item["token"], dt.datetime.now())
         self.assertTrue(allowed, reason)
+
+    # ---------- 쇼핑 → 배송 일정 ----------
+    def test_resident_order_becomes_courier_schedule(self):
+        today = dt.date.today().isoformat()
+        tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+        with self.fake_courier():
+            self.assertIn("데드락몰", self.web.get("/home/101/1203/shop").get_data(as_text=True))
+            first = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": tomorrow}).get_json()
+            second = self.web.post("/home/101/1203/shop/order", json={"item": "ramen", "date": tomorrow}).get_json()
+            self.web.post("/home/102/501/shop/order", json={"item": "coffee", "date": today})
+            bad_item = self.web.post("/home/101/1203/shop/order", json={"item": "tv", "date": today})
+            bad_date = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": "2001-01-01"})
+            mine = self.web.get("/home/101/1203/parcels.json").get_json()["items"]
+            board = self.web.get(f"/api/courier/schedule?date={tomorrow}").get_json()
+            everything = self.web.get("/api/courier/schedule?date=").get_json()["items"]
+        d1, d2 = first["delivery"], second["delivery"]
+        self.assertEqual((d1["item"], d1["date"], d1["shop"], d1["status"]), ("생수 2L × 6병", tomorrow, "데드락몰", "scheduled"))
+        self.assertNotEqual(d1["window"], d2["window"])             # 택배사가 한가한 시간창으로 나눔
+        self.assertEqual((bad_item.status_code, bad_date.status_code), (400, 400))
+        self.assertEqual({d["invoice"] for d in mine}, {d1["invoice"], d2["invoice"]})
+        self.assertEqual(mine[0]["label"], "배송 예정")
+        self.assertEqual(len(board["items"]), 2)
+        self.assertIn(d1["window"], board["windows"])
+        self.assertEqual(len(everything), 3)
+
+    def test_schedule_shows_when_parcel_passes_the_lobby(self):
+        today = dt.date.today().isoformat()
+        with self.fake_courier():
+            d = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": today}).get_json()["delivery"]
+            from courier_server.web import create_app as courier_app      # 같은 임시 DB
+            token = courier_app(Path(self.tmp.name) / "courier.db").test_client() \
+                .post(f"/api/deliveries/{d['invoice']}/qr").get_json()["token"]
+            from common.tokens import load_trusted_keys
+            from courier_server.keygen import TRUSTED_DIR
+            lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
+            self.assertTrue(lobby.decide(token, dt.datetime.now())[0])
+            state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
+        self.assertEqual((state["state"], state["label"]), ("passed", "공동현관 통과"))
+
+    def test_time_window_rules(self):
+        from courier_server import schedule
+        with schedule.session(Path(self.tmp.name) / "w.db") as conn:
+            now = dt.datetime.now().replace(hour=16, minute=10)
+            self.assertEqual(schedule.assign_window(conn, now.date().isoformat(), now), "15:00-18:00")
+            early = now.replace(hour=5, minute=0)
+            self.assertEqual(schedule.assign_window(conn, early.date().isoformat(), early), "00:00-06:00")
+            later = (now + dt.timedelta(days=2)).date().isoformat()
+            self.assertEqual(schedule.assign_window(conn, later, now), "09:00-12:00")
 
     def test_courier_server_down(self):
         app.config["COURIER_URL"] = "http://127.0.0.1:1"

@@ -5,6 +5,7 @@
   <h1>방문자 초대</h1>
   <span class="unit">{{ dong }}동 {{ ho }}호</span>
 </div>
+{% include "_resident_tabs.html" %}
 
 <section>
   <form method="post" action="{{ url_for('resident_create', dong=dong, ho=ho) }}">

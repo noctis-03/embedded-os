@@ -11,6 +11,8 @@
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
+  /home/<동>/<호>/shop     쇼핑 (데드락몰): 상품 주문 → 택배사 서버에 배송 요청 (배송일만 고름)
+  /home/<동>/<호>/parcels  내 택배: 배송 일정·상태
   /v/<id>           방문자 페이지: 기기 등록 후 30초마다 새 QR 표시
 
 API (로비폰이 호출)
@@ -301,7 +303,7 @@ def presenter_stage(mode):
                                **_present_context())
     if mode == "courier":
         return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
-                               **_present_context())
+                               dates=delivery_dates(dt.datetime.now()), **_present_context())
     abort(404)
 
 
@@ -464,7 +466,7 @@ def resident_home(dong, ho):
     dong, ho = unit_or_404(dong, ho)
     now = dt.datetime.now()
     return render_template("resident.html", dong=dong, ho=ho, invites=unit_invites(dong, ho),
-                           role="resident", role_detail=f"{dong}동 {ho}호",
+                           role="resident", role_detail=f"{dong}동 {ho}호", tab="invite",
                            default_start=now.strftime("%Y-%m-%dT%H:%M"),
                            default_end=(now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"))
 
@@ -605,6 +607,115 @@ def open_invites():
 @app.get("/courier")
 def courier_page():
     return render_template("courier.html", role="courier", role_detail="CJ 택배")
+
+
+# ---------------- 쇼핑몰 · 배송 일정 ----------------
+# 쇼핑몰(데드락몰)은 실제로는 다른 회사. 시연에서는 입주민 화면 안의 '쇼핑' 탭으로 두고,
+# 주문은 택배사 서버(:7000)로 보낸다. 배송 일정은 택배사 서버가 가진다.
+
+SHOP_NAME = "데드락몰"
+SHOP_ITEMS = [
+    {"id": "water", "name": "생수 2L × 6병", "price": 6900, "color": "#DBEAFE", "mark": "水"},
+    {"id": "tissue", "name": "두루마리 휴지 30롤", "price": 15900, "color": "#F1EFEA", "mark": "휴"},
+    {"id": "ramen", "name": "라면 5개입", "price": 4500, "color": "#FDE68A", "mark": "면"},
+    {"id": "detergent", "name": "세탁세제 3L", "price": 12900, "color": "#DCFCE7", "mark": "세"},
+    {"id": "coffee", "name": "원두커피 500g", "price": 18000, "color": "#E7D3C1", "mark": "커"},
+    {"id": "catfood", "name": "고양이 사료 2kg", "price": 21000, "color": "#FCE7F3", "mark": "냥"},
+]
+STATUS_LABELS = {"scheduled": "배송 예정", "issued": "배송 출발", "passed": "공동현관 통과",
+                 "cancelled": "취소됨"}
+
+
+def courier_call(method: str, path: str, **kwargs):
+    """택배사 서버 호출. 연결이 안 되면 None."""
+    import requests
+    try:
+        res = requests.request(method, f"{app.config['COURIER_URL']}{path}", timeout=3, **kwargs)
+        return res.json(), res.status_code
+    except (requests.RequestException, ValueError):
+        return None, 502
+
+
+def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None]:
+    """택배사 배송 일정 + 단지 서버가 아는 것(공동현관 통과·폐기). (일정, 시간창 목록)"""
+    data, _ = courier_call("GET", "/api/schedule", params=params)
+    if data is None:
+        return None, None
+    keys = [f"{d['company']}:{d['invoice']}" for d in data["items"]]
+    used = {}
+    if keys:
+        with db() as conn:
+            marks = ",".join("?" * len(keys))
+            for row in conn.execute(f"SELECT * FROM parcels WHERE key IN ({marks})", keys):
+                used[row["key"]] = row
+    items = []
+    for d in data["items"]:
+        row = used.get(f"{d['company']}:{d['invoice']}")
+        state = d["status"]
+        if state != "cancelled" and row is not None and row["revoked"]:
+            state = "cancelled"
+        elif state != "cancelled" and row is not None and row["used_at"]:
+            state = "passed"
+        items.append({**d, "state": state, "label": STATUS_LABELS[state],
+                      "passed_at": (row["used_at"] or "")[11:16] if row is not None else "",
+                      "passed_by": (row["used_by"] or "") if row is not None else ""})
+    return items, data.get("windows", [])
+
+
+def delivery_dates(now: dt.datetime) -> list[dict]:
+    names = ["오늘", "내일", "모레"]
+    return [{"date": (now.date() + dt.timedelta(days=i)).isoformat(),
+             "label": f"{names[i]} {(now.date() + dt.timedelta(days=i)):%m/%d}"} for i in range(3)]
+
+
+@app.get("/home/<dong>/<ho>/shop")
+def resident_shop(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    return render_template("resident_shop.html", dong=dong, ho=ho, items=SHOP_ITEMS, shop=SHOP_NAME,
+                           dates=delivery_dates(dt.datetime.now()), role="resident",
+                           role_detail=f"{dong}동 {ho}호", tab="shop")
+
+
+@app.post("/home/<dong>/<ho>/shop/order")
+def resident_order(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    data = request.get_json(silent=True) or {}
+    item = next((i for i in SHOP_ITEMS if i["id"] == data.get("item")), None)
+    if item is None:
+        return jsonify(ok=False, error="없는 상품이에요"), 400
+    result, status = courier_call("POST", "/api/orders", json={
+        "shop": SHOP_NAME, "item": item["name"], "dong": dong, "ho": ho, "date": data.get("date")})
+    if result is None:
+        return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
+    if status != 200:
+        return jsonify(ok=False, error=result.get("error", "주문 실패")), status
+    return jsonify(ok=True, delivery=result)
+
+
+@app.get("/home/<dong>/<ho>/parcels")
+def resident_parcels(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    return render_template("resident_parcels.html", dong=dong, ho=ho, role="resident",
+                           role_detail=f"{dong}동 {ho}호", tab="parcels")
+
+
+@app.get("/home/<dong>/<ho>/parcels.json")
+def resident_parcels_json(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    items, _ = merged_schedule(dong=dong, ho=ho)
+    if items is None:
+        return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
+    return jsonify(ok=True, items=sorted(items, key=lambda d: d["created"], reverse=True))
+
+
+@app.get("/api/courier/schedule")
+def courier_schedule():
+    """택배사 시연 화면: 배송 일정표."""
+    items, windows = merged_schedule(date=request.args.get("date", ""))
+    if items is None:
+        return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
+    return jsonify(ok=True, items=items, windows=windows, now=dt.datetime.now().strftime("%H:%M"),
+                   today=dt.date.today().isoformat())
 
 
 @app.route("/courier/api/<path:path>", methods=["GET", "POST"])

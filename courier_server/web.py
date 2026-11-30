@@ -1,29 +1,31 @@
-"""택배사 서버 (포트 7000). 택배기사 단말이 배송지마다 서명된 택배 QR을 받아 간다.
+"""택배사 서버 (포트 7000). 쇼핑몰 주문을 받아 배송 일정을 만들고, 기사에게 서명된 택배 QR을 준다.
 
     python3 -m courier_server.web
 
 개인키(courier_server/keys/CJ.pem)는 이 프로그램만 읽는다. 단지 서버·로비폰은 공개키만 쓴다.
 
 API
-  POST /api/issue        {"dong": "101", "ho": "1203", "window": "now2h" | "today" | "HH:MM-HH:MM"}
-                         → {"token", "invoice", "dong", "ho", "date", "window", "company"}
-  GET  /api/deliveries   오늘 발급한 배송 목록 (최근 순)
+  POST /api/orders                  쇼핑몰 → 배송 요청 {"shop","item","dong","ho","date"} (시간창은 택배사가 정함)
+  GET  /api/schedule?date=&dong=&ho= 배송 일정
+  POST /api/deliveries/<운송장>/qr    그 배송의 서명된 QR 발급 (기사 단말)
+  POST /api/issue                   일정 없이 직접 QR 발급 {"dong","ho","window": "now2h"|"today"|"HH:MM-HH:MM"}
+  GET  /api/deliveries              오늘 QR을 발급한 배송 (QR 문자열 포함)
   GET  /api/health
 """
 import datetime as dt
 import logging
-import random
 import re
-import threading
 
 from flask import Flask, jsonify, request
 
 from common.tokens import load_private_key, make_parcel_token
+from courier_server import schedule
 from courier_server.keygen import KEYS_DIR, ensure
 
 COMPANY = "CJ"
 PORT = 7000
 WINDOW_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
+MAX_DAYS_AHEAD = 7
 
 
 def delivery_window(choice: str, now: dt.datetime) -> str:
@@ -35,35 +37,81 @@ def delivery_window(choice: str, now: dt.datetime) -> str:
     return f"{now:%H:%M}-{end:%H:%M}"                # 기본: 지금부터 2시간
 
 
-def create_app() -> Flask:
+def valid_unit(dong: str, ho: str) -> bool:
+    return dong.isdigit() and ho.isdigit() and len(dong) <= 4 and len(ho) <= 5
+
+
+def create_app(db_path=None) -> Flask:
     ensure(COMPANY)
     key = load_private_key(KEYS_DIR / f"{COMPANY}.pem")
-    deliveries: list[dict] = []
-    lock = threading.Lock()
     app = Flask(__name__)
+    db = lambda: schedule.session(db_path)
+
+    def sign(d: dict) -> str:
+        return make_parcel_token(key, d["company"], d["dong"], d["ho"], d["date"], d["window"], d["invoice"])
+
+    @app.post("/api/orders")
+    def order():
+        data = request.get_json(silent=True) or {}
+        dong, ho = str(data.get("dong", "")).strip(), str(data.get("ho", "")).strip()
+        item = str(data.get("item", "")).strip()[:40]
+        if not valid_unit(dong, ho) or not item:
+            return jsonify(error="주문 정보가 올바르지 않아요"), 400
+        now = dt.datetime.now()
+        try:
+            date = dt.date.fromisoformat(str(data.get("date", "")))
+        except ValueError:
+            return jsonify(error="배송일 형식 오류"), 400
+        if not (now.date() <= date <= now.date() + dt.timedelta(days=MAX_DAYS_AHEAD)):
+            return jsonify(error=f"배송일은 오늘부터 {MAX_DAYS_AHEAD}일 안에서 골라 주세요"), 400
+        with db() as conn:
+            item_row = schedule.create(conn, company=COMPANY, shop=str(data.get("shop", "쇼핑몰"))[:20],
+                                       item=item, dong=dong, ho=ho, date=date.isoformat(), now=now)
+        return jsonify(item_row)
+
+    @app.get("/api/schedule")
+    def get_schedule():
+        args = request.args
+        with db() as conn:
+            items = schedule.listing(conn, args.get("date") or None, args.get("dong") or None,
+                                     args.get("ho") or None)
+        return jsonify(items=items, windows=schedule.WINDOWS)
+
+    @app.post("/api/deliveries/<invoice>/qr")
+    def delivery_qr(invoice):
+        with db() as conn:
+            d = schedule.get(conn, invoice)
+            if d is None:
+                return jsonify(error="없는 배송이에요"), 404
+            if d["status"] == "cancelled":
+                return jsonify(error="취소된 배송이에요"), 409
+            if d["status"] != "issued":
+                conn.execute("UPDATE deliveries SET status = 'issued', issued_at = ? WHERE invoice = ?",
+                             (dt.datetime.now().isoformat(timespec="seconds"), invoice))
+                d = schedule.get(conn, invoice)
+        return jsonify({**d, "token": sign(d)})
 
     @app.post("/api/issue")
     def issue():
         data = request.get_json(silent=True) or {}
         dong, ho = str(data.get("dong", "")).strip(), str(data.get("ho", "")).strip()
-        if not (dong.isdigit() and ho.isdigit() and len(dong) <= 4 and len(ho) <= 5):
+        if not valid_unit(dong, ho):
             return jsonify(error="동·호를 숫자로 입력하세요"), 400
         now = dt.datetime.now()
-        window = delivery_window(str(data.get("window", "")), now)
-        invoice = "".join(random.choices("0123456789", k=10))
-        date = now.date().isoformat()
-        token = make_parcel_token(key, COMPANY, dong, ho, date, window, invoice)
-        item = {"token": token, "invoice": invoice, "dong": dong, "ho": ho, "date": date,
-                "window": window, "company": COMPANY, "issued": now.strftime("%H:%M:%S")}
-        with lock:
-            deliveries.insert(0, item)
-            del deliveries[50:]
-        return jsonify(item)
+        with db() as conn:
+            d = schedule.create(conn, company=COMPANY, shop="직접 발급", item="택배", dong=dong, ho=ho,
+                                date=now.date().isoformat(), now=now, status="issued",
+                                window=delivery_window(str(data.get("window", "")), now))
+        return jsonify({**d, "token": sign(d), "issued": now.strftime("%H:%M:%S")})
 
     @app.get("/api/deliveries")
     def list_deliveries():
-        with lock:
-            return jsonify(items=list(deliveries))
+        today = dt.date.today().isoformat()
+        with db() as conn:
+            items = [d for d in schedule.listing(conn, today) if d["status"] == "issued"]
+        items.sort(key=lambda d: d["issued_at"] or "", reverse=True)
+        return jsonify(items=[{**d, "token": sign(d), "issued": (d["issued_at"] or "")[11:19]}
+                              for d in items])
 
     @app.get("/api/health")
     def health():

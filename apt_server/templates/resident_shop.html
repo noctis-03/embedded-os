@@ -1,0 +1,101 @@
+{% extends "resident_base.html" %}
+{% block title %}쇼핑 · {{ shop }}{% endblock %}
+{% block head %}
+{{ super() }}
+<style>
+  .items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .item { display: flex; flex-direction: column; gap: 8px; text-align: left; font: inherit; color: #18181B; background: #fff;
+          border: 1px solid #E4E2DD; border-radius: 16px; padding: 12px; cursor: pointer; }
+  .item.on { border: 2px solid #2453D6; padding: 11px; }
+  .thumb { height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: rgba(24,24,27,.55); }
+  .item b { font-size: 14px; line-height: 1.35; }
+  .item span { font-size: 14px; color: #3F3F46; }
+  .shopname { font-size: 13px; color: #57534e; margin: -4px 2px 10px; }
+  .dates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .dates button { font: inherit; font-size: 14px; border: 1px solid #E4E2DD; border-radius: 12px; background: #fff; color: #18181B; padding: 11px 0; cursor: pointer; }
+  .dates button.on { background: #18181B; color: #fff; border-color: #18181B; font-weight: 700; }
+  .order { margin-top: 16px; }
+  .done { text-align: center; }
+  .done .when { font-size: 22px; font-weight: 800; margin: 6px 0; }
+  .err { color: #B42318; font-size: 14px; text-align: center; min-height: 1.2em; margin: 8px 0 0; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="top">
+  <h1>쇼핑</h1>
+  <span class="unit">{{ dong }}동 {{ ho }}호</span>
+</div>
+{% include "_resident_tabs.html" %}
+<p class="shopname">{{ shop }} · 시연용 가상 쇼핑몰이에요 (결제 없음)</p>
+
+<section id="pick">
+  <div class="items" id="items">
+    {% for it in items %}
+    <button type="button" class="item" data-id="{{ it.id }}">
+      <span class="thumb" style="background: {{ it.color }}" aria-hidden="true">{{ it.mark }}</span>
+      <b>{{ it.name }}</b>
+      <span>{{ "{:,}".format(it.price) }}원</span>
+    </button>
+    {% endfor %}
+  </div>
+</section>
+
+<section>
+  <div class="field"><span>언제 받을까요? (시간은 택배사가 정해요)</span>
+    <div class="dates" id="dates">
+      {% for d in dates %}<button type="button" data-date="{{ d.date }}" class="{{ 'on' if loop.first }}">{{ d.label }}</button>{% endfor %}
+    </div>
+  </div>
+  <button class="big primary order" type="button" id="orderBtn" disabled>상품을 골라 주세요</button>
+  <p class="err" id="err"></p>
+</section>
+
+<section id="done" class="done" style="display:none">
+  <div class="muted">주문 완료 · 택배사에 배송 요청했어요</div>
+  <div class="when" id="doneWhen"></div>
+  <div id="doneItem"></div>
+  <div class="muted" id="doneInvoice" style="margin-top:4px"></div>
+  <div class="row" style="margin-top:14px">
+    <a class="big ghost" href="{{ url_for('resident_parcels', dong=dong, ho=ho) }}">내 택배 보기</a>
+    <button class="big ghost" type="button" id="again">더 사기</button>
+  </div>
+</section>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let item = null, date = {{ dates[0].date | tojson }};
+  function draw() {
+    document.querySelectorAll(".item").forEach((b) => b.classList.toggle("on", b.dataset.id === item));
+    document.querySelectorAll("#dates button").forEach((b) => b.classList.toggle("on", b.dataset.date === date));
+    const name = item && document.querySelector(`.item[data-id="${item}"] b`).textContent;
+    $("orderBtn").disabled = !item;
+    $("orderBtn").textContent = item ? `${name} 주문하기` : "상품을 골라 주세요";
+  }
+  document.querySelectorAll(".item").forEach((b) => b.addEventListener("click", () => { item = b.dataset.id; draw(); }));
+  document.querySelectorAll("#dates button").forEach((b) => b.addEventListener("click", () => { date = b.dataset.date; draw(); }));
+  $("orderBtn").addEventListener("click", async () => {
+    $("err").textContent = "";
+    $("orderBtn").disabled = true;
+    try {
+      const res = await fetch(location.pathname + "/order", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                              body: JSON.stringify({ item, date }) });
+      const body = await res.json();
+      if (!body.ok) throw new Error(body.error || "주문 실패");
+      const d = body.delivery;
+      $("doneWhen").textContent = `${d.date.slice(5).replace("-", "/")} ${d.window.replace("-", " ~ ")} 도착 예정`;
+      $("doneItem").textContent = d.item;
+      $("doneInvoice").textContent = `${d.company} 운송장 ${d.invoice}`;
+      $("pick").style.display = "none";
+      $("orderBtn").closest("section").style.display = "none";
+      $("done").style.display = "";
+    } catch (e) {
+      $("err").textContent = e.message;
+      $("orderBtn").disabled = false;
+    }
+  });
+  $("again").addEventListener("click", () => location.reload());
+  draw();
+})();
+</script>
+{% endblock %}
