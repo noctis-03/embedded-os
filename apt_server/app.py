@@ -3,7 +3,7 @@
     python3 -m apt_server.app           # https://<Pi 주소>:5000 (인증서는 자동으로 만든다)
 
 화면  (모든 기기는 https://<Pi 주소>:5000 하나로 들어와서 역할을 고른다)
-  /                 역할 선택: 입주민·방문자·택배기사·로비폰·관리사무소·테스트 패널
+  /                 역할 선택 (폰): 입주민(동·호 고르기)·방문자·택배기사. 발표자 iPad는 /present
   /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
   /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
   /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 바로가기, 자유 시연 / 상황별 시연
@@ -105,8 +105,8 @@ def parse_local(text: str) -> dt.datetime:
 
 @app.get("/")
 def hub():
-    hub_url = reachable(url_for("hub", _external=True))
-    return render_template("hub.html", hub_url=hub_url)
+    return render_template("hub.html", complex={"dongs": cx.DONGS, "real": cx.REAL_DONG,
+                                                "floors": cx.FLOORS, "units": cx.UNITS_PER_FLOOR})
 
 
 @app.post("/api/hub/ping")

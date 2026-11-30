@@ -256,9 +256,10 @@ class SystemTest(unittest.TestCase):
     # ---------- 역할 선택 (기기 하나의 주소로 접속) ----------
     def test_hub_lists_every_role(self):
         page = self.web.get("/").get_data(as_text=True)
-        for path in ('href="/home"', 'href="/visit"', 'href="/courier"', 'href="/admin"',
-                     'data-port="8000"', 'data-port="8100"'):
+        for path in ('data-role="resident"', 'href="/visit"', 'href="/courier"', 'href="/present"',
+                     '"dongs": ["101", "102", "103"]', "어느 집 입주민인가요?"):
             self.assertIn(path, page)
+        self.assertNotIn('href="/admin"', page)              # 운영 화면은 발표자 iPad에서
         for path in ("/home/101/1203", "/visit", "/courier", "/admin"):
             self.assertIn("역할 바꾸기", self.web.get(path).get_data(as_text=True), path)
 

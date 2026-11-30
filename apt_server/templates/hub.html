@@ -2,119 +2,170 @@
 {% block title %}QR 출입 시스템 · 역할 선택{% endblock %}
 {% block head %}
 <style>
-  main { max-width: 720px; padding: 20px 16px 40px; }
-  header { margin: 4px 2px 18px; }
-  header h1 { margin: 0 0 4px; font-size: 22px; }
-  header p { margin: 0; color: #57534e; font-size: 14px; }
-  .group { font-size: 13px; color: #78716c; margin: 18px 2px 8px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-  a.role { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #e7e5e4;
-           border-radius: 16px; padding: 16px; text-decoration: none; color: #1c1917; transition: border-color .15s; }
-  a.role:hover, a.role:focus-visible { border-color: #1d4ed8; outline: none; }
-  a.role.mine { border-color: #1d4ed8; box-shadow: 0 0 0 1px #1d4ed8 inset; }
-  .icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center;
-          justify-content: center; font-size: 22px; }
-  .resident .icon { background: #dbeafe; } .visitor .icon { background: #fce7f3; }
-  .courier .icon { background: #fef3c7; } .lobby .icon { background: #dcfce7; }
-  .admin .icon { background: #e7e5e4; } .panel .icon { background: #ede9fe; }
-  .presenter .icon { background: #dbeafe; }
-  .name { font-weight: 700; font-size: 16px; }
-  .desc { font-size: 13px; color: #57534e; margin-top: 3px; line-height: 1.4; }
-  .live { font-size: 12px; margin-top: 8px; color: #a8a29e; }
-  .live.on { color: #15803d; font-weight: 600; }
-  .mine-tag { display: none; font-size: 11px; color: #1d4ed8; font-weight: 600; margin-left: 4px; }
-  a.role.mine .mine-tag { display: inline; }
-  .join { display: flex; gap: 16px; align-items: center; background: #fff; border: 1px solid #e7e5e4;
-          border-radius: 16px; padding: 16px; margin-top: 22px; }
-  .join img { flex: none; }
-  .join b { display: block; margin-bottom: 4px; }
-  .join code { font-size: 13px; }
+  main { max-width: 440px; min-height: 100dvh; box-sizing: border-box; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .brand { display: flex; justify-content: space-between; align-items: center; }
+  .brand b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+  .logo { width: 30px; height: 30px; border-radius: 9px; background: #18181B; display: inline-flex; align-items: center; justify-content: center; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #3F3F46; background: #fff; border: 1px solid #E4E2DD; border-radius: 999px; padding: 5px 10px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; } .dot.on { background: #12805C; }
+  h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.3; letter-spacing: -0.5px; }
+  .lead { margin: 0; font-size: 14px; color: #52525B; }
+  .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .role { position: relative; display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #E4E2DD; border-radius: 18px;
+          padding: 14px 12px; min-height: 138px; box-sizing: border-box; text-align: left; font: inherit; color: #18181B; text-decoration: none; cursor: pointer; }
+  .role:focus-visible { outline: 2px solid #2453D6; outline-offset: 2px; }
+  .role.mine { border: 1.5px solid #2453D6; }
+  .role .ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .role b { font-size: 16px; font-weight: 800; }
+  .role small { font-size: 12px; line-height: 1.4; color: #52525B; }
+  .role .last { display: none; position: absolute; right: 10px; top: 10px; font-size: 11px; font-weight: 700; color: #2453D6; }
+  .role.mine .last { display: block; }
+  .resident .ic { background: #E8EEFC; } .visitor .ic { background: #FDF0E6; } .courier .ic { background: #F1EFEA; }
+  .foot { margin-top: auto; text-align: center; font-size: 13px; color: #52525B; }
+  .foot a { color: #2453D6; }
+  /* 입주민 세대 고르기 */
+  .dim { position: fixed; inset: 0; background: rgba(24,24,27,.45); display: none; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 440px; margin: 0 auto; background: #fff; border-radius: 24px 24px 0 0;
+           padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); display: none; flex-direction: column; gap: 16px; z-index: 11; box-sizing: border-box; }
+  .open .dim { display: block; } .open .sheet { display: flex; }
+  .grab { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D4D2CC; }
+  .sheet h2 { margin: 0 0 4px; font-size: 21px; }
+  .x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #F1EFEA; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .label { font-size: 13px; font-weight: 500; color: #3F3F46; margin-bottom: 8px; }
+  .dongs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .dongs button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid #E4E2DD; border-radius: 14px; padding: 13px 0; background: #fff; color: #18181B; min-height: 50px; cursor: pointer; }
+  .dongs button.on { background: #18181B; color: #fff; border-color: #18181B; font-weight: 800; }
+  .pick { display: flex; gap: 10px; }
+  .floors { flex: none; width: 70px; height: 196px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .floors button { font: inherit; font-size: 14px; border: 0; background: transparent; color: #71717A; border-radius: 10px; padding: 8px 0; cursor: pointer; }
+  .floors button.on { background: #E8EEFC; color: #1B3FA6; font-weight: 800; }
+  .units { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .units button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid #E4E2DD; border-radius: 14px; background: #fff; color: #18181B; min-height: 90px;
+                  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+  .units button.on { border: 2px solid #2453D6; background: #F4F7FE; color: #1B3FA6; font-weight: 800; }
+  .units small { font-size: 11px; font-weight: 500; color: #2453D6; }
+  .enter { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; border-radius: 14px; padding: 16px;
+           background: #2453D6; color: #fff; text-decoration: none; min-height: 54px; box-sizing: border-box; }
 </style>
 {% endblock %}
 {% block body %}
-<header>
-  <h1>QR 출입 시스템 · 시연</h1>
-  <p>이 기기가 맡을 역할을 고르세요. 모든 기기는 Pi 한 대에 연결돼 함께 움직여요.</p>
-</header>
+<div class="brand">
+  <b><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>QR 출입 시스템</b>
+  <span class="pill"><span class="dot" id="dot"></span><span id="count">연결 중</span></span>
+</div>
 
-<div class="group">사람이 들고 있는 폰</div>
-<div class="grid">
-  <a class="role resident" data-role="resident" href="/home">
-    <div class="icon">🏠</div>
-    <div><div class="name">입주민<span class="mine-tag">이 기기</span></div>
-      <div class="desc">방문자 초대 만들기, 입장 알림 받기, 초대 취소</div>
-      <div class="live" data-live="resident"></div></div>
-  </a>
+<div>
+  <h1>이 폰은 누구인가요?</h1>
+  <p class="lead">고른 역할로 바로 바뀌어요. 위의 ‘역할 바꾸기’로 언제든 돌아와요.</p>
+</div>
+
+<div class="roles">
+  <button type="button" class="role resident" data-role="resident" id="residentBtn">
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2453D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
+    <b>입주민</b><small>초대하고<br>알림 받기</small><span class="last">마지막</span>
+  </button>
   <a class="role visitor" data-role="visitor" href="/visit">
-    <div class="icon">🙋</div>
-    <div><div class="name">방문자<span class="mine-tag">이 기기</span></div>
-      <div class="desc">받은 초대를 열고, 30초마다 바뀌는 QR을 로비폰에 보여 주기</div>
-      <div class="live" data-live="visitor"></div></div>
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B4530F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
+    <b>방문자</b><small>받은 초대로<br>출입 QR</small><span class="last">마지막</span>
   </a>
   <a class="role courier" data-role="courier" href="/courier">
-    <div class="icon">📦</div>
-    <div><div class="name">택배기사<span class="mine-tag">이 기기</span></div>
-      <div class="desc">배송지를 고르면 택배사 서버가 서명한 QR을 받아 보여 주기</div>
-      <div class="live" data-live="courier"></div></div>
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
+    <b>택배기사</b><small>서명된<br>택배 QR</small><span class="last">마지막</span>
   </a>
 </div>
 
-<div class="group">설치된 기기 · 운영</div>
-<div class="grid">
-  <a class="role lobby" data-role="lobby" data-port="8000" href="#">
-    <div class="icon">🚪</div>
-    <div><div class="name">로비폰 화면</div>
-      <div class="desc">공동현관 모니터. Pi에서는 자동으로 떠요 (다른 기기에서는 같은 화면 보기)</div>
-      <div class="live" data-live="lobby"></div></div>
-  </a>
-  <a class="role presenter" data-role="presenter" href="/present">
-    <div class="icon">🎤</div>
-    <div><div class="name">발표자 (iPad)<span class="mine-tag">이 기기</span></div>
-      <div class="desc">3D 현황 + 시연 버튼 + 출입 기록을 한 화면에</div>
-      <div class="live" data-live="presenter"></div></div>
-  </a>
-  <a class="role admin" data-role="admin" href="/admin">
-    <div class="icon">🗂️</div>
-    <div><div class="name">관리사무소<span class="mine-tag">이 기기</span></div>
-      <div class="desc">출입 기록, 초대·택배 상태, 택배 QR 폐기</div>
-      <div class="live" data-live="admin"></div></div>
-  </a>
-  <a class="role panel" data-role="panel" data-port="8100" href="#">
-    <div class="icon">🧪</div>
-    <div><div class="name">테스트 패널</div>
-      <div class="desc">버튼 하나로 위조·재사용·캡처 같은 상황을 로비폰에 보내기</div></div>
-  </a>
-</div>
+<p class="foot">발표자 iPad라면 → <a href="/present">발표자 화면</a></p>
 
-<div class="join">
-  <img src="/qr.png?d={{ hub_url | urlencode }}" alt="이 화면 주소 QR" width="112" height="112">
-  <div><b>다른 기기도 여기로</b>
-    폰 카메라로 QR을 찍거나 주소를 입력하세요.<br><code>{{ hub_url }}</code></div>
+<div class="dim" id="dim"></div>
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px">
+    <div><h2 id="sheetTitle">어느 집 입주민인가요?</h2><span class="muted">시연용이라 로그인 대신 세대를 골라요</span></div>
+    <button type="button" class="x" id="close" aria-label="닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div><div class="label">동</div><div class="dongs" id="dongs"></div></div>
+  <div>
+    <div class="label">호수 · 층을 고른 뒤 호를 누르세요</div>
+    <div class="pick"><div class="floors" id="floors"></div><div class="units" id="units"></div></div>
+  </div>
+  <a class="enter" id="enter" href="/home"></a>
 </div>
 
 <script>
-  // 로비폰·테스트 패널은 다른 포트(http)에서 돈다 → 지금 접속한 주소로 링크를 만든다
-  document.querySelectorAll("a[data-port]").forEach((a) =>
-    (a.href = `http://${location.hostname}:${a.dataset.port}`));
+(() => {
+  const CX = {{ complex | tojson }};
+  const $ = (id) => document.getElementById(id);
 
-  try {                                  // 이 기기가 마지막으로 고른 역할 표시
-    const mine = localStorage.getItem("role");
-    const card = mine && document.querySelector(`a.role[data-role="${mine}"]`);
-    if (card) card.classList.add("mine");
-  } catch (e) {}
+  // 이 폰이 마지막으로 고른 역할
+  let lastRole = null;
+  try { lastRole = localStorage.getItem("role"); } catch (e) {}
+  document.querySelector(`.role[data-role="${lastRole}"]`)?.classList.add("mine");
 
-  async function refresh() {
+  // 연결된 기기 수 (로비폰 제외)
+  async function count() {
     try {
       const { counts } = await (await fetch("/api/hub/status", { cache: "no-store" })).json();
-      document.querySelectorAll("[data-live]").forEach((el) => {
-        const n = counts[el.dataset.live] || 0;
-        el.className = "live" + (n ? " on" : "");
-        el.textContent = el.dataset.live === "lobby"
-          ? (n ? "● 로비폰 작동 중" : "○ 로비폰 꺼짐")
-          : (n ? `● ${n}대 연결됨` : "○ 연결된 기기 없음");
-      });
+      const n = Object.entries(counts).filter(([r]) => r !== "lobby").reduce((a, [, v]) => a + v, 0);
+      $("count").textContent = `기기 ${n}대 연결`;
+      $("dot").className = "dot on";
     } catch (e) {}
   }
-  refresh(); setInterval(refresh, 3000);
+  count(); setInterval(count, 5000);
+
+  // 입주민 세대 고르기 (마지막에 고른 세대를 기억)
+  let dong = CX.real, floor = 12, unit = 3, units = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem("residentUnit") || "null");
+    if (saved && CX.dongs.includes(saved.dong)) ({ dong, floor, unit } = saved);
+  } catch (e) {}
+  const ho = () => `${floor}${String(unit).padStart(2, "0")}`;
+
+  function draw() {
+    $("dongs").innerHTML = CX.dongs.map((d) => `<button type="button" class="${d === dong ? "on" : ""}" data-d="${d}">${d}동</button>`).join("");
+    let fl = "";
+    for (let f = CX.floors; f >= 1; f--) fl += `<button type="button" class="${f === floor ? "on" : ""}" data-f="${f}">${f}층</button>`;
+    $("floors").innerHTML = fl;
+    let un = "";
+    for (let u = 1; u <= CX.units; u++) {
+      const h = `${floor}${String(u).padStart(2, "0")}`;
+      const note = units[`${dong}-${h}`];
+      un += `<button type="button" class="${u === unit ? "on" : ""}" data-u="${u}">${h}호${note ? `<small>${note}</small>` : ""}</button>`;
+    }
+    $("units").innerHTML = un;
+    $("enter").textContent = `${dong}동 ${ho()}호로 들어가기 →`;
+    $("enter").href = `/home/${dong}/${ho()}`;
+  }
+  function keepFloorInView() {
+    const f = $("floors"), on = f.querySelector(".on");
+    if (on) f.scrollTop = on.offsetTop - f.offsetTop - f.clientHeight / 2 + on.offsetHeight / 2;
+  }
+  $("dongs").addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (b) { dong = b.dataset.d; draw(); keepFloorInView(); } });
+  $("floors").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-f]");
+    if (b) { const top = $("floors").scrollTop; floor = +b.dataset.f; draw(); $("floors").scrollTop = top; }
+  });
+  $("units").addEventListener("click", (e) => { const b = e.target.closest("[data-u]"); if (b) { unit = +b.dataset.u; draw(); } });
+  $("enter").addEventListener("click", () => {
+    try { localStorage.setItem("residentUnit", JSON.stringify({ dong, floor, unit })); } catch (e) {}
+  });
+
+  async function loadUnits() {
+    try {
+      const data = await (await fetch("/api/live", { cache: "no-store" })).json();
+      const label = { invited: "초대 보냄", opened: "링크 열림", entered: "입장함" };
+      units = Object.fromEntries(data.units.map((u) => [`${u.dong}-${u.ho}`, label[u.state]]));
+    } catch (e) {}
+  }
+  function open() {
+    document.body.classList.add("open");
+    draw();
+    keepFloorInView();
+    loadUnits().then(() => { const top = $("floors").scrollTop; draw(); $("floors").scrollTop = top; });
+  }
+  const close = () => document.body.classList.remove("open");
+  $("residentBtn").addEventListener("click", open);
+  $("close").addEventListener("click", close);
+  $("dim").addEventListener("click", close);
+})();
 </script>
 {% endblock %}
