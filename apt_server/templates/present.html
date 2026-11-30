@@ -3,9 +3,12 @@
 {% block head %}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  html, body { height: 100%; }
-  main { max-width: 1280px; min-height: 100dvh; box-sizing: border-box; padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
-  .rolebar { margin: 0; }
+  /* 1280×800 한 장을 화면 크기에 맞춰 통째로 확대·축소한다 (비율 유지) */
+  html, body { height: 100%; overflow: hidden; background: #F6F5F2; }
+  main { max-width: none; padding: 0; height: 100dvh; position: relative; }
+  .rolebar { display: none; }
+  .canvas { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; box-sizing: border-box; padding: 24px 28px;
+            display: flex; flex-direction: column; gap: 18px; transform: translate(-50%, -50%) scale(var(--s, 1)); }
   .head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
   .brand { display: flex; align-items: center; gap: 12px; }
   .logo { width: 38px; height: 38px; border-radius: 11px; background: #18181B; display: flex; align-items: center; justify-content: center; }
@@ -15,7 +18,7 @@
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid #E4E2DD; border-radius: 999px; padding: 7px 12px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; display: inline-block; flex: none; }
   .dot.on { background: #12805C; } .dot.off { background: #B42318; }
-  .body { flex: 1; display: flex; gap: 18px; flex-wrap: wrap; }
+  .body { flex: 1; min-height: 0; display: flex; gap: 18px; }
   .join { flex: 0 0 330px; background: #18181B; color: #FAFAF9; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
   .join h2 { margin: 0; font-size: 20px; line-height: 1.35; }
   .stepj { display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.45; }
@@ -24,8 +27,9 @@
   .qr { align-self: center; background: #fff; border-radius: 16px; padding: 10px; }
   .qr img { display: block; width: 200px; height: 200px; }
   .addr { margin-top: auto; text-align: center; font-size: 13px; color: #A1A1AA; font-family: ui-monospace, monospace; word-break: break-all; }
-  .main { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-  .card { background: #fff; border: 1px solid #E4E2DD; border-radius: 20px; padding: 20px; }
+  .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
+  .card { background: #fff; border: 1px solid #E4E2DD; border-radius: 20px; padding: 20px; margin: 0; }
+  .join { margin: 0; }
   .card h2 { margin: 0; font-size: 17px; }
   .cardhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
   .devices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -36,7 +40,7 @@
   .dev.resident { background: #F4F7FE; } .dev.resident .r { color: #1B3FA6; }
   .dev.visitor { background: #FDF0E6; } .dev.visitor .r { color: #9A4A0E; }
   .dev.wait { background: transparent; border: 1.5px dashed #D4D2CC; justify-content: center; font-size: 14px; color: #52525B; }
-  .lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; }
+  .lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0; }
   .open { display: flex; flex-direction: column; gap: 10px; }
   .open h2 { margin-bottom: 4px; }
   .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: #F6F5F2; color: #18181B; text-decoration: none; font-size: 15px; font-weight: 700; }
@@ -51,13 +55,13 @@
   .lob.virtual small { color: #52525B; font-weight: 500; }
   .lob small.off { color: #B42318; }
   .go { display: flex; flex-direction: column; gap: 12px; }
-  .go a { flex: 1; min-height: 96px; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
+  .go a { flex: 1; min-height: 0; box-sizing: border-box; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
   .go .free { background: #12805C; }
   .go .scen { background: #2453D6; }
-  @media (max-width: 900px) { .join { flex-basis: 100%; } .lower { grid-template-columns: 1fr; } .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 {% endblock %}
 {% block body %}
+<div class="canvas" id="canvas">
 <div class="head">
   <div class="brand">
     <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>
@@ -103,10 +107,17 @@
     </div>
   </div>
 </div>
+</div>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  function fit() {
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
+    $("canvas").style.setProperty("--s", s);
+  }
+  window.addEventListener("resize", fit);
+  fit();
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const PORTS = { "101": 8000, "102": 8001, "103": 8002 };
   $("panelLink").href = `http://${location.hostname}:8100`;
@@ -118,9 +129,10 @@
       const { devices } = await (await fetch(`/api/hub/devices?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
       const list = devices.filter((d) => !d.me);
       $("devTitle").textContent = `참여한 기기 · ${list.length}대`;
-      $("devices").innerHTML = list.map((d) => `<div class="dev ${esc(d.role)}"><span class="r">${esc(d.role_name)}</span>
+      const shown = list.slice(0, 5), more = list.length - shown.length;
+      $("devices").innerHTML = shown.map((d) => `<div class="dev ${esc(d.role)}"><span class="r">${esc(d.role_name)}</span>
         <b>${esc(d.detail || d.role_name)}</b><small>${esc(d.kind)} · ${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
-        + '<div class="dev wait">다음 기기를 기다리는 중…</div>';
+        + `<div class="dev wait">${more > 0 ? `외 ${more}대 더` : "다음 기기를 기다리는 중…"}</div>`;
     } catch (e) {}
   }
 
