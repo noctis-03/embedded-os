@@ -5,6 +5,7 @@
 화면  (모든 기기는 https://<Pi 주소>:5000 하나로 들어와서 역할을 고른다)
   /                 역할 선택: 입주민·방문자·택배기사·로비폰·관리사무소·테스트 패널
   /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
+  /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
@@ -18,6 +19,7 @@ API (로비폰이 호출)
 """
 import datetime as dt
 import io
+import re
 import secrets
 import threading
 import time
@@ -25,6 +27,7 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
 
 from apt_server.db import now_text, session
+from common import complex as cx
 from common.tokens import TokenError
 from common.visitor_token import (
     SLOT_SECONDS,
@@ -41,7 +44,9 @@ app.config["COURIER_URL"] = "http://127.0.0.1:7000"   # 택배사 서버
 
 ROLES = ["resident", "visitor", "courier", "lobby", "admin", "panel"]
 PRESENCE_SECONDS = 12
+LOBBY_ONLINE_SECONDS = 7                          # 로비폰은 3초마다 서버에 묻는다
 _presence: dict[str, tuple[str, float]] = {}      # 기기 ID → (역할, 마지막 신호 시각)
+_lobbies: dict[str, tuple[bool, float]] = {}      # 동 → (가상 여부, 마지막 신호 시각)
 _presence_lock = threading.Lock()
 
 
@@ -64,7 +69,11 @@ def role_names():
 def note_lobby():
     """로비폰 프로그램은 3초마다 서버에 묻는다 → 그 신호로 '연결됨' 표시."""
     if request.headers.get("X-Device") == "lobby":
-        mark_present("lobby:" + request.headers.get("X-Lobby", "?")[:30], "lobby")
+        dong = request.headers.get("X-Lobby-Dong", "?")[:4]
+        mark_present("lobby:" + dong, "lobby")
+        if dong in cx.DONGS:
+            with _presence_lock:
+                _lobbies[dong] = (request.headers.get("X-Lobby-Kind") == "virtual", time.monotonic())
 
 
 def db():
@@ -101,6 +110,71 @@ def hub_status():
             else:
                 counts[role] += 1
     return jsonify(counts=counts)
+
+
+# ---------------- 관리사무소 3D 현황 ----------------
+
+_DONG_RE = re.compile(r"(\d+)동")
+_UNIT_RE = re.compile(r"(\d+)동 (\d+)호")
+
+
+def _event(row) -> dict:
+    lobby = _DONG_RE.match(row["lobby"] or "")
+    unit = _UNIT_RE.search(row["detail"] or "")
+    return {"id": row["id"], "time": (row["ts"] or "")[11:19], "lobby": row["lobby"],
+            "dong": lobby.group(1) if lobby else None, "kind": row["kind"],
+            "allowed": bool(row["allowed"]), "reason": row["reason"],
+            "unit": {"dong": unit.group(1), "ho": unit.group(2)} if unit else None}
+
+
+@app.get("/admin/3d")
+def admin_3d():
+    return render_template("admin3d.html", role="admin", complex={
+        "dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
+        "units": cx.UNITS_PER_FLOOR})
+
+
+@app.get("/api/live")
+def live():
+    """3D 현황이 1초마다 묻는다: 로비폰 상태, 세대 상태, since 이후 새 출입 사건."""
+    since = request.args.get("since", type=int)
+    now = dt.datetime.now()
+    now_min = now.isoformat(timespec="minutes")
+    today = now.date().isoformat()
+    with db() as conn:
+        if since is None:
+            rows = conn.execute("SELECT * FROM access_log WHERE kind != 'system' "
+                                "ORDER BY id DESC LIMIT 15").fetchall()[::-1]
+        else:
+            rows = conn.execute("SELECT * FROM access_log WHERE id > ? AND kind != 'system' "
+                                "ORDER BY id LIMIT 50", (since,)).fetchall()
+        last_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM access_log").fetchone()[0]
+        invites = conn.execute("SELECT * FROM invites WHERE revoked = 0 AND "
+                               "(end >= ? OR used_at >= ?)", (now_min, today)).fetchall()
+
+    rank = {"invited": 1, "opened": 2, "entered": 3}
+    units: dict[tuple, dict] = {}
+    for inv in invites:
+        if inv["used_at"]:
+            if not inv["used_at"].startswith(today):
+                continue
+            state, at = "entered", inv["used_at"][11:16]
+        else:
+            state, at = ("opened" if inv["device_pub"] else "invited"), inv["end"][11:16]
+        key = (inv["dong"], inv["ho"])
+        if key not in units or rank[state] > rank[units[key]["state"]]:
+            units[key] = {"dong": inv["dong"], "ho": inv["ho"], "state": state, "at": at,
+                          "guest": inv["guest"] or "방문자"}
+
+    mono = time.monotonic()
+    with _presence_lock:
+        seen = dict(_lobbies)
+    lobbies = [{"dong": d, "real": d == cx.REAL_DONG,
+                "online": d in seen and mono - seen[d][1] <= LOBBY_ONLINE_SECONDS}
+               for d in cx.DONGS]
+    return jsonify(lobbies=lobbies, units=list(units.values()),
+                   events=[_event(r) for r in rows], last_id=last_id,
+                   now=now.strftime("%H:%M:%S"))
 
 
 # ---------------- 관리사무소 화면 ----------------

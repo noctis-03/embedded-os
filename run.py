@@ -111,6 +111,7 @@ def main() -> None:
     parser.add_argument("--kiosk", action="store_true", help="로비폰 화면을 전체 화면으로 열기 (Pi)")
     parser.add_argument("--no-browser", action="store_true", help="브라우저 자동으로 열지 않기")
     parser.add_argument("--no-panel", action="store_true", help="테스트 패널 끄기")
+    parser.add_argument("--one-lobby", action="store_true", help="102·103동 가상 로비폰 끄기")
     parser.add_argument("--hotspot", action="store_true", help="Pi가 와이파이(핫스팟)를 직접 만든다 (시연용)")
     parser.add_argument("--ssid", default="DEADLOCK-DEMO", help="핫스팟 이름")
     parser.add_argument("--wifi-password", default="deadlock1234", help="핫스팟 비밀번호 (8자 이상)")
@@ -140,15 +141,24 @@ def main() -> None:
         if not wait_until_up("http://127.0.0.1:7000/api/health"):
             sys.exit("택배사 서버가 켜지지 않았어요. 위의 오류를 확인하세요 (포트 7000 사용 중?)")
 
-        lobby_cmd = [sys.executable, "-m", "lobby.main"]
+        from common.complex import DONGS, LOBBY_PORTS, REAL_DONG
+        lobby_cmd = [sys.executable, "-m", "lobby.main", "--dong", REAL_DONG]
         if args.camera:
             lobby_cmd += ["--input", "camera", "--sim-scan"] + (["--no-gpio"] if args.no_gpio else [])
         else:
             lobby_cmd += ["--input", "web", "--no-gpio"]
         procs.append(subprocess.Popen(lobby_cmd))
-        lobby_url = f"http://localhost:{config.WEB_PORT}"
-        if not wait_until_up(f"http://127.0.0.1:{config.WEB_PORT}/api/state"):
-            sys.exit("로비폰이 켜지지 않았어요. 위의 오류를 확인하세요 (포트 8000 사용 중?)")
+        if not args.one_lobby:                     # 102·103동 가상 로비폰 (카메라·부품 없음)
+            for dong in DONGS:
+                if dong != REAL_DONG:
+                    procs.append(subprocess.Popen([sys.executable, "-m", "lobby.main", "--dong", dong,
+                                                   "--input", "web", "--no-gpio"],
+                                                  stdout=subprocess.DEVNULL))
+        lobby_url = f"http://localhost:{LOBBY_PORTS[REAL_DONG]}"
+        for dong in ([REAL_DONG] if args.one_lobby else DONGS):
+            if not wait_until_up(f"http://127.0.0.1:{LOBBY_PORTS[dong]}/api/state"):
+                sys.exit(f"{dong}동 로비폰이 켜지지 않았어요. 위의 오류를 확인하세요 "
+                         f"(포트 {LOBBY_PORTS[dong]} 사용 중?)")
 
         if not args.no_panel:
             from devtools import panel
@@ -161,7 +171,8 @@ def main() -> None:
         print("\n" + "=" * 60)
         print(" QR 출입 시스템 실행 중  (끄기: Ctrl+C)")
         print(f"  모든 기기 → {hub_url}   (들어가서 역할 선택)")
-        print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소 · 테스트 패널")
+        print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소(3D 현황) · 테스트 패널")
+        print("  로비폰: 101동 실제 기기" + ("" if args.one_lobby else " + 102·103동 가상 (포트 8001·8002)"))
         print(f"  이 컴퓨터에서는 https://localhost:5000")
         print("  처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속 (시연용 인증서)")
         if pi_ip:

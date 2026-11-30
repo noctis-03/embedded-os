@@ -28,6 +28,7 @@ DB_PATH = HERE / "data" / "lobby.db"       # 출입 기록·사용한 토큰
 
 # 이 로비폰의 이름 (출입 기록에 표시)
 LOBBY_ID = "101동 공동현관"
+VIRTUAL = False              # 102·103동 가상 로비폰이면 True (python3 -m lobby.main --dong 102)
 
 # 단지 서버 주소. 시연에서는 같은 Pi에서 돌아가므로 127.0.0.1.
 # 서버를 다른 컴퓨터로 옮기면 이 주소만 바꾸면 된다. None이면 항상 오프라인.

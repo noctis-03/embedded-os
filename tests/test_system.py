@@ -318,5 +318,61 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(self.web.get("/courier/api/secret").status_code, 404)
 
 
+    # ---------- 3D 현황 ----------
+    def test_live_status_for_3d_view(self):
+        from apt_server import app as app_module
+        app_module._lobbies.clear()
+        self.web.get("/api/health", headers={"X-Device": "lobby", "X-Lobby-Dong": "102",
+                                             "X-Lobby-Kind": "virtual"})
+        invited = self.resident_invite("민수")                       # 초대만 보냄
+        opened = self.web.post("/home/101/1204/invites", data={"guest": "지은", "duration": "2h"})
+        opened = opened.headers["Location"].rsplit("/", 1)[-1]
+        self.register(opened, FakePhone())                           # 링크 열림
+        first = self.web.get("/api/live").get_json()
+        lobbies = {l["dong"]: l for l in first["lobbies"]}
+        self.assertEqual(set(lobbies), {"101", "102", "103"})
+        self.assertTrue(lobbies["102"]["online"])
+        self.assertFalse(lobbies["103"]["online"])
+        self.assertTrue(lobbies["101"]["real"] and not lobbies["102"]["real"])
+        units = {(u["dong"], u["ho"]): u["state"] for u in first["units"]}
+        self.assertEqual(units, {("101", "1203"): "invited", ("101", "1204"): "opened"})
+
+        phone = FakePhone()                                         # 1203호 방문자 입장
+        self.register(invited, phone)
+        self.assertTrue(self.decide(phone.token(invited))[0])
+        self.client.log("visitor", True, "방문자 QR 확인", "101동 1203호 방문")
+        later = self.web.get(f"/api/live?since={first['last_id']}").get_json()
+        self.assertEqual(len(later["events"]), 1)
+        event = later["events"][0]
+        self.assertEqual((event["dong"], event["unit"], event["allowed"]),
+                         ("101", {"dong": "101", "ho": "1203"}, True))
+        units = {(u["dong"], u["ho"]): u["state"] for u in later["units"]}
+        self.assertEqual(units[("101", "1203")], "entered")
+        self.assertEqual(self.web.get(f"/api/live?since={later['last_id']}").get_json()["events"], [])
+
+    def test_3d_page_and_bundle(self):
+        page = self.web.get("/admin/3d").get_data(as_text=True)
+        self.assertIn("/static/vendor/three-bundle.js", page)
+        self.assertIn('"dongs": ["101", "102", "103"]', page)
+        bundle = self.web.get("/static/vendor/three-bundle.js")
+        self.assertEqual(bundle.status_code, 200)
+        self.assertIn(b"OrbitControls", bundle.data)
+        bundle.close()
+        self.assertIn('href="/admin/3d"', self.web.get("/admin").get_data(as_text=True))
+
+    def test_virtual_lobby_settings(self):
+        from lobby import main as lobby_main
+        saved = {k: getattr(config, k) for k in ("LOBBY_DONG", "LOBBY_ID", "WEB_PORT", "VIRTUAL", "DB_PATH")}
+        self.addCleanup(lambda: [setattr(config, k, v) for k, v in saved.items()])
+        lobby_main.use_dong("102")
+        self.assertEqual((config.LOBBY_DONG, config.WEB_PORT, config.VIRTUAL),
+                         ("102", 8001, True))
+        self.assertEqual(config.LOBBY_ID, "102동 공동현관 (가상)")
+        self.assertTrue(str(config.DB_PATH).endswith("lobby-102.db"))
+        client = lobby_main.make_client()
+        self.assertEqual(client.headers["X-Lobby-Dong"], "102")
+        self.assertEqual(client.headers["X-Lobby-Kind"], "virtual")
+
+
 if __name__ == "__main__":
     unittest.main()

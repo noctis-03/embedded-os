@@ -21,6 +21,7 @@ from flask import Flask, jsonify, render_template, request
 
 from common.tokens import b64u_encode, load_private_key, make_parcel_token
 from common.visitor_token import current_slot, signed_message
+from common import complex as cx
 from courier_server.keygen import KEYS_DIR
 from lobby import config as lobby_config
 from lobby.verify_cli import tamper
@@ -33,7 +34,7 @@ LOBBY_URL = f"http://127.0.0.1:{lobby_config.WEB_PORT}"
 SCENARIOS = {
     "parcel_ok": ("택배", "정상 택배", "허용"),
     "parcel_reuse": ("택배", "같은 QR 다시", "거부: 이미 사용됨"),
-    "parcel_other_dong": ("택배", "다른 동(102동) 택배", "거부"),
+    "parcel_other_dong": ("택배", "다른 동 택배", "거부"),
     "parcel_late": ("택배", "배송 시간 지남", "거부"),
     "parcel_forged": ("택배", "위조 (호수 몰래 변경)", "거부: 서명 불일치"),
     "parcel_unknown": ("택배", "등록 안 된 택배사", "거부"),
@@ -67,12 +68,21 @@ class Panel:
     def __init__(self, apt_url: str = APT_URL, lobby_url: str = LOBBY_URL):
         self.apt_url = apt_url
         self.lobby_url = lobby_url
+        self.dong = cx.REAL_DONG          # 지금 QR을 보낼 로비폰의 동
         self.last_parcel = None
         self.last_visitor = None          # (초대ID, 폰)
         self.lock = threading.Lock()
 
     # ---------- 재료 만들기 ----------
-    def parcel(self, dong="101", window="00:00-23:59", company="CJ", key=None) -> str:
+    def use_lobby(self, dong: str) -> None:
+        """QR을 보낼 로비폰 고르기 (101 실제, 102·103 가상)."""
+        if dong not in cx.LOBBY_PORTS:
+            raise LookupError(f"없는 동이에요: {dong}")
+        self.dong = dong
+        self.lobby_url = f"http://127.0.0.1:{cx.LOBBY_PORTS[dong]}"
+
+    def parcel(self, dong=None, window="00:00-23:59", company="CJ", key=None) -> str:
+        dong = dong or self.dong
         key = key or load_private_key(KEYS_DIR / "CJ.pem")
         invoice = "".join(random.choices("0123456789", k=10))
         return make_parcel_token(key, company, dong, "1203", dt.date.today().isoformat(),
@@ -82,7 +92,7 @@ class Panel:
         now = dt.datetime.now()
         res = requests.post(f"{self.apt_url}/invites", verify=False, allow_redirects=False,
                             timeout=3, data={
-                                "dong": "101", "ho": "1203",
+                                "dong": self.dong, "ho": "1203",
                                 "start": (now + dt.timedelta(hours=start_h)).strftime("%Y-%m-%dT%H:%M"),
                                 "end": (now + dt.timedelta(hours=end_h)).strftime("%Y-%m-%dT%H:%M")})
         return res.headers["Location"].rsplit("/", 1)[-1]
@@ -102,7 +112,7 @@ class Panel:
                 raise LookupError("먼저 '정상 택배'를 눌러 주세요")
             return self.last_parcel
         if name == "parcel_other_dong":
-            return self.parcel(dong="102")
+            return self.parcel(dong=next(d for d in cx.DONGS if d != self.dong))
         if name == "parcel_late":
             return self.parcel(window="00:00-00:01")
         if name == "parcel_forged":
@@ -141,8 +151,10 @@ class Panel:
         return {"allowed": None, "title": "결과를 받지 못했어요", "reason": "로비폰 응답 없음",
                 "label": ""}
 
-    def run(self, name: str) -> dict:
+    def run(self, name: str, dong: str | None = None) -> dict:
         with self.lock:                     # 버튼을 연달아 눌러도 하나씩 처리
+            if dong:
+                self.use_lobby(dong)
             token = self.build(name)
             return {"token": token, **self.send(token)}
 
@@ -156,14 +168,16 @@ def create_app(panel: Panel | None = None) -> Flask:
         groups = {}
         for key, (group, label, expect) in SCENARIOS.items():
             groups.setdefault(group, []).append({"key": key, "label": label, "expect": expect})
-        return render_template("panel.html", groups=groups, lobby_port=lobby_config.WEB_PORT)
+        return render_template("panel.html", groups=groups, lobby_ports=cx.LOBBY_PORTS,
+                               real=cx.REAL_DONG)
 
     @app.post("/api/run/<name>")
     def run(name):
         if name not in SCENARIOS:
             return jsonify(ok=False, error="없는 시나리오"), 404
         try:
-            return jsonify(ok=True, name=SCENARIOS[name][1], **panel.run(name))
+            dong = str((request.get_json(silent=True) or {}).get("lobby", "")) or None
+            return jsonify(ok=True, name=SCENARIOS[name][1], **panel.run(name, dong))
         except LookupError as error:
             return jsonify(ok=False, error=str(error)), 400
         except requests.RequestException:
@@ -171,12 +185,17 @@ def create_app(panel: Panel | None = None) -> Flask:
 
     @app.post("/api/send")
     def send():
-        text = str((request.get_json(silent=True) or {}).get("text", "")).strip()
+        body = request.get_json(silent=True) or {}
+        text = str(body.get("text", "")).strip()
         if not text:
             return jsonify(ok=False, error="QR 문자열을 넣어 주세요"), 400
         try:
             with panel.lock:
+                if body.get("lobby"):
+                    panel.use_lobby(str(body["lobby"]))
                 return jsonify(ok=True, name="직접 입력", token=text, **panel.send(text))
+        except LookupError as error:
+            return jsonify(ok=False, error=str(error)), 400
         except requests.RequestException:
             return jsonify(ok=False, error="로비폰에 연결할 수 없어요"), 503
 

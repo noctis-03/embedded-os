@@ -15,11 +15,15 @@ class AptClient:
     blocked = False      # 시연용 '네트워크 차단' 스위치
     on_status = None     # 연결 상태가 바뀔 때 부를 함수 (True=온라인)
 
-    def __init__(self, base_url, lobby_id: str, lobby_dong: str, timeout: float = 1.5):
+    def __init__(self, base_url, lobby_id: str, lobby_dong: str, timeout: float = 1.5,
+                 virtual: bool = False):
         self.base_url = (base_url or "").rstrip("/")
         self.lobby_id = lobby_id
         self.lobby_dong = lobby_dong
         self.timeout = timeout
+        # 서버가 '어느 동 로비폰이 살아 있는지' 알 수 있게 모든 요청에 붙인다
+        self.headers = {"X-Device": "lobby", "X-Lobby-Dong": str(lobby_dong),
+                        "X-Lobby-Kind": "virtual" if virtual else "real"}
 
     @classmethod
     def _report(cls, online: bool) -> None:
@@ -36,8 +40,7 @@ class AptClient:
         try:
             response = requests.request(method, self.base_url + path, json=data,
                                         timeout=self.timeout, verify=False,
-                                        headers={"X-Device": "lobby",
-                                                 "X-Lobby": self.lobby_id.encode().hex()})
+                                        headers=self.headers)
         except requests.RequestException as error:
             self._report(False)
             raise ServerDown(str(error))

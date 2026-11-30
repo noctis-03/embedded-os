@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block title %}단지 서버 · 관리사무소{% endblock %}
 {% block body %}
-<h1>단지 서버 · 관리사무소</h1>
+<h1 style="display:flex; align-items:center; gap:14px; flex-wrap:wrap">단지 서버 · 관리사무소
+  <span style="display:inline-flex; gap:4px; background:#ECE9E3; border-radius:12px; padding:4px; font-size:14px; font-weight:400">
+    <span style="background:#fff; border-radius:9px; padding:6px 14px; font-weight:700">기록 목록</span>
+    <a href="/admin/3d" style="border-radius:9px; padding:6px 14px; color:#3F3F46; text-decoration:none">3D 현황</a>
+  </span></h1>
 
 <section style="display:flex; gap:16px; align-items:center; flex-wrap:wrap">
   <img src="/qr.png?d={{ resident_url | urlencode }}" alt="입주민 화면 QR" width="120" height="120">

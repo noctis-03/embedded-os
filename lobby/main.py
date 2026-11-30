@@ -4,6 +4,7 @@
     python3 -m lobby.main --no-gpio                # 부품 없이 화면 출력만
     python3 -m lobby.main --input stdin --no-gpio  # 카메라 없이: QR 문자열을 붙여 넣어 테스트
     python3 -m lobby.main --input web --no-gpio    # 카메라 없이: 테스트 패널(run.py)에서 QR 보내기
+    python3 -m lobby.main --dong 102 --input web --no-gpio   # 102동 가상 로비폰 (포트 8001)
 
 판정 규칙
   택배 QR  : 서명 → 동·날짜·시간창 → 로컬 1회 사용 → (서버 연결 시) 단지 전체 1회 사용·폐기
@@ -36,7 +37,20 @@ from lobby.ui_state import UIState
 
 def make_client() -> AptClient:
     return AptClient(config.APT_SERVER_URL, config.LOBBY_ID, config.LOBBY_DONG,
-                     config.SERVER_TIMEOUT_SECONDS)
+                     config.SERVER_TIMEOUT_SECONDS, virtual=config.VIRTUAL)
+
+
+def use_dong(dong: str) -> None:
+    """이 프로그램을 다른 동의 로비폰으로 쓴다 (이름·화면 포트·기록 파일이 동별로 바뀐다)."""
+    from common.complex import LOBBY_PORTS, REAL_DONG, lobby_name
+    if dong not in LOBBY_PORTS:
+        sys.exit(f"없는 동이에요: {dong} (가능: {', '.join(LOBBY_PORTS)})")
+    config.LOBBY_DONG = dong
+    config.LOBBY_ID = lobby_name(dong)
+    config.WEB_PORT = LOBBY_PORTS[dong]
+    config.VIRTUAL = dong != REAL_DONG
+    if dong != REAL_DONG:
+        config.DB_PATH = config.HERE / "data" / f"lobby-{dong}.db"
 
 
 class Lobby:
@@ -197,7 +211,10 @@ def main() -> None:
                         help="카메라와 함께 테스트 패널 입력(/api/scan)도 받기")
     parser.add_argument("--camera", choices=["picamera2", "usb"], help="카메라 종류 덮어쓰기")
     parser.add_argument("--no-web", action="store_true", help="로비폰 화면(웹) 끄기")
+    parser.add_argument("--dong", help="이 로비폰의 동 (기본 101). 102·103은 가상 로비폰")
     args = parser.parse_args()
+    if args.dong:
+        use_dong(args.dong)
     if args.no_gpio:
         config.USE_GPIO = False
 
