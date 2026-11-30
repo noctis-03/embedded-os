@@ -6,7 +6,9 @@
   /                 역할 선택: 입주민·방문자·택배기사·로비폰·관리사무소·테스트 패널
   /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
   /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
-  /present          발표자 화면 (iPad): 3D 현황 + 시연 버튼 + 출입 기록 + 참여한 기기
+  /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 바로가기, 자유 시연 / 상황별 시연
+  /present/free     자유 시연: 3D 현황 + 출입 기록 + 기기 (참여한 폰끼리 자유롭게)
+  /present/scenarios 상황별 시연 (항목은 정하는 중)
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
@@ -115,20 +117,21 @@ def hub_ping():
     return jsonify(ok=True)
 
 
-def live_devices() -> list[dict]:
+def live_devices(me: str = "") -> list[dict]:
     now = time.monotonic()
     with _presence_lock:
         for device, info in list(_presence.items()):
             if now - info["seen"] > PRESENCE_SECONDS:
                 del _presence[device]
         return [{"role": i["role"], "role_name": ROLE_NAMES.get(i["role"], i["role"]),
-                 "kind": i["kind"], "detail": i["detail"], "ago": int(now - i["seen"])}
+                 "kind": i["kind"], "detail": i["detail"], "ago": int(now - i["seen"]),
+                 "me": bool(me) and d == me}
                 for d, i in _presence.items() if not d.startswith("lobby:")]
 
 
 @app.get("/api/hub/devices")
 def hub_devices():
-    return jsonify(devices=live_devices())
+    return jsonify(devices=live_devices(request.args.get("me", "")))
 
 
 @app.get("/api/hub/status")
@@ -158,7 +161,7 @@ def _event(row) -> dict:
 
 @app.get("/admin/3d")
 def admin_3d():
-    return render_template("admin3d.html", role="admin", complex={
+    return render_template("admin3d.html", role="admin", role_detail="3D 현황", complex={
         "dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
         "units": cx.UNITS_PER_FLOOR})
 
@@ -210,15 +213,28 @@ def live():
 # 시연 버튼은 테스트 패널(:8100)과 로비폰(:800x)에 요청해야 하는데, https 화면에서 http 주소로는
 # 브라우저가 막는다. 그래서 단지 서버가 Pi 안에서 대신 전달한다 (시연 전용, 정해진 주소만).
 
-@app.get("/present")
-def presenter():
-    hub_url = reachable(url_for("hub", _external=True))
+def _present_context() -> dict:
     import os
     ssid, _, password = os.environ.get("DEMO_WIFI", "").partition("\n")
-    wifi = {"ssid": ssid, "password": password} if ssid else None
-    return render_template("present.html", role="presenter", hub_url=hub_url, wifi=wifi,
-                           complex={"dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
-                                    "units": cx.UNITS_PER_FLOOR})
+    return {"hub_url": reachable(url_for("hub", _external=True)),
+            "wifi": {"ssid": ssid, "password": password} if ssid else None,
+            "complex": {"dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
+                        "units": cx.UNITS_PER_FLOOR}}
+
+
+@app.get("/present")
+def presenter():
+    return render_template("present.html", role="presenter", role_detail="발표자 홈",
+                           **_present_context())
+
+
+@app.get("/present/<mode>")
+def presenter_stage(mode):
+    if mode not in ("free", "scenarios"):
+        abort(404)
+    return render_template("present_stage.html", role="presenter", mode=mode,
+                           role_detail="자유 시연" if mode == "free" else "상황별 시연",
+                           **_present_context())
 
 
 def _forward(method: str, url: str, body=None):
@@ -271,7 +287,7 @@ def dashboard():
             "SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC LIMIT 20").fetchall()
     resident_url = reachable(url_for("resident_home", dong="101", ho="1203", _external=True))
     return render_template("dashboard.html", invites=invites, logs=logs, parcels=parcels,
-                           resident_url=resident_url, role="admin")
+                           resident_url=resident_url, role="admin", role_detail="기록 목록")
 
 
 def visit_window(form, now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
@@ -472,12 +488,14 @@ def visitor_page(invite_id):
         invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
     if invite is None:
         abort(404)
-    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS, role="visitor")
+    guest = invite["guest"] or "방문자"
+    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS, role="visitor",
+                           role_detail=f"{guest} 초대 · {invite['dong']}동 {invite['ho']}호")
 
 
 @app.get("/visit")
 def visitor_inbox():
-    return render_template("visit.html", role="visitor")
+    return render_template("visit.html", role="visitor", role_detail="초대 고르는 중")
 
 
 @app.get("/api/visit/open")
@@ -500,7 +518,7 @@ def open_invites():
 
 @app.get("/courier")
 def courier_page():
-    return render_template("courier.html", role="courier")
+    return render_template("courier.html", role="courier", role_detail="CJ 택배")
 
 
 @app.route("/courier/api/<path:path>", methods=["GET", "POST"])

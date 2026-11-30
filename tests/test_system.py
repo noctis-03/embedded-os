@@ -384,16 +384,22 @@ class SystemTest(unittest.TestCase):
         from apt_server import app as app_module
         app_module._presence.clear()
         page = self.web.get("/present").get_data(as_text=True)
-        for text in ('data-run="visitor_captured"', 'data-run="parcel_forged"', 'id="netBtn"',
-                     "/static/scene3d.js", "참여 QR"):
+        for text in ('href="/present/free"', 'href="/present/scenarios"', 'href="/admin/3d"',
+                     "참여해 주세요", "/qr.png?d="):
             self.assertIn(text, page)
+        free = self.web.get("/present/free").get_data(as_text=True)
+        self.assertIn("/static/scene3d.js", free)
+        self.assertIn("자유 시연", free)
+        self.assertIn("준비 중", self.web.get("/present/scenarios").get_data(as_text=True))
+        self.assertEqual(self.web.get("/present/other").status_code, 404)
         self.assertIn('href="/present"', self.web.get("/").get_data(as_text=True))
         iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"
         self.web.post("/api/hub/ping", json={"device": "a", "role": "resident", "detail": "101동 1203호"},
                       headers={"User-Agent": iphone})
         self.web.post("/api/hub/ping", json={"device": "b", "role": "courier"},
                       headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14)"})
-        devices = {d["role"]: d for d in self.web.get("/api/hub/devices").get_json()["devices"]}
+        devices = {d["role"]: d for d in self.web.get("/api/hub/devices?me=b").get_json()["devices"]}
+        self.assertTrue(devices["courier"]["me"] and not devices["resident"]["me"])
         self.assertEqual((devices["resident"]["kind"], devices["resident"]["detail"]), ("아이폰", "101동 1203호"))
         self.assertEqual(devices["courier"]["kind"], "안드로이드")
         self.assertIn("101동 1203호", self.web.get("/home/101/1203").get_data(as_text=True))
