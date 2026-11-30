@@ -204,7 +204,7 @@ class SystemTest(unittest.TestCase):
         share = self.web.get(f"/home/101/1203/invites/{invite_id}").get_data(as_text=True)
         self.assertIn(f"/v/{invite_id}", share)
         self.assertIn("김민수님, 101동 1203호 방문 초대예요", share)
-        self.assertIn("navigator.share", share)
+        self.assertIn("/qr.png?d=", share)
         states = lambda: {i["id"]: i["status"] for i in
                           self.web.get("/home/101/1203/state").get_json()["items"]}
         self.assertEqual(states()[invite_id], "sent")
