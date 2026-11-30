@@ -8,70 +8,70 @@
 | `apt_server/` | 단지 서버: 방문자 초대·기기 등록, 토큰 상태, 출입 기록 화면 | 관리사무소 서버 |
 | `courier_server/` | 택배사 서버: 택배 QR 서명·발급 (개인키 보관) | 택배회사 서버 |
 | `common/` | QR 토큰 형식·서명·검증 공통 코드 | — |
+| `devtools/` | 테스트 패널: 버튼으로 상황별 QR 보내기 (개발·시연 도구) | — |
+| `run.py` | 위 프로그램을 한 번에 실행 | — |
 
 로비폰은 택배사 **공개키만** 읽는다. 택배사 개인키(`courier_server/keys/`)는 로비폰 코드에서 열지 않는다.
 
-## 1. 설치 (Pi에서 한 번)
+## 1. 설치 (한 번만)
 
+**개발 컴퓨터 (WSL)**
+```
+sudo apt install -y python3-venv git gh fonts-noto-cjk
+gh repo clone noctis-03/embedded-os && cd embedded-os
+python3 -m venv .venv && source .venv/bin/activate
+pip install cryptography "qrcode[pil]" flask requests
+```
+(새 터미널마다 `cd ~/embedded-os && source .venv/bin/activate`)
+
+**라즈베리파이**
 ```
 sudo apt install -y python3-cryptography python3-qrcode python3-pil python3-opencv \
     python3-picamera2 python3-gpiozero python3-flask python3-requests libzbar0t64 fonts-noto-cjk
 pip install --break-system-packages pyzbar
 ```
-
 `fonts-noto-cjk`는 로비폰 화면의 한글 글꼴이다 (인터넷 없이도 한글이 보이게).
 
-모든 명령은 이 폴더(`qr-entry`) 안에서 실행한다.
+## 2. 실행: 명령 하나
 
 ```
-python3 -m unittest -v                 # 자동 테스트 27개 통과 확인
-python3 -m courier_server.keygen CJ    # 택배사 키 (한 번만)
-bash apt_server/make_cert.sh           # 단지 서버 HTTPS 인증서 (한 번만, IP가 바뀌면 다시)
+python3 run.py               # 서버 + 로비폰 + 테스트 패널, 브라우저 자동으로 열림
+python3 run.py --camera      # Pi: 카메라로 QR 읽기 + 부품 제어 (테스트 패널도 함께)
+python3 run.py --kiosk       # Pi: 로비폰 화면을 전체 화면으로 (시연)
 ```
+처음 실행하면 택배사 키와 HTTPS 인증서를 자동으로 만든다. 끄기는 Ctrl+C.
 
-## 2. 실행 (터미널 2개)
+| 화면 | 주소 | 용도 |
+|---|---|---|
+| 테스트 패널 | http://localhost:8100 | 로비폰 화면 + 버튼으로 상황별 QR 보내기 |
+| 로비폰 화면 | http://localhost:8000 | 공동현관 모니터 (Pi에서는 `--kiosk`) |
+| 관리 화면 | https://localhost:5000 | 방문자 초대, 출입 기록, 택배 폐기 |
 
-**터미널 1: 단지 서버**
+다른 기기(노트북·폰)에서는 `localhost` 대신 Pi 주소(`ai-fusion.local` 또는 IP).
+관리 화면이 처음 열릴 때 보안 경고가 나오면 "고급 → 계속 진행" (시연용 자체 인증서).
+
+로비폰 화면 위쪽 **네트워크 차단** 버튼을 누르면 로비폰이 서버와 끊긴 것처럼 동작한다 (오프라인 시연).
+
+**프로그램을 따로 켜고 싶을 때** (디버깅용)
 ```
-python3 -m apt_server.app
+python3 -m apt_server.app                         # 단지 서버
+python3 -m lobby.main --input stdin --no-gpio     # 로비폰: QR 문자열 붙여 넣기
+python3 -m courier_server.issue --dong 101 --ho 1203   # 택배 QR 발급
+python3 -m unittest -v                            # 자동 테스트
 ```
-PC·폰 브라우저에서 `https://ai-fusion.local:5000` (또는 `https://<Pi IP>:5000`)을 연다.
-자체 서명 인증서라 처음에 보안 경고가 나오면 "고급 → 계속 진행"을 누른다.
-
-**터미널 2: 로비폰**
-```
-python3 -m lobby.main --input stdin --no-gpio   # 카메라·부품 없이: QR 문자열 붙여 넣기
-python3 -m lobby.main --no-gpio                 # 카메라로 읽기, 결과는 화면에만
-python3 -m lobby.main                           # 카메라 + 릴레이·신호등·부저
-```
-
-**로비폰 화면**
-
-로비폰을 실행하면 화면(웹)도 함께 켜진다.
-- Pi 모니터: `chromium --kiosk http://localhost:8000` (전체 화면, 끄기는 Alt+F4)
-- 노트북·폰 (시연용): `http://ai-fusion.local:8000` 또는 `http://<Pi IP>:8000`
-- WSL에서 개발할 때: 윈도우 브라우저로 `http://localhost:8000`
-
-화면 상태: 대기 → 확인 중 → 허용(초록) 또는 거부(빨강, 이유 표시) → 대기.
-위쪽 **네트워크 차단** 버튼을 누르면 로비폰이 서버와 끊긴 것처럼 동작한다 (오프라인 시연).
-화면 없이 실행하려면 `--no-web`.
 
 ## 3. 시험해 볼 시나리오
 
-**택배 QR**
-```
-python3 -m courier_server.issue --dong 101 --ho 1203
-```
-- 출력된 문자열을 로비폰에 붙여 넣기 → 허용 (온라인)
-- 같은 문자열 다시 → 이미 사용된 QR
-- `python3 -m lobby.verify_cli courier_server/out/<운송장>.txt --tamper` → 서명 불일치 (위조)
-- 관리 화면에서 운송장번호로 "배송 취소" 후 그 QR → 폐기된 택배 QR
-- `--dong 102`로 발급 → 다른 동 택배
+**테스트 패널 버튼** (택배 6가지, 방문자 5가지): 정상 → 허용, 같은 QR 다시 → 이미 사용됨,
+다른 동 · 배송 시간 지남 · 위조 · 미등록 택배사 → 거부, 캡처한 방문자 QR(90초 전) → 만료,
+링크를 다른 폰에서 사용 → 다른 기기, 방문 시간 전 → 거부.
+
+**택배 QR 폐기**: 관리 화면에서 운송장번호로 "배송 취소" 후 그 QR → 폐기된 택배 QR
 
 **방문자 QR**
 1. 관리 화면에서 "링크 발급" → 나온 QR을 방문자 폰 카메라로 찍어 링크 열기
 2. 방문자 폰에 30초마다 바뀌는 QR이 뜬다 ("테스트용 QR 문자열"을 펼치면 문자열 복사 가능)
-3. 그 문자열을 로비폰에 붙여 넣기(또는 카메라로 비추기) → 허용, 다시 → 이미 사용된 초대
+3. 그 문자열을 테스트 패널의 "직접 보내기"에 붙여 넣기(또는 카메라로 비추기) → 허용, 다시 → 이미 사용된 초대
 4. 같은 링크를 다른 폰에서 열기 → "이미 다른 기기에서 열렸어요"
 5. QR을 캡처해 두었다가 1분 뒤 사용 → 만료된 QR (캡처 의심)
 

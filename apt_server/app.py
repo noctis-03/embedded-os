@@ -1,7 +1,6 @@
 """단지 서버 (관리사무소 역할). 시연에서는 로비폰과 같은 Pi에서 별도 프로그램으로 실행한다.
 
-    bash apt_server/make_cert.sh        # 처음 한 번: HTTPS 인증서 만들기
-    python3 -m apt_server.app           # https://<Pi 주소>:5000
+    python3 -m apt_server.app           # https://<Pi 주소>:5000 (인증서는 자동으로 만든다)
 
 화면
   /                 관리 화면: 방문자 초대 발급, 출입 기록, 토큰 상태, 택배 QR 폐기
@@ -17,7 +16,6 @@ API (로비폰이 호출)
 import datetime as dt
 import io
 import secrets
-from pathlib import Path
 
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
 
@@ -31,9 +29,6 @@ from common.visitor_token import (
     parse_visitor_token,
     verify_device_signature,
 )
-
-HERE = Path(__file__).resolve().parent
-CERT_DIR = HERE / "certs"
 
 app = Flask(__name__)
 app.config["DB_PATH"] = None          # 테스트에서 바꿀 수 있게
@@ -254,11 +249,14 @@ def health():
 
 
 def main() -> None:
-    cert, key = CERT_DIR / "cert.pem", CERT_DIR / "key.pem"
-    if not cert.exists():
-        raise SystemExit("HTTPS 인증서가 없어요. 먼저 실행: bash apt_server/make_cert.sh")
-    print("단지 서버 시작: https://ai-fusion.local:5000  (종료: Ctrl+C)")
-    app.run(host="0.0.0.0", port=5000, ssl_context=(str(cert), str(key)), threaded=True)
+    import logging
+    from apt_server.certs import CERT_PATH, KEY_PATH, ensure_cert
+    ensure_cert()
+    import flask.cli
+    flask.cli.show_server_banner = lambda *args, **kwargs: None    # "Serving Flask app" 줄 숨기기
+    logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    print("단지 서버 시작: https://localhost:5000  (다른 기기: https://<Pi 주소>:5000)")
+    app.run(host="0.0.0.0", port=5000, ssl_context=(str(CERT_PATH), str(KEY_PATH)), threaded=True)
 
 
 if __name__ == "__main__":

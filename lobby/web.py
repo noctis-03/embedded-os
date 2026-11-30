@@ -5,6 +5,7 @@
 """
 import json
 import logging
+import queue
 import threading
 import time
 
@@ -14,7 +15,8 @@ from lobby.server_client import AptClient
 from lobby.ui_state import UIState
 
 
-def create_app(state: UIState) -> Flask:
+def create_app(state: UIState, scan_queue: "queue.Queue | None" = None) -> Flask:
+    """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서)."""
     app = Flask(__name__)
 
     @app.get("/")
@@ -23,7 +25,8 @@ def create_app(state: UIState) -> Flask:
 
     @app.get("/api/state")
     def get_state():
-        return jsonify(state.snapshot()[1])
+        version, data = state.snapshot()
+        return jsonify({**data, "version": version})
 
     @app.get("/events")
     def events():
@@ -46,6 +49,16 @@ def create_app(state: UIState) -> Flask:
         state.update(blocked=blocked, online=False if blocked else state.data["online"])
         return jsonify(blocked=blocked)
 
+    @app.post("/api/scan")
+    def scan():
+        if scan_queue is None:
+            return jsonify(ok=False, reason="시뮬레이션 입력이 꺼져 있어요 (--sim-scan)"), 404
+        text = str((request.get_json(silent=True) or {}).get("text", "")).strip()
+        if not text or len(text) > 1000:
+            return jsonify(ok=False, reason="QR 문자열이 비어 있거나 너무 길어요"), 400
+        scan_queue.put((text, 0.0))
+        return jsonify(ok=True)
+
     @app.get("/camera.mjpg")
     def camera():
         def stream():
@@ -61,9 +74,11 @@ def create_app(state: UIState) -> Flask:
     return app
 
 
-def start(state: UIState, port: int) -> None:
+def start(state: UIState, port: int, scan_queue=None) -> None:
+    import flask.cli
+    flask.cli.show_server_banner = lambda *args, **kwargs: None    # "Serving Flask app" 줄 숨기기
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    app = create_app(state)
+    app = create_app(state, scan_queue)
     threading.Thread(target=lambda: app.run(host="0.0.0.0", port=port, threaded=True,
                                             use_reloader=False),
                      daemon=True).start()

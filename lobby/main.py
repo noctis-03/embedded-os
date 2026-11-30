@@ -3,6 +3,7 @@
     python3 -m lobby.main                          # 카메라로 QR 읽기 + 부품 제어
     python3 -m lobby.main --no-gpio                # 부품 없이 화면 출력만
     python3 -m lobby.main --input stdin --no-gpio  # 카메라 없이: QR 문자열을 붙여 넣어 테스트
+    python3 -m lobby.main --input web --no-gpio    # 카메라 없이: 테스트 패널(run.py)에서 QR 보내기
 
 판정 규칙
   택배 QR  : 서명 → 동·날짜·시간창 → 로컬 1회 사용 → (서버 연결 시) 단지 전체 1회 사용·폐기
@@ -11,6 +12,7 @@
 """
 import argparse
 import datetime as dt
+import queue
 import sys
 import threading
 import time
@@ -167,11 +169,32 @@ def stdin_codes():
             yield text, 0.0
 
 
+def camera_to_queue(codes, target: queue.Queue) -> None:
+    """카메라에서 읽은 QR을 큐에 넣는다. 같은 QR이 연속으로 읽히면 잠시 무시."""
+    last_seen = {}
+    try:
+        for text, decode_seconds in codes:
+            now_mono = time.monotonic()
+            if now_mono - last_seen.get(text, -1e9) < config.SAME_QR_IGNORE_SECONDS:
+                continue
+            last_seen[text] = now_mono
+            target.put((text, decode_seconds))
+    except Exception as error:      # 카메라 연결 문제 등
+        print(f"[카메라] 오류로 멈췄어요: {error}")
+
+
+def queue_codes(source: queue.Queue):
+    while True:
+        yield source.get()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="로비폰")
     parser.add_argument("--no-gpio", action="store_true", help="부품 없이 화면 출력만")
-    parser.add_argument("--input", choices=["camera", "stdin"], default="camera",
-                        help="QR 입력 방식 (기본: camera)")
+    parser.add_argument("--input", choices=["camera", "stdin", "web"], default="camera",
+                        help="QR 입력: camera(기본) / stdin(붙여 넣기) / web(테스트 패널만)")
+    parser.add_argument("--sim-scan", action="store_true",
+                        help="카메라와 함께 테스트 패널 입력(/api/scan)도 받기")
     parser.add_argument("--camera", choices=["picamera2", "usb"], help="카메라 종류 덮어쓰기")
     parser.add_argument("--no-web", action="store_true", help="로비폰 화면(웹) 끄기")
     args = parser.parse_args()
@@ -180,12 +203,16 @@ def main() -> None:
 
     trusted_keys = load_trusted_keys(config.TRUSTED_KEYS_DIR)
     print(f"허용 택배사: {', '.join(trusted_keys) or '없음 (python3 -m courier_server.keygen CJ)'}")
+    if args.input == "web" and args.no_web:
+        sys.exit("--input web 은 로비폰 화면(웹)이 필요해요 (--no-web 빼기)")
+    scan_queue = queue.Queue() if args.input != "stdin" else None
     ui = None
     if not args.no_web:
         from lobby import web
         ui = UIState(config.LOBBY_ID)
         AptClient.on_status = lambda online: ui.update(online=online and not AptClient.blocked)
-        web.start(ui, config.WEB_PORT)
+        sim = scan_queue if (args.input == "web" or args.sim_scan) else None
+        web.start(ui, config.WEB_PORT, sim)
         print(f"로비폰 화면: http://localhost:{config.WEB_PORT}  (다른 기기: http://<Pi 주소>:{config.WEB_PORT})")
 
     store, client = Store(config.DB_PATH), make_client()
@@ -202,21 +229,20 @@ def main() -> None:
     if args.input == "stdin":
         codes = stdin_codes()
     else:
-        from lobby.scanner import iter_qr_codes
-        if ui:
-            ui.update(camera=True)
-        codes = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX,
-                              on_frame=ui.set_frame if ui else None)
-        print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
+        if args.input == "camera":
+            from lobby.scanner import iter_qr_codes
+            if ui:
+                ui.update(camera=True)
+            camera = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX,
+                                   on_frame=ui.set_frame if ui else None)
+            threading.Thread(target=camera_to_queue, args=(camera, scan_queue), daemon=True).start()
+            print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
+        else:
+            print(f"{config.LOBBY_ID} 시작. 테스트 패널에서 QR을 보내 주세요. (종료: Ctrl+C)")
+        codes = queue_codes(scan_queue)
 
-    last_seen = {}
     try:
         for text, decode_seconds in codes:
-            if args.input == "camera":
-                now_mono = time.monotonic()
-                if now_mono - last_seen.get(text, -1e9) < config.SAME_QR_IGNORE_SECONDS:
-                    continue
-                last_seen[text] = now_mono
             lobby.handle(text, decode_seconds)
     except KeyboardInterrupt:
         print("\n종료합니다.")

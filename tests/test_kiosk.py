@@ -118,6 +118,18 @@ class KioskWebTest(unittest.TestCase):
         self.web.post("/api/network", json={"blocked": False})
         self.assertFalse(AptClient.blocked)
 
+    def test_scan_endpoint_feeds_queue_only_when_enabled(self):
+        self.assertEqual(self.web.post("/api/scan", json={"text": "P1.x"}).status_code, 404)
+        import queue
+        q = queue.Queue()
+        web = create_app(self.state, q).test_client()
+        self.assertTrue(web.post("/api/scan", json={"text": "P1.abc"}).get_json()["ok"])
+        self.assertEqual(q.get_nowait(), ("P1.abc", 0.0))
+        self.assertEqual(web.post("/api/scan", json={"text": ""}).status_code, 400)
+
+    def test_state_has_version(self):
+        self.assertIn("version", self.web.get("/api/state").get_json())
+
     def test_events_stream_sends_state(self):
         response = self.web.get("/events", buffered=False)
         first = next(response.response).decode()

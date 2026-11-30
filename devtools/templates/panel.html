@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테스트 패널 · QR 출입 시스템</title>
+<style>
+  body { margin: 0; background: #F5F5F4; color: #1C1917; font-family: "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; }
+  .screen { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .frame { position: relative; width: 100%; aspect-ratio: 1024 / 600; border-radius: 14px; overflow: hidden; background: #0F1115; border: 1px solid #D6D3D1; }
+  .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .side { flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #57534E; }
+  .box { background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 12px; padding: 14px; }
+  .btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  button { font: inherit; font-size: 14px; text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 10px; border: 1px solid #D6D3D1; background: #FAFAF9; color: #1C1917; cursor: pointer; }
+  button:hover { border-color: #1D4ED8; }
+  button:disabled { opacity: .5; cursor: wait; }
+  button small { display: block; color: #78716C; font-size: 12px; margin-top: 2px; }
+  textarea { width: 100%; box-sizing: border-box; font: 12px monospace; min-height: 60px; border: 1px solid #D6D3D1; border-radius: 8px; padding: 8px; }
+  .send { margin-top: 8px; text-align: center; background: #1D4ED8; color: #fff; border: 0; width: 100%; }
+  ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; font-size: 13px; }
+  li { display: flex; gap: 8px; align-items: baseline; }
+  .ok { color: #15803D; font-weight: 700; } .no { color: #B91C1C; font-weight: 700; }
+  .links { display: flex; gap: 14px; font-size: 14px; flex-wrap: wrap; } a { color: #1D4ED8; }
+  .muted { color: #78716C; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="screen">
+    <h1>로비폰 화면</h1>
+    <div class="frame"><iframe id="lobby" title="로비폰 화면"></iframe></div>
+    <div class="links">
+      <a id="link-lobby" target="_blank">로비폰 화면만 열기</a>
+      <a id="link-admin" target="_blank">단지 서버 관리 화면</a>
+    </div>
+    <p class="muted">관리 화면이 처음 열릴 때 보안 경고가 나오면 "고급 → 계속 진행"을 누르세요 (시연용 자체 인증서).</p>
+  </section>
+
+  <aside class="side">
+    {% for group, items in groups.items() %}
+    <div class="box">
+      <h2>{{ group }} QR 보내기</h2>
+      <div class="btns">
+        {% for s in items %}
+        <button type="button" data-run="{{ s.key }}">{{ s.label }}<small>예상: {{ s.expect }}</small></button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <div class="box">
+      <h2>QR 문자열 직접 보내기</h2>
+      <label for="text" class="muted">방문자 폰 화면의 "테스트용 QR 문자열" 등을 붙여 넣기</label>
+      <textarea id="text"></textarea>
+      <button type="button" class="send" id="send">로비폰에 보내기</button>
+    </div>
+    <div class="box">
+      <h2>결과</h2>
+      <ol id="log"><li class="muted" id="empty">버튼을 누르면 여기에 결과가 쌓여요.</li></ol>
+    </div>
+  </aside>
+</div>
+
+<script>
+const host = location.hostname;
+const lobbyUrl = `http://${host}:{{ lobby_port }}/`;
+document.getElementById("lobby").src = lobbyUrl;
+document.getElementById("link-lobby").href = lobbyUrl;
+document.getElementById("link-admin").href = `https://${host}:5000/`;
+
+const log = document.getElementById("log");
+function addLog(name, result) {
+  document.getElementById("empty")?.remove();
+  const li = document.createElement("li");
+  const time = document.createElement("span");
+  time.className = "muted";
+  time.textContent = new Date().toTimeString().slice(0, 8);
+  const verdict = document.createElement("span");
+  const text = document.createElement("span");
+  if (result.error) {
+    verdict.className = "no"; verdict.textContent = "오류";
+    text.textContent = `${name} · ${result.error}`;
+  } else {
+    verdict.className = result.allowed ? "ok" : "no";
+    verdict.textContent = result.allowed ? "허용" : "거부";
+    text.textContent = `${name} · ${result.reason}`;
+  }
+  li.append(time, verdict, text);
+  log.prepend(li);
+}
+
+async function call(url, body, name, button) {
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify(body || {}) });
+    const data = await res.json();
+    addLog(data.name || name, data.ok ? data : { error: data.error || "실패" });
+  } catch (e) {
+    addLog(name, { error: "테스트 패널에 연결할 수 없어요" });
+  } finally {
+    document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  }
+}
+
+document.querySelectorAll("[data-run]").forEach((button) => {
+  button.addEventListener("click", () =>
+    call(`/api/run/${button.dataset.run}`, null, button.firstChild.textContent.trim(), button));
+});
+document.getElementById("send").addEventListener("click", () =>
+  call("/api/send", { text: document.getElementById("text").value }, "직접 입력"));
+</script>
+</body>
+</html>
