@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}방문자 링크{% endblock %}
+{% block body %}
+<h1>방문자 링크 발급 완료</h1>
+<section style="text-align:center">
+  <p>{{ invite.dong }}동 {{ invite.ho }}호 · {{ invite.start.replace("T", " ") }} ~ {{ invite.end.replace("T", " ") }}</p>
+  <img src="/qr.png?d={{ link | urlencode }}" alt="방문자 링크 QR" width="240" height="240">
+  <p class="muted">방문자 폰 카메라로 이 QR을 찍으면 링크가 열려요.<br>
+     링크는 <b>처음 연 폰에만</b> 묶여서, 다른 폰으로 전달하면 동작하지 않아요.</p>
+  <p><code>{{ link }}</code></p>
+  <p><a href="/">← 관리 화면</a></p>
+</section>
+{% endblock %}

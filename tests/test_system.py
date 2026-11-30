@@ -1,0 +1,196 @@
+"""단지 서버 + 로비폰 전체 흐름 테스트 (실제 서버 없이 Flask 테스트 클라이언트 사용).
+
+    python3 -m unittest -v
+"""
+import base64
+import datetime as dt
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+from apt_server.app import app
+from common.tokens import b64u_encode, make_parcel_token
+from common.visitor_token import current_slot, signed_message
+from lobby import config
+from lobby.main import Lobby, sync_once
+from lobby.server_client import AptClient, ServerDown
+from lobby.store import Store
+
+
+class TestClient(AptClient):
+    """HTTP 대신 Flask 테스트 클라이언트로 보낸다. down=True면 서버가 꺼진 것처럼."""
+
+    def __init__(self, flask_client):
+        super().__init__("https://test", config.LOBBY_ID, config.LOBBY_DONG)
+        self.flask = flask_client
+        self.down = False
+
+    def _post(self, path, data):
+        if self.down:
+            raise ServerDown("테스트: 서버 꺼짐")
+        return self.flask.post(path, json=data).get_json()
+
+
+class FakePhone:
+    """방문자 폰의 WebCrypto 동작을 흉내 낸다 (P-256 키, r||s 서명)."""
+
+    def __init__(self):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+
+    def spki_b64(self):
+        der = self.key.public_key().public_bytes(serialization.Encoding.DER,
+                                                 serialization.PublicFormat.SubjectPublicKeyInfo)
+        return base64.b64encode(der).decode()
+
+    def token(self, invite_id, slot=None):
+        slot = current_slot() if slot is None else slot
+        r, s = decode_dss_signature(self.key.sign(signed_message(invite_id, slot),
+                                                  ec.ECDSA(hashes.SHA256())))
+        raw = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+        return f"V1.{invite_id}.{slot}.{b64u_encode(raw)}"
+
+
+class SystemTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        app.config["DB_PATH"] = Path(self.tmp.name) / "apt.db"
+        app.config["TESTING"] = True
+        self.web = app.test_client()
+        self.client = TestClient(self.web)
+        self.store = Store(Path(self.tmp.name) / "lobby.db")
+        self.courier = Ed25519PrivateKey.generate()
+        self.lobby = Lobby(self.store, self.client, {"CJ": self.courier.public_key()})
+
+    def tearDown(self):
+        self.store.db.close()
+        self.tmp.cleanup()
+
+    # ---------- 도우미 ----------
+    def new_invite(self, start_offset_h=-1, end_offset_h=2, dong="101"):
+        now = dt.datetime.now()
+        res = self.web.post("/invites", data={
+            "dong": dong, "ho": "1203",
+            "start": (now + dt.timedelta(hours=start_offset_h)).strftime("%Y-%m-%dT%H:%M"),
+            "end": (now + dt.timedelta(hours=end_offset_h)).strftime("%Y-%m-%dT%H:%M")})
+        self.assertEqual(res.status_code, 302)
+        return res.headers["Location"].rsplit("/", 1)[-1]
+
+    def register(self, invite_id, phone):
+        return self.web.post(f"/api/visitor/{invite_id}/register", json={"pub": phone.spki_b64()})
+
+    def parcel(self, invoice="111", dong="101"):
+        return make_parcel_token(self.courier, "CJ", dong, "1203",
+                                 dt.date.today().isoformat(), "00:00-23:59", invoice)
+
+    def decide(self, text):
+        return self.lobby.decide(text, dt.datetime.now())
+
+    # ---------- 방문자 ----------
+    def test_visitor_happy_path_and_reuse(self):
+        invite_id, phone = self.new_invite(), FakePhone()
+        self.assertTrue(self.register(invite_id, phone).get_json()["ok"])
+        allowed, _, reason, label = self.decide(phone.token(invite_id))
+        self.assertTrue(allowed, reason)
+        self.assertEqual(label, "101동 1203호 방문")
+        allowed, _, reason, _ = self.decide(phone.token(invite_id))
+        self.assertEqual((allowed, reason), (False, "이미 사용된 초대"))
+
+    def test_link_forwarded_to_other_phone_is_blocked(self):
+        invite_id = self.new_invite()
+        self.register(invite_id, FakePhone())
+        res = self.register(invite_id, FakePhone())
+        self.assertEqual(res.status_code, 409)
+
+    def test_other_phone_signature_rejected(self):
+        invite_id = self.new_invite()
+        self.register(invite_id, FakePhone())
+        allowed, _, reason, _ = self.decide(FakePhone().token(invite_id))
+        self.assertEqual((allowed, reason), (False, "등록되지 않은 기기의 QR"))
+
+    def test_captured_old_qr_rejected(self):
+        invite_id, phone = self.new_invite(), FakePhone()
+        self.register(invite_id, phone)
+        old = phone.token(invite_id, current_slot() - 3)          # 90초 전 캡처본
+        self.assertEqual(self.decide(old)[:3:2], (False, "만료된 QR (캡처 의심)"))
+
+    def test_outside_visit_time_and_other_dong(self):
+        invite_id, phone = self.new_invite(start_offset_h=2, end_offset_h=4), FakePhone()
+        self.register(invite_id, phone)
+        self.assertEqual(self.decide(phone.token(invite_id))[2], "방문 시간이 아님")
+        invite_id, phone = self.new_invite(dong="102"), FakePhone()
+        self.register(invite_id, phone)
+        self.assertEqual(self.decide(phone.token(invite_id))[2], "다른 동(102동) 방문")
+
+    def test_visitor_needs_server(self):
+        invite_id, phone = self.new_invite(), FakePhone()
+        self.register(invite_id, phone)
+        self.client.down = True
+        allowed, _, reason, _ = self.decide(phone.token(invite_id))
+        self.assertFalse(allowed)
+        self.assertIn("서버 연결 안 됨", reason)
+
+    # ---------- 택배 ----------
+    def test_parcel_online_once_across_complex(self):
+        token = self.parcel("222")
+        self.assertEqual(self.decide(token)[2], "택배 QR 확인 (온라인)")
+        # 다른 로비폰(로컬 기록이 없는 기기)에서 같은 QR → 서버가 막는다
+        other_store = Store(Path(self.tmp.name) / "other.db")
+        other = Lobby(other_store, self.client, {"CJ": self.courier.public_key()})
+        allowed, _, reason, _ = other.decide(token, dt.datetime.now())
+        other_store.db.close()
+        self.assertFalse(allowed)
+        self.assertTrue(reason.startswith("이미 사용된 QR"))
+
+    def test_parcel_revoked(self):
+        self.web.post("/parcels/revoke", data={"company": "CJ", "invoice": "333"})
+        self.assertEqual(self.decide(self.parcel("333"))[2], "폐기된 택배 QR")
+
+    def test_parcel_offline_then_sync_finds_duplicate(self):
+        token = self.parcel("444")
+        self.client.down = True
+        self.assertEqual(self.decide(token)[2], "택배 QR 확인 (오프라인)")
+        self.assertEqual(len(self.store.pending()), 1)
+        # 오프라인 동안 다른 로비에서 이미 서버에 사용 처리됨
+        self.web.post("/api/parcel/use", json={"key": "CJ:444", "lobby_id": "102동 로비"})
+        self.client.down = False
+        self.assertEqual(sync_once(self.store, self.client), 1)
+        self.assertEqual(self.store.pending(), [])
+        self.assertEqual(self.store.recent(1)[0][3], "중복 사용 경고 (오프라인 중 사용)")
+
+    def test_parcel_offline_then_sync_clean(self):
+        self.client.down = True
+        self.decide(self.parcel("555"))
+        self.client.down = False
+        sync_once(self.store, self.client)
+        res = self.web.post("/api/parcel/use", json={"key": "CJ:555", "lobby_id": "x"}).get_json()
+        self.assertFalse(res["allowed"])          # 서버에도 사용 기록이 올라감
+
+    def test_offline_logs_reach_dashboard_after_recovery(self):
+        self.client.down = True
+        self.lobby.handle(self.parcel("666"))
+        self.assertIn("택배 QR 확인 (오프라인)", self.store.unsynced_logs()[0])
+        self.client.down = False
+        sync_once(self.store, self.client)
+        self.assertEqual(self.store.unsynced_logs(), [])
+        self.assertIn("택배 QR 확인 (오프라인)", self.web.get("/").get_data(as_text=True))
+
+    # ---------- 화면 ----------
+    def test_pages_render(self):
+        invite_id = self.new_invite()
+        self.assertEqual(self.web.get("/").status_code, 200)
+        self.assertEqual(self.web.get(f"/invites/{invite_id}").status_code, 200)
+        page = self.web.get(f"/v/{invite_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("crypto.subtle", page.get_data(as_text=True))
+        png = self.web.get("/qr.png?d=V1.test.1.abc")
+        self.assertEqual(png.mimetype, "image/png")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,265 @@
+"""단지 서버 (관리사무소 역할). 시연에서는 로비폰과 같은 Pi에서 별도 프로그램으로 실행한다.
+
+    bash apt_server/make_cert.sh        # 처음 한 번: HTTPS 인증서 만들기
+    python3 -m apt_server.app           # https://<Pi 주소>:5000
+
+화면
+  /                 관리 화면: 방문자 초대 발급, 출입 기록, 토큰 상태, 택배 QR 폐기
+  /invites/<id>     발급한 방문자 링크 (방문자 폰으로 이 QR을 찍어 링크를 연다)
+  /v/<id>           방문자 페이지: 기기 등록 후 30초마다 새 QR 표시
+
+API (로비폰이 호출)
+  POST /api/visitor/verify   방문자 QR 검증 + 1회 사용 처리
+  POST /api/parcel/use       택배 QR 단지 전체 1회 사용·폐기 확인
+  POST /api/parcel/sync      오프라인 동안 쓴 택배 QR 동기화 (중복 사용 찾기)
+  POST /api/log              로비폰의 판정 결과 기록
+"""
+import datetime as dt
+import io
+import secrets
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
+
+from apt_server.db import now_text, session
+from common.tokens import TokenError
+from common.visitor_token import (
+    SLOT_SECONDS,
+    SLOT_TOLERANCE,
+    current_slot,
+    load_device_key,
+    parse_visitor_token,
+    verify_device_signature,
+)
+
+HERE = Path(__file__).resolve().parent
+CERT_DIR = HERE / "certs"
+
+app = Flask(__name__)
+app.config["DB_PATH"] = None          # 테스트에서 바꿀 수 있게
+
+
+def db():
+    return session(app.config["DB_PATH"])
+
+
+def parse_local(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text)
+
+
+# ---------------- 관리 화면 ----------------
+
+@app.get("/")
+def dashboard():
+    with db() as conn:
+        invites = conn.execute("SELECT * FROM invites ORDER BY created DESC LIMIT 20").fetchall()
+        logs = conn.execute("SELECT * FROM access_log ORDER BY ts DESC, id DESC LIMIT 30").fetchall()
+        parcels = conn.execute(
+            "SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC LIMIT 20").fetchall()
+    now = dt.datetime.now()
+    default_start = now.strftime("%Y-%m-%dT%H:%M")
+    default_end = (now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+    return render_template("dashboard.html", invites=invites, logs=logs, parcels=parcels,
+                           default_start=default_start, default_end=default_end)
+
+
+@app.post("/invites")
+def create_invite():
+    form = request.form
+    try:
+        start = parse_local(form["start"])
+        end = parse_local(form["end"])
+    except (KeyError, ValueError):
+        abort(400, "시간 형식 오류")
+    if end <= start:
+        abort(400, "끝 시간이 시작 시간보다 빨라요")
+    invite_id = secrets.token_urlsafe(9)
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO invites (id, dong, ho, start, end, created) VALUES (?, ?, ?, ?, ?, ?)",
+            (invite_id, form.get("dong", "101").strip(), form.get("ho", "1203").strip(),
+             start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes"), now_text()))
+    return redirect(url_for("show_invite", invite_id=invite_id))
+
+
+@app.get("/invites/<invite_id>")
+def show_invite(invite_id):
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+    if invite is None:
+        abort(404)
+    link = url_for("visitor_page", invite_id=invite_id, _external=True)
+    return render_template("invite.html", invite=invite, link=link)
+
+
+@app.post("/parcels/revoke")
+def revoke_parcel():
+    key = f"{request.form.get('company', 'CJ').strip()}:{request.form.get('invoice', '').strip()}"
+    with db() as conn:
+        conn.execute("INSERT INTO parcels (key, revoked) VALUES (?, 1) "
+                     "ON CONFLICT(key) DO UPDATE SET revoked = 1", (key,))
+    return redirect(url_for("dashboard"))
+
+
+@app.get("/qr.png")
+def qr_png():
+    """문자열을 QR 이미지로. 방문자 페이지가 서명한 토큰을 그릴 때 쓴다."""
+    data = request.args.get("d", "")
+    if not data or len(data) > 512:
+        abort(400)
+    import qrcode
+    from qrcode.constants import ERROR_CORRECT_M
+    qr = qrcode.QRCode(error_correction=ERROR_CORRECT_M, box_size=8, border=4)
+    qr.add_data(data)
+    qr.make(fit=True)
+    buffer = io.BytesIO()
+    qr.make_image().save(buffer, format="PNG")
+    buffer.seek(0)
+    response = send_file(buffer, mimetype="image/png")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# ---------------- 방문자 ----------------
+
+@app.get("/v/<invite_id>")
+def visitor_page(invite_id):
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+    if invite is None:
+        abort(404)
+    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS)
+
+
+@app.post("/api/visitor/<invite_id>/register")
+def register_device(invite_id):
+    """처음 연 기기의 공개키를 묶는다. 이후 다른 기기는 거부."""
+    pub = (request.get_json(silent=True) or {}).get("pub", "")
+    try:
+        load_device_key(pub)
+    except Exception:
+        return jsonify(ok=False, reason="공개키 형식 오류"), 400
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+        if invite is None:
+            return jsonify(ok=False, reason="없는 초대"), 404
+        if invite["device_pub"] and invite["device_pub"] != pub:
+            return jsonify(ok=False, reason="이 링크는 이미 다른 기기에서 열렸어요"), 409
+        if not invite["device_pub"]:
+            conn.execute("UPDATE invites SET device_pub = ?, device_bound_at = ? WHERE id = ?",
+                         (pub, now_text(), invite_id))
+    return jsonify(ok=True)
+
+
+@app.post("/api/visitor/verify")
+def verify_visitor():
+    data = request.get_json(silent=True) or {}
+    token = data.get("token", "")
+    lobby_dong = str(data.get("lobby_dong", ""))
+    lobby_id = str(data.get("lobby_id", "?"))
+    now = dt.datetime.now()
+
+    def reject(reason):
+        return jsonify(allowed=False, reason=reason)
+
+    try:
+        invite_id, slot, signature = parse_visitor_token(token)
+    except TokenError as error:
+        return reject(error.reason)
+
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+        if invite is None:
+            return reject("없는 초대")
+        if not invite["device_pub"]:
+            return reject("기기가 등록되지 않은 링크")
+        if abs(current_slot(now.timestamp()) - slot) > SLOT_TOLERANCE:
+            return reject("만료된 QR (캡처 의심)")
+        if not verify_device_signature(invite["device_pub"], invite_id, slot, signature):
+            return reject("등록되지 않은 기기의 QR")
+        if lobby_dong and invite["dong"] != lobby_dong:
+            return reject(f"다른 동({invite['dong']}동) 방문")
+        if not (parse_local(invite["start"]) <= now <= parse_local(invite["end"])):
+            return reject("방문 시간이 아님")
+        if invite["used_at"]:
+            return reject("이미 사용된 초대")
+        conn.execute("UPDATE invites SET used_at = ?, used_by = ? WHERE id = ?",
+                     (now_text(), lobby_id, invite_id))
+    return jsonify(allowed=True, reason="방문자 QR 확인",
+                   invite={"dong": invite["dong"], "ho": invite["ho"]})
+
+
+# ---------------- 택배 ----------------
+
+@app.post("/api/parcel/use")
+def use_parcel():
+    """서명 검증은 로비폰이 이미 했다. 서버는 단지 전체 1회 사용과 폐기만 본다."""
+    data = request.get_json(silent=True) or {}
+    key = str(data.get("key", ""))
+    lobby_id = str(data.get("lobby_id", "?"))
+    if not key:
+        return jsonify(allowed=False, reason="요청 오류"), 400
+    with db() as conn:
+        row = conn.execute("SELECT * FROM parcels WHERE key = ?", (key,)).fetchone()
+        if row and row["revoked"]:
+            return jsonify(allowed=False, reason="폐기된 택배 QR")
+        if row and row["used_at"]:
+            return jsonify(allowed=False, reason=f"이미 사용된 QR ({row['used_by']})")
+        conn.execute("INSERT INTO parcels (key, used_at, used_by) VALUES (?, ?, ?) "
+                     "ON CONFLICT(key) DO UPDATE SET used_at = excluded.used_at, "
+                     "used_by = excluded.used_by", (key, now_text(), lobby_id))
+    return jsonify(allowed=True, reason="택배 QR 확인")
+
+
+@app.post("/api/parcel/sync")
+def sync_parcels():
+    """오프라인 기록 올리기. 이미 다른 곳에서 쓰인 키는 중복으로 알려 준다."""
+    data = request.get_json(silent=True) or {}
+    duplicates = []
+    with db() as conn:
+        for item in data.get("items", []):
+            key, ts, lobby_id = item.get("key"), item.get("ts"), item.get("lobby_id", "?")
+            if not key:
+                continue
+            row = conn.execute("SELECT * FROM parcels WHERE key = ?", (key,)).fetchone()
+            if row and (row["used_at"] or row["revoked"]):
+                duplicates.append(key)
+                conn.execute(
+                    "INSERT INTO access_log (ts, lobby, kind, allowed, reason, detail) "
+                    "VALUES (?, ?, 'parcel', 0, ?, ?)",
+                    (now_text(), lobby_id, "중복 사용 경고 (오프라인 중 사용)", key))
+            else:
+                conn.execute("INSERT INTO parcels (key, used_at, used_by) VALUES (?, ?, ?) "
+                             "ON CONFLICT(key) DO UPDATE SET used_at = excluded.used_at, "
+                             "used_by = excluded.used_by", (key, ts, lobby_id))
+    return jsonify(ok=True, duplicates=duplicates)
+
+
+@app.post("/api/log")
+def add_log():
+    data = request.get_json(silent=True) or {}
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO access_log (ts, lobby, kind, allowed, reason, detail) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (data.get("ts") or now_text(), str(data.get("lobby_id", "?")),
+             str(data.get("kind", "unknown")), int(bool(data.get("allowed"))),
+             str(data.get("reason", "")), str(data.get("detail", ""))[:300]))
+    return jsonify(ok=True)
+
+
+@app.get("/api/health")
+def health():
+    return jsonify(ok=True)
+
+
+def main() -> None:
+    cert, key = CERT_DIR / "cert.pem", CERT_DIR / "key.pem"
+    if not cert.exists():
+        raise SystemExit("HTTPS 인증서가 없어요. 먼저 실행: bash apt_server/make_cert.sh")
+    print("단지 서버 시작: https://ai-fusion.local:5000  (종료: Ctrl+C)")
+    app.run(host="0.0.0.0", port=5000, ssl_context=(str(cert), str(key)), threaded=True)
+
+
+if __name__ == "__main__":
+    main()

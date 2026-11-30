@@ -1,0 +1,200 @@
+"""로비폰 메인 프로그램.
+
+    python3 -m lobby.main                          # 카메라로 QR 읽기 + 부품 제어
+    python3 -m lobby.main --no-gpio                # 부품 없이 화면 출력만
+    python3 -m lobby.main --input stdin --no-gpio  # 카메라 없이: QR 문자열을 붙여 넣어 테스트
+
+판정 규칙
+  택배 QR  : 서명 → 동·날짜·시간창 → 로컬 1회 사용 → (서버 연결 시) 단지 전체 1회 사용·폐기
+             서버가 꺼져 있으면 오프라인으로 허용하고, 연결이 돌아오면 서버에 동기화한다.
+  방문자 QR: 단지 서버에 확인 (시간 슬롯·기기 서명·방문 시간·1회 사용). 서버가 꺼져 있으면 거부.
+"""
+import argparse
+import datetime as dt
+import sys
+import threading
+import time
+
+from common.tokens import (
+    PARCEL_PREFIX,
+    TokenError,
+    check_parcel_rules,
+    load_trusted_keys,
+    parcel_key,
+    parse_and_verify_parcel,
+)
+from common.visitor_token import VISITOR_PREFIX
+from lobby import config
+from lobby.hardware import Hardware
+from lobby.server_client import AptClient, ServerDown
+from lobby.store import Store
+
+
+def make_client() -> AptClient:
+    return AptClient(config.APT_SERVER_URL, config.LOBBY_ID, config.LOBBY_DONG,
+                     config.SERVER_TIMEOUT_SECONDS)
+
+
+class Lobby:
+    def __init__(self, store: Store, client: AptClient, trusted_keys: dict, hardware=None,
+                 wake: threading.Event | None = None):
+        self.store = store
+        self.client = client
+        self.trusted_keys = trusted_keys
+        self.hardware = hardware
+        self.wake = wake          # 판정 직후 동기화 스레드를 깨워 기록을 바로 서버로 보낸다
+
+    # ----- 판정 -----
+    def decide(self, text: str, now: dt.datetime):
+        """(허용 여부, 종류, 사유, 안내 문구)"""
+        if text.startswith(PARCEL_PREFIX):
+            return self._decide_parcel(text, now)
+        if text.startswith(VISITOR_PREFIX):
+            return self._decide_visitor(text)
+        return False, "unknown", "알 수 없는 QR", ""
+
+    def _decide_parcel(self, text, now):
+        try:
+            payload = parse_and_verify_parcel(text, self.trusted_keys)
+            check_parcel_rules(payload, now, config.LOBBY_DONG)
+        except TokenError as error:
+            return False, "parcel", error.reason, ""
+        key = parcel_key(payload)
+        label = f"{payload['d']}동 {payload['h']}호 택배"
+        if self.store.is_used(key):
+            return False, "parcel", "이미 사용된 QR", label
+        try:
+            result = self.client.use_parcel(key)
+        except ServerDown:
+            self.store.mark_used(key)
+            self.store.add_pending(key)
+            return True, "parcel", "택배 QR 확인 (오프라인)", label
+        self.store.mark_used(key)
+        if not result.get("allowed"):
+            return False, "parcel", result.get("reason", "서버 거부"), label
+        return True, "parcel", "택배 QR 확인 (온라인)", label
+
+    def _decide_visitor(self, text):
+        try:
+            result = self.client.verify_visitor(text)
+        except ServerDown:
+            return False, "visitor", "서버 연결 안 됨 (방문자 QR은 온라인 확인 필요)", ""
+        invite = result.get("invite") or {}
+        label = f"{invite.get('dong', '?')}동 {invite.get('ho', '?')}호 방문" if invite else ""
+        return bool(result.get("allowed")), "visitor", result.get("reason", ""), label
+
+    # ----- 처리 -----
+    def handle(self, text: str, decode_seconds: float = 0.0):
+        if self.hardware:
+            self.hardware.processing()
+        allowed, kind, reason, label = self.decide(text, dt.datetime.now())
+        self.store.log(kind, allowed, reason, label or text[:60])
+        if self.wake:
+            self.wake.set()
+        print(f"[{dt.datetime.now():%H:%M:%S}] {'허용' if allowed else '거부'} - {reason}"
+              + (f" | {label}" if label else "")
+              + (f" (인식 {decode_seconds:.2f}초)" if decode_seconds else ""))
+        if self.hardware:
+            if allowed:
+                self.hardware.show("문이 열립니다", label)
+                self.hardware.allow(config.DOOR_OPEN_SECONDS)
+            else:
+                self.hardware.show("출입 거부", reason)
+                self.hardware.reject()
+        return allowed, reason
+
+
+def sync_once(store: Store, client: AptClient) -> int:
+    """오프라인 동안 허용한 택배 QR과 서버에 못 보낸 출입 기록을 올린다.
+    올린 택배 QR 건수를 돌려준다 (서버가 꺼져 있으면 0)."""
+    uploaded = 0
+    items = store.pending()
+    if items:
+        try:
+            result = client.sync_parcels([{**item, "lobby_id": client.lobby_id} for item in items])
+        except ServerDown:
+            return 0
+        store.clear_pending([item["key"] for item in items])
+        uploaded = len(items)
+        print(f"[동기화] 오프라인 택배 기록 {uploaded}건을 서버에 올렸어요")
+        for key in result.get("duplicates", []):
+            print(f"[경고] 중복 사용 발견: {key} (오프라인 동안 다른 곳에서도 쓰였거나 폐기된 QR)")
+            # 서버도 같은 경고를 기록하므로, 로컬 기록은 '보낸 것'으로 둔다
+            store.log("parcel", False, "중복 사용 경고 (오프라인 중 사용)", key, synced=True)
+    sent = []
+    try:
+        for log_id, ts, kind, allowed, reason, detail in store.unsynced_logs():
+            client.log(kind, bool(allowed), reason, detail, ts)
+            sent.append(log_id)
+    except ServerDown:
+        pass
+    store.mark_logs_synced(sent)
+    return uploaded
+
+
+def sync_loop(stop: threading.Event, wake: threading.Event) -> None:
+    store, client = Store(config.DB_PATH), make_client()      # 스레드 전용 연결
+    while not stop.is_set():
+        wake.wait(config.SYNC_INTERVAL_SECONDS)
+        wake.clear()
+        if not stop.is_set():
+            sync_once(store, client)
+
+
+def stdin_codes():
+    print("QR 문자열을 붙여 넣고 Enter (종료: Ctrl+C)")
+    for line in sys.stdin:
+        text = line.strip()
+        if text:
+            yield text, 0.0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="로비폰")
+    parser.add_argument("--no-gpio", action="store_true", help="부품 없이 화면 출력만")
+    parser.add_argument("--input", choices=["camera", "stdin"], default="camera",
+                        help="QR 입력 방식 (기본: camera)")
+    parser.add_argument("--camera", choices=["picamera2", "usb"], help="카메라 종류 덮어쓰기")
+    args = parser.parse_args()
+    if args.no_gpio:
+        config.USE_GPIO = False
+
+    trusted_keys = load_trusted_keys(config.TRUSTED_KEYS_DIR)
+    print(f"허용 택배사: {', '.join(trusted_keys) or '없음 (python3 -m courier_server.keygen CJ)'}")
+    store, client = Store(config.DB_PATH), make_client()
+    try:
+        client._post("/api/log", {"lobby_id": config.LOBBY_ID, "kind": "system",
+                                  "allowed": True, "reason": "로비폰 시작"})
+        print(f"단지 서버 연결됨: {config.APT_SERVER_URL}")
+    except ServerDown:
+        print("단지 서버에 연결할 수 없어요 → 오프라인 모드 (택배 QR만 허용)")
+
+    stop, wake = threading.Event(), threading.Event()
+    lobby = Lobby(store, client, trusted_keys, Hardware(config), wake)
+    threading.Thread(target=sync_loop, args=(stop, wake), daemon=True).start()
+
+    if args.input == "stdin":
+        codes = stdin_codes()
+    else:
+        from lobby.scanner import iter_qr_codes
+        codes = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX)
+        print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
+
+    last_seen = {}
+    try:
+        for text, decode_seconds in codes:
+            if args.input == "camera":
+                now_mono = time.monotonic()
+                if now_mono - last_seen.get(text, -1e9) < config.SAME_QR_IGNORE_SECONDS:
+                    continue
+                last_seen[text] = now_mono
+            lobby.handle(text, decode_seconds)
+    except KeyboardInterrupt:
+        print("\n종료합니다.")
+    finally:
+        stop.set()
+        wake.set()
+
+
+if __name__ == "__main__":
+    main()

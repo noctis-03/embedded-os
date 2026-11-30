@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}방문 QR{% endblock %}
+{% block body %}
+<section style="text-align:center">
+  <h1 style="margin-bottom:4px">{{ invite.dong }}동 {{ invite.ho }}호 방문</h1>
+  <p class="muted">{{ invite.start.replace("T", " ") }} ~ {{ invite.end.replace("T", " ") }}</p>
+  <p id="status">준비 중…</p>
+  <img id="qr" alt="방문 QR" width="280" height="280" style="display:none">
+  <p id="timer" class="muted"></p>
+  <p class="muted">로비폰 카메라에 이 화면을 보여 주세요.<br>QR은 {{ slot_seconds }}초마다 바뀌어서 캡처본은 쓸 수 없어요.</p>
+  <details><summary class="muted">테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
+</section>
+
+<script>
+const INVITE_ID = {{ invite.id | tojson }};
+const SLOT = {{ slot_seconds }};
+const $ = (id) => document.getElementById(id);
+
+const bytes = (buf) => String.fromCharCode(...new Uint8Array(buf));
+const b64 = (buf) => btoa(bytes(buf));
+const b64u = (buf) => b64(buf).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("qr-entry", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("keys");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function idb(db, mode, fn) {
+  return new Promise((resolve, reject) => {
+    const req = fn(db.transaction("keys", mode).objectStore("keys"));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// 이 링크 전용 키쌍. 개인키는 내보낼 수 없게(extractable: false) 만들어 이 기기에만 남는다.
+async function getKeyPair() {
+  const db = await openDb();
+  let pair = await idb(db, "readonly", (s) => s.get(INVITE_ID));
+  if (!pair) {
+    pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+    await idb(db, "readwrite", (s) => s.put(pair, INVITE_ID));
+  }
+  return pair;
+}
+
+async function register(pair) {
+  const spki = await crypto.subtle.exportKey("spki", pair.publicKey);
+  const res = await fetch(`/api/visitor/${INVITE_ID}/register`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pub: b64(spki) }),
+  });
+  const body = await res.json();
+  if (!body.ok) throw new Error(body.reason || "기기 등록 실패");
+}
+
+let lastSlot = null;
+async function tick(pair) {
+  const now = Date.now() / 1000;
+  const slot = Math.floor(now / SLOT);
+  $("timer").textContent = `${SLOT - Math.floor(now % SLOT)}초 후 새 QR`;
+  if (slot === lastSlot) return;
+  lastSlot = slot;
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey,
+                                             new TextEncoder().encode(`${INVITE_ID}|${slot}`));
+  const token = `V1.${INVITE_ID}.${slot}.${b64u(signature)}`;
+  $("qr").src = "/qr.png?d=" + encodeURIComponent(token);
+  $("qr").style.display = "inline";
+  $("token").textContent = token;
+}
+
+(async () => {
+  try {
+    if (!window.isSecureContext || !crypto.subtle) throw new Error("https:// 주소로 접속해야 해요");
+    const pair = await getKeyPair();
+    await register(pair);
+    $("status").textContent = "이 기기에 등록됨";
+    await tick(pair);
+    setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
+  } catch (e) {
+    $("status").textContent = "⚠ " + e.message;
+    $("status").className = "no";
+  }
+})();
+</script>
+{% endblock %}

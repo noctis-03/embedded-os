@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+# 택배사 개인키·인증서: 절대 올리지 않기
+courier_server/keys/
+apt_server/certs/
+courier_server/out/
+lobby/data/
+apt_server/data/
+.venv/

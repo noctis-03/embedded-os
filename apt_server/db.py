@@ -1,0 +1,61 @@
+"""단지 서버 DB (SQLite). 요청마다 새 연결을 열어 스레드 문제를 피한다."""
+import datetime as dt
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+DB_PATH = Path(__file__).resolve().parent / "data" / "apt.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS invites (
+    id TEXT PRIMARY KEY,
+    dong TEXT NOT NULL,
+    ho TEXT NOT NULL,
+    start TEXT NOT NULL,          -- 방문 가능 시작 (YYYY-MM-DDTHH:MM)
+    end TEXT NOT NULL,            -- 방문 가능 끝
+    created TEXT NOT NULL,
+    device_pub TEXT,              -- 처음 연 기기의 공개키 (base64 SPKI)
+    device_bound_at TEXT,
+    used_at TEXT,
+    used_by TEXT
+);
+CREATE TABLE IF NOT EXISTS parcels (
+    key TEXT PRIMARY KEY,         -- 택배사:운송장번호
+    used_at TEXT,
+    used_by TEXT,
+    revoked INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS access_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    lobby TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    allowed INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    detail TEXT
+);
+"""
+
+
+def now_text() -> str:
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def connect(path=None) -> sqlite3.Connection:
+    path = Path(path or DB_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=5)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    return conn
+
+
+@contextmanager
+def session(path=None):
+    """with session() as conn: ... — 끝나면 커밋하고 연결을 닫는다."""
+    conn = connect(path)
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
