@@ -3,8 +3,8 @@
     python3 -m apt_server.app           # https://<Pi 주소>:5000 (인증서는 자동으로 만든다)
 
 화면
-  /                 관리 화면: 방문자 초대 발급, 출입 기록, 토큰 상태, 택배 QR 폐기
-  /invites/<id>     발급한 방문자 링크 (방문자 폰으로 이 QR을 찍어 링크를 연다)
+  /                 관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
+  /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → 카톡 등으로 공유, 초대 상태·취소
   /v/<id>           방문자 페이지: 기기 등록 후 30초마다 새 QR 표시
 
 API (로비폰이 호출)
@@ -51,29 +51,58 @@ def dashboard():
         logs = conn.execute("SELECT * FROM access_log ORDER BY ts DESC, id DESC LIMIT 30").fetchall()
         parcels = conn.execute(
             "SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC LIMIT 20").fetchall()
-    now = dt.datetime.now()
-    default_start = now.strftime("%Y-%m-%dT%H:%M")
-    default_end = (now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M")
+    resident_url = reachable(url_for("resident_home", dong="101", ho="1203", _external=True))
     return render_template("dashboard.html", invites=invites, logs=logs, parcels=parcels,
-                           default_start=default_start, default_end=default_end)
+                           resident_url=resident_url)
 
 
-@app.post("/invites")
-def create_invite():
-    form = request.form
+def visit_window(form, now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """입주민이 고른 방문 시간. 빠른 선택(1h/2h/today) 또는 직접 입력."""
+    choice = form.get("duration", "custom")
+    if choice in ("1h", "2h", "4h"):
+        return now, now + dt.timedelta(hours=int(choice[0]))
+    if choice == "today":
+        return now, now.replace(hour=23, minute=59, second=0, microsecond=0)
     try:
-        start = parse_local(form["start"])
-        end = parse_local(form["end"])
+        start, end = parse_local(form["start"]), parse_local(form["end"])
     except (KeyError, ValueError):
         abort(400, "시간 형식 오류")
     if end <= start:
         abort(400, "끝 시간이 시작 시간보다 빨라요")
+    return start, end
+
+
+def insert_invite(dong: str, ho: str, start: dt.datetime, end: dt.datetime, guest: str) -> str:
     invite_id = secrets.token_urlsafe(9)
     with db() as conn:
         conn.execute(
-            "INSERT INTO invites (id, dong, ho, start, end, created) VALUES (?, ?, ?, ?, ?, ?)",
-            (invite_id, form.get("dong", "101").strip(), form.get("ho", "1203").strip(),
-             start.isoformat(timespec="minutes"), end.isoformat(timespec="minutes"), now_text()))
+            "INSERT INTO invites (id, dong, ho, start, end, created, guest) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (invite_id, dong, ho, start.isoformat(timespec="minutes"),
+             end.isoformat(timespec="minutes"), now_text(), guest[:20] or None))
+    return invite_id
+
+
+def invite_status(inv, now: dt.datetime) -> tuple[str, str]:
+    """(상태 코드, 입주민에게 보일 말)"""
+    if inv["revoked"]:
+        return "revoked", "취소함"
+    if inv["used_at"]:
+        return "entered", f"{inv['used_at'][11:16]} 입장"
+    if now > parse_local(inv["end"]):
+        return "expired", "기간 지남"
+    if inv["device_pub"]:
+        return "opened", "방문자가 링크를 열었어요"
+    return "sent", "아직 링크를 안 열었어요"
+
+
+@app.post("/invites")
+def create_invite():
+    """(호환용) 동·호를 폼으로 받아 초대를 만든다."""
+    form = request.form
+    start, end = visit_window(form, dt.datetime.now().replace(second=0, microsecond=0))
+    invite_id = insert_invite(form.get("dong", "101").strip(), form.get("ho", "1203").strip(),
+                              start, end, form.get("guest", "").strip())
     return redirect(url_for("show_invite", invite_id=invite_id))
 
 
@@ -99,6 +128,92 @@ def reachable(link: str) -> str:
             netloc = ip + (f":{parts.port}" if parts.port else "")
             return urlunsplit(parts._replace(netloc=netloc))
     return link
+
+
+# ---------------- 입주민 화면 (폰) ----------------
+# 시연에서는 로그인 대신 주소의 동·호로 세대를 정한다. 실제로는 입주민 앱 로그인.
+
+def unit_or_404(dong: str, ho: str) -> tuple[str, str]:
+    if not (dong.isdigit() and ho.isdigit() and len(dong) <= 4 and len(ho) <= 5):
+        abort(404)
+    return dong, ho
+
+
+def unit_invites(dong: str, ho: str):
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM invites WHERE dong = ? AND ho = ? "
+                            "ORDER BY created DESC LIMIT 30", (dong, ho)).fetchall()
+    now = dt.datetime.now()
+    return [dict(row, status=invite_status(row, now)) for row in rows]
+
+
+@app.get("/home")
+def resident_default():
+    return redirect(url_for("resident_home", dong="101", ho="1203"))
+
+
+@app.get("/home/<dong>/<ho>")
+def resident_home(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    now = dt.datetime.now()
+    return render_template("resident.html", dong=dong, ho=ho, invites=unit_invites(dong, ho),
+                           default_start=now.strftime("%Y-%m-%dT%H:%M"),
+                           default_end=(now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"))
+
+
+@app.post("/home/<dong>/<ho>/invites")
+def resident_create(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    start, end = visit_window(request.form, dt.datetime.now().replace(second=0, microsecond=0))
+    invite_id = insert_invite(dong, ho, start, end, request.form.get("guest", "").strip())
+    return redirect(url_for("resident_share", dong=dong, ho=ho, invite_id=invite_id))
+
+
+def unit_invite_or_404(dong, ho, invite_id):
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ? AND dong = ? AND ho = ?",
+                              (invite_id, dong, ho)).fetchone()
+    if invite is None:
+        abort(404)
+    return invite
+
+
+def share_text(invite, link: str) -> str:
+    start, end = parse_local(invite["start"]), parse_local(invite["end"])
+    when = f"{start:%m/%d %H:%M} ~ {end:%H:%M}" if start.date() == end.date() \
+        else f"{start:%m/%d %H:%M} ~ {end:%m/%d %H:%M}"
+    who = f"{invite['guest']}님, " if invite["guest"] else ""
+    return (f"{who}{invite['dong']}동 {invite['ho']}호 방문 초대예요.\n"
+            f"방문 시간: {when}\n"
+            f"아래 링크를 열면 공동현관용 QR이 나와요. 처음 연 폰에서만 쓸 수 있어요.\n{link}")
+
+
+@app.get("/home/<dong>/<ho>/invites/<invite_id>")
+def resident_share(dong, ho, invite_id):
+    dong, ho = unit_or_404(dong, ho)
+    invite = unit_invite_or_404(dong, ho, invite_id)
+    link = reachable(url_for("visitor_page", invite_id=invite_id, _external=True))
+    return render_template("resident_share.html", dong=dong, ho=ho, invite=invite, link=link,
+                           text=share_text(invite, link),
+                           status=invite_status(invite, dt.datetime.now()))
+
+
+@app.post("/home/<dong>/<ho>/invites/<invite_id>/cancel")
+def resident_cancel(dong, ho, invite_id):
+    dong, ho = unit_or_404(dong, ho)
+    unit_invite_or_404(dong, ho, invite_id)
+    with db() as conn:
+        conn.execute("UPDATE invites SET revoked = 1 WHERE id = ?", (invite_id,))
+    return redirect(url_for("resident_home", dong=dong, ho=ho))
+
+
+@app.get("/home/<dong>/<ho>/state")
+def resident_state(dong, ho):
+    """입주민 화면이 3초마다 확인: 상태가 바뀌면 새로고침, 입장하면 알림."""
+    dong, ho = unit_or_404(dong, ho)
+    items = [{"id": inv["id"], "status": inv["status"][0], "label": inv["status"][1],
+              "guest": inv["guest"] or "방문자"} for inv in unit_invites(dong, ho)]
+    return jsonify(items=items)
 
 
 @app.post("/parcels/revoke")
@@ -152,6 +267,8 @@ def register_device(invite_id):
         invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
         if invite is None:
             return jsonify(ok=False, reason="없는 초대"), 404
+        if invite["revoked"]:
+            return jsonify(ok=False, reason="입주민이 취소한 초대예요"), 410
         if invite["device_pub"] and invite["device_pub"] != pub:
             return jsonify(ok=False, reason="이 링크는 이미 다른 기기에서 열렸어요"), 409
         if not invite["device_pub"]:
@@ -180,6 +297,8 @@ def verify_visitor():
         invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
         if invite is None:
             return reject("없는 초대")
+        if invite["revoked"]:
+            return reject("취소된 초대")
         if not invite["device_pub"]:
             return reject("기기가 등록되지 않은 링크")
         if abs(current_slot(now.timestamp()) - slot) > SLOT_TOLERANCE:

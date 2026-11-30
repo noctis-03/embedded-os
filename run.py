@@ -155,13 +155,15 @@ def main() -> None:
         print("\n" + "=" * 60)
         print(" QR 출입 시스템 실행 중  (끄기: Ctrl+C)")
         print(f"  로비폰 화면     {lobby_url}")
-        print("  관리 화면       https://localhost:5000")
+        print("  입주민 화면     https://localhost:5000/home   ← 방문자 초대 (폰용)")
+        print("  관리사무소      https://localhost:5000")
         if not args.no_panel:
             print(f"  테스트 패널     {panel_url}   ← 버튼으로 QR 보내기")
         if pi_ip:
             print("-" * 60)
             print(f"  와이파이  {args.ssid}   비밀번호  {args.wifi_password}")
-            print(f"  폰·노트북에서 → 관리(입주민) https://{pi_ip}:5000")
+            print(f"  폰·노트북에서 → 입주민 화면   https://{pi_ip}:5000/home")
+            print(f"                  관리사무소    https://{pi_ip}:5000")
             print(f"                  로비폰 화면   http://{pi_ip}:{config.WEB_PORT}")
             if not args.no_panel:
                 print(f"                  테스트 패널   http://{pi_ip}:8100")
@@ -170,8 +172,8 @@ def main() -> None:
             print("=" * 60)
             print("\n[1] 폰 카메라로 찍으면 와이파이 연결")
             print_qr(f"WIFI:T:WPA;S:{args.ssid};P:{args.wifi_password};;")
-            print(f"[2] 연결 후 찍으면 관리 화면")
-            print_qr(f"https://{pi_ip}:5000")
+            print(f"[2] 연결 후 찍으면 입주민 화면 (방문자 초대)")
+            print_qr(f"https://{pi_ip}:5000/home")
         else:
             print("  다른 기기에서는 localhost 대신 Pi 주소(ai-fusion.local 또는 IP)")
             print("=" * 60 + "\n")

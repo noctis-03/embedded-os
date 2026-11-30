@@ -2,7 +2,7 @@
 {% block title %}방문 QR{% endblock %}
 {% block body %}
 <section style="text-align:center">
-  <h1 style="margin-bottom:4px">{{ invite.dong }}동 {{ invite.ho }}호 방문</h1>
+  <h1 style="margin-bottom:4px">{{ (invite.guest ~ "님, ") if invite.guest else "" }}{{ invite.dong }}동 {{ invite.ho }}호 방문</h1>
   <p class="muted">{{ invite.start.replace("T", " ") }} ~ {{ invite.end.replace("T", " ") }}</p>
   <p id="status">준비 중…</p>
   <img id="qr" alt="방문 QR" width="280" height="280" style="display:none">

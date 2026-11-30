@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS invites (
     device_pub TEXT,              -- 처음 연 기기의 공개키 (base64 SPKI)
     device_bound_at TEXT,
     used_at TEXT,
-    used_by TEXT
+    used_by TEXT,
+    guest TEXT,                   -- 방문자 이름 (입주민이 적은 것)
+    revoked INTEGER NOT NULL DEFAULT 0   -- 입주민이 취소함
 );
 CREATE TABLE IF NOT EXISTS parcels (
     key TEXT PRIMARY KEY,         -- 택배사:운송장번호
@@ -47,7 +49,18 @@ def connect(path=None) -> sqlite3.Connection:
     conn = sqlite3.connect(path, timeout=5)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """예전 DB 파일에 새 칸 추가 (DB를 지우지 않아도 되게)."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(invites)")}
+    if "guest" not in columns:
+        conn.execute("ALTER TABLE invites ADD COLUMN guest TEXT")
+    if "revoked" not in columns:
+        conn.execute("ALTER TABLE invites ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0")
+    conn.commit()
 
 
 @contextmanager

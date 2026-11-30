@@ -1,0 +1,64 @@
+{% extends "resident_base.html" %}
+{% block title %}초대 보내기{% endblock %}
+{% block body %}
+<a class="back" href="{{ url_for('resident_home', dong=dong, ho=ho) }}">← 보낸 초대</a>
+
+<div class="done">
+  <div class="mark">✓</div>
+  <h1>{{ (invite.guest ~ "님께 ") if invite.guest else "" }}초대를 보내세요</h1>
+  <div class="muted">{{ status[1] }}</div>
+</div>
+
+<section>
+  <div class="field"><span>방문자가 받을 메시지</span>
+    <div class="bubble" id="text">{{ text }}</div>
+  </div>
+  <button class="big kakao" id="share">카카오톡으로 보내기</button>
+  <div class="row">
+    <button class="big ghost" id="copy">링크 복사</button>
+    <a class="big ghost" id="sms" href="sms:?&body={{ text | urlencode }}">문자로 보내기</a>
+  </div>
+  <p class="hint" id="hint"></p>
+</section>
+
+<section>
+  <details>
+    <summary>옆에 있는 폰으로 바로 찍기 (시연용)</summary>
+    <div style="text-align:center; margin-top:12px">
+      <img src="/qr.png?d={{ link | urlencode }}" alt="방문 링크 QR" width="220" height="220">
+      <p class="muted">방문자 폰 카메라로 찍으면 링크가 열려요.</p>
+    </div>
+  </details>
+  <p class="muted" style="margin:12px 0 0">링크는 <b>처음 연 폰에만</b> 묶여요. 방문자가 다른 사람에게 전달해도 그 폰에서는 QR이 나오지 않아요.</p>
+</section>
+
+<script>
+  const TEXT = {{ text | tojson }};
+  const hint = document.getElementById("hint");
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(TEXT);
+    } catch (e) {                    // 자체 인증서 등으로 clipboard API가 막힌 경우
+      const area = document.createElement("textarea");
+      area.value = TEXT; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area); area.select();
+      document.execCommand("copy"); area.remove();
+    }
+  }
+
+  // 공유 시트(카카오톡·문자·메신저 선택) → 안 되면 복사 후 안내
+  document.getElementById("share").addEventListener("click", async () => {
+    if (navigator.share) {
+      try { await navigator.share({ text: TEXT }); hint.textContent = ""; return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    await copy();
+    hint.textContent = "메시지를 복사했어요. 카카오톡 대화방에 붙여 넣으세요.";
+  });
+  document.getElementById("copy").addEventListener("click", async () => {
+    await copy();
+    hint.textContent = "복사했어요.";
+  });
+</script>
+{% endblock %}

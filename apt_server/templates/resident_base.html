@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block head %}
+<meta name="theme-color" content="#f5f5f4">
+<style>
+  main { max-width: 480px; padding: 16px 16px 40px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 14px; }
+  .top h1 { margin: 0; font-size: 21px; }
+  .top .unit { color: #57534e; font-size: 14px; }
+  section { border-radius: 16px; padding: 18px; }
+  h2 { margin: 0 0 12px; }
+  .field { display: block; margin-bottom: 14px; }
+  .field > span { display: block; font-size: 13px; color: #57534e; margin-bottom: 6px; }
+  .field input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 11px 12px; border-radius: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips label { display: inline-block; flex-direction: row; padding: 9px 14px; border: 1px solid #d6d3d1;
+                 border-radius: 999px; font-size: 14px; color: #292524; background: #fff; cursor: pointer; }
+  .chips input:checked + label { background: #1c1917; border-color: #1c1917; color: #fff; }
+  .chips input:focus-visible + label { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  .custom { display: none; gap: 8px; margin-top: 10px; }
+  .custom.on { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+  .custom span { font-size: 13px; color: #57534e; }
+  .custom input { font-size: 15px; padding: 9px; width: 100%; box-sizing: border-box; min-width: 0; }
+  .big { display: block; width: 100%; padding: 15px; font-size: 17px; font-weight: 600; border-radius: 12px; text-align: center; text-decoration: none; box-sizing: border-box; }
+  .primary { background: #1d4ed8; color: #fff; }
+  .kakao { background: #FEE500; color: #191600; }
+  .ghost { background: #fff; color: #1c1917; border: 1px solid #d6d3d1; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .row .big { font-size: 15px; padding: 12px; font-weight: 500; }
+  .inv { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0efed; }
+  .inv:last-child { border-bottom: 0; padding-bottom: 0; }
+  .inv .who { font-weight: 600; }
+  .inv .when { font-size: 13px; color: #78716c; margin-top: 2px; }
+  .inv .grow { flex: 1; min-width: 0; }
+  .pill { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; margin-top: 6px; }
+  .pill.sent { background: #f5f5f4; color: #57534e; }
+  .pill.opened { background: #dbeafe; color: #1e40af; }
+  .pill.entered { background: #dcfce7; color: #166534; }
+  .pill.expired, .pill.revoked { background: #f5f5f4; color: #a8a29e; }
+  .inv.dim .who, .inv.dim .when { color: #a8a29e; }
+  .actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .actions a, .actions button { font-size: 13px; padding: 7px 10px; border-radius: 8px; text-align: center; text-decoration: none; }
+  .actions a { background: #f5f5f4; color: #1c1917; }
+  .actions form { display: contents; }
+  .actions button { width: 100%; background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+  .actions button.sure { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 140%); transition: transform .3s;
+           background: #1c1917; color: #fff; padding: 14px 18px; border-radius: 14px; font-size: 15px;
+           width: calc(100% - 48px); max-width: 432px; box-sizing: border-box; box-shadow: 0 8px 24px rgba(0,0,0,.2);
+           visibility: hidden; }
+  .toast.show { transform: translate(-50%, 0); visibility: visible; }
+  .empty { color: #78716c; font-size: 14px; text-align: center; padding: 8px 0; }
+  .bubble { background: #fff9c4; border-radius: 4px 14px 14px 14px; padding: 12px 14px; font-size: 14px;
+            white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
+  .done { text-align: center; margin: 8px 0 18px; }
+  .done .mark { width: 56px; height: 56px; border-radius: 50%; background: #dcfce7; color: #166534;
+                display: inline-flex; align-items: center; justify-content: center; font-size: 28px; }
+  .done h1 { font-size: 21px; margin: 12px 0 4px; }
+  .hint { font-size: 13px; color: #57534e; text-align: center; margin: 10px 0 0; min-height: 1.2em; }
+  details summary { cursor: pointer; font-size: 14px; color: #1d4ed8; }
+  a.back { color: #57534e; font-size: 14px; text-decoration: none; }
+</style>
+{% endblock %}

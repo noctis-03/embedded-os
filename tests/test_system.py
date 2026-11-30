@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from apt_server.app import app
+from apt_server.db import session
 from common.tokens import b64u_encode, make_parcel_token
 from common.visitor_token import current_slot, signed_message
 from lobby import config
@@ -190,6 +191,66 @@ class SystemTest(unittest.TestCase):
         self.assertIn("crypto.subtle", page.get_data(as_text=True))
         png = self.web.get("/qr.png?d=V1.test.1.abc")
         self.assertEqual(png.mimetype, "image/png")
+
+
+    # ---------- 입주민 화면 ----------
+    def resident_invite(self, guest="김민수", duration="2h"):
+        res = self.web.post("/home/101/1203/invites", data={"guest": guest, "duration": duration})
+        self.assertEqual(res.status_code, 302)
+        return res.headers["Location"].rsplit("/", 1)[-1]
+
+    def test_resident_invite_share_and_enter(self):
+        invite_id = self.resident_invite()
+        share = self.web.get(f"/home/101/1203/invites/{invite_id}").get_data(as_text=True)
+        self.assertIn(f"/v/{invite_id}", share)
+        self.assertIn("김민수님, 101동 1203호 방문 초대예요", share)
+        self.assertIn("navigator.share", share)
+        states = lambda: {i["id"]: i["status"] for i in
+                          self.web.get("/home/101/1203/state").get_json()["items"]}
+        self.assertEqual(states()[invite_id], "sent")
+        phone = FakePhone()
+        self.register(invite_id, phone)
+        self.assertEqual(states()[invite_id], "opened")
+        self.assertTrue(self.decide(phone.token(invite_id))[0])
+        self.assertEqual(states()[invite_id], "entered")
+        self.assertIn("입장", self.web.get("/home/101/1203").get_data(as_text=True))
+
+    def test_resident_cancel_blocks_visitor(self):
+        invite_id, phone = self.resident_invite(), FakePhone()
+        self.register(invite_id, phone)
+        self.web.post(f"/home/101/1203/invites/{invite_id}/cancel")
+        self.assertEqual(self.decide(phone.token(invite_id))[2], "취소된 초대")
+        self.assertEqual(self.register(self.resident_invite(), phone).status_code, 200)
+        cancelled = self.resident_invite()
+        self.web.post(f"/home/101/1203/invites/{cancelled}/cancel")
+        self.assertEqual(self.register(cancelled, FakePhone()).status_code, 410)
+
+    def test_resident_sees_only_own_unit(self):
+        invite_id = self.resident_invite()
+        self.assertEqual(self.web.get(f"/home/101/1204/invites/{invite_id}").status_code, 404)
+        self.assertEqual(self.web.post(f"/home/101/1204/invites/{invite_id}/cancel").status_code, 404)
+        self.assertEqual(self.web.get("/home/101/1204/state").get_json()["items"], [])
+        self.assertEqual(self.web.get("/home/abc/1203").status_code, 404)
+
+    def test_quick_durations(self):
+        for duration, hours in (("1h", 1), ("4h", 4)):
+            invite_id = self.resident_invite(duration=duration)
+            with session(app.config["DB_PATH"]) as conn:
+                row = conn.execute("SELECT start, end FROM invites WHERE id = ?", (invite_id,)).fetchone()
+            span = dt.datetime.fromisoformat(row["end"]) - dt.datetime.fromisoformat(row["start"])
+            self.assertEqual(span, dt.timedelta(hours=hours))
+
+    def test_old_database_gets_new_columns(self):
+        import sqlite3
+        path = Path(self.tmp.name) / "old.db"
+        old = sqlite3.connect(path)
+        old.execute("CREATE TABLE invites (id TEXT PRIMARY KEY, dong TEXT NOT NULL, ho TEXT NOT NULL, "
+                    "start TEXT NOT NULL, end TEXT NOT NULL, created TEXT NOT NULL, device_pub TEXT, "
+                    "device_bound_at TEXT, used_at TEXT, used_by TEXT)")
+        old.commit(); old.close()
+        with session(path) as conn:
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(invites)")}
+        self.assertTrue({"guest", "revoked"} <= cols)
 
 
 if __name__ == "__main__":

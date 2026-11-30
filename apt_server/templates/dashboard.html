@@ -1,17 +1,15 @@
 {% extends "base.html" %}
-{% block title %}단지 서버 · 관리 화면{% endblock %}
+{% block title %}단지 서버 · 관리사무소{% endblock %}
 {% block body %}
-<h1>단지 서버 · 관리 화면</h1>
+<h1>단지 서버 · 관리사무소</h1>
 
-<section>
-  <h2 style="margin-top:0">방문자 초대 발급 (거주자)</h2>
-  <form class="inline" method="post" action="/invites">
-    <label>동 <input name="dong" value="101" size="4"></label>
-    <label>호 <input name="ho" value="1203" size="5"></label>
-    <label>방문 시작 <input type="datetime-local" name="start" value="{{ default_start }}"></label>
-    <label>방문 끝 <input type="datetime-local" name="end" value="{{ default_end }}"></label>
-    <button>링크 발급</button>
-  </form>
+<section style="display:flex; gap:16px; align-items:center; flex-wrap:wrap">
+  <img src="/qr.png?d={{ resident_url | urlencode }}" alt="입주민 화면 QR" width="120" height="120">
+  <div>
+    <b>입주민 화면</b> (방문자 초대는 입주민 폰에서)<br>
+    <a href="{{ resident_url }}"><code>{{ resident_url }}</code></a><br>
+    <span class="muted">폰 카메라로 QR을 찍으면 101동 1203호 입주민 화면이 열려요. 다른 세대는 주소의 동·호를 바꾸세요.</span>
+  </div>
 </section>
 
 <section>
@@ -34,17 +32,18 @@
 <section>
   <h2 style="margin-top:0">방문자 초대</h2>
   <table>
-    <tr><th>세대</th><th>방문 가능 시간</th><th>기기</th><th>사용</th><th></th></tr>
+    <tr><th>세대</th><th>방문자</th><th>방문 가능 시간</th><th>기기</th><th>사용</th><th></th></tr>
     {% for inv in invites %}
     <tr>
       <td>{{ inv.dong }}동 {{ inv.ho }}호</td>
+      <td>{{ inv.guest or "-" }}{% if inv.revoked %} <span class="no">취소</span>{% endif %}</td>
       <td>{{ inv.start.replace("T", " ") }} ~ {{ inv.end[11:] }}</td>
       <td>{{ "등록됨" if inv.device_pub else "미등록" }}</td>
       <td>{{ inv.used_at[11:] if inv.used_at else "-" }}</td>
       <td><a href="/invites/{{ inv.id }}">링크</a></td>
     </tr>
     {% else %}
-    <tr><td colspan="5" class="muted">발급한 초대가 없어요.</td></tr>
+    <tr><td colspan="6" class="muted">발급한 초대가 없어요.</td></tr>
     {% endfor %}
   </table>
 </section>
