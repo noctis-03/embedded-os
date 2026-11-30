@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}발표자 기기 지정{% endblock %}
+{% block body %}
+<section style="text-align:center; margin-top:18vh">
+  <h1 id="title">발표자 기기로 지정하는 중…</h1>
+  <p class="muted" id="msg"></p>
+  <p id="links" style="display:none"><a href="/">역할 선택으로</a></p>
+</section>
+<script>
+(async () => {
+  const TOKEN = {{ token | tojson }};
+  let id;
+  try {
+    id = localStorage.getItem("deviceId") || Math.random().toString(36).slice(2, 12);
+    localStorage.setItem("deviceId", id);
+  } catch (e) { id = Math.random().toString(36).slice(2, 12); }
+  try {
+    const res = await fetch("/api/presenter/claim", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                      body: JSON.stringify({ device: id, token: TOKEN }) });
+    const body = await res.json();
+    if (body.ok) {
+      try { localStorage.setItem("role", "presenter"); } catch (e) {}
+      location.replace("/present");
+      return;
+    }
+    document.getElementById("title").textContent = "발표자 기기가 되지 못했어요";
+    document.getElementById("msg").textContent = body.reason || "";
+  } catch (e) {
+    document.getElementById("title").textContent = "단지 서버에 연결할 수 없어요";
+  }
+  document.getElementById("links").style.display = "";
+})();
+</script>
+{% endblock %}

@@ -429,5 +429,33 @@ class SystemTest(unittest.TestCase):
         self.assertIn('href="/visit"', self.web.get("/courier").get_data(as_text=True))
 
 
+    # ---------- 발표자 기기 지정 ----------
+    def test_presenter_is_claimed_once_with_the_setup_qr(self):
+        from apt_server import app as app_module
+        app_module._presenter.update(device=None, token="tok123")
+        self.addCleanup(app_module._presenter.update, device=None)
+        page = self.web.get("/setup").get_data(as_text=True)
+        self.assertIn("present/claim%3Ft%3Dtok123", page)              # QR에 토큰이 들어간 주소
+        self.assertIn("찍은 기기가 발표자 기기가 됩니다", page)
+        claim = lambda dev, tok="tok123": self.web.post("/api/presenter/claim", json={"device": dev, "token": tok})
+        self.assertEqual(claim("ipad", "wrong").status_code, 403)
+        self.assertTrue(claim("ipad").get_json()["ok"])
+        self.assertTrue(claim("ipad").get_json()["already"])           # 같은 기기는 다시 찍어도 됨
+        self.assertEqual(claim("phone").status_code, 409)              # 다른 폰은 발표자가 될 수 없음
+        state = self.web.get("/api/presenter?me=ipad").get_json()
+        self.assertTrue(state["claimed"] and state["mine"])
+        self.assertFalse(self.web.get("/api/presenter?me=phone").get_json()["mine"])
+
+        outsider = {"REMOTE_ADDR": "10.42.0.9"}
+        self.assertEqual(self.web.post("/api/presenter/reset", json={"device": "phone"},
+                                       environ_base=outsider).status_code, 403)
+        self.assertTrue(self.web.post("/api/presenter/reset", json={"device": "ipad"},
+                                      environ_base=outsider).get_json()["ok"])
+        self.assertFalse(self.web.get("/api/presenter").get_json()["claimed"])
+        self.assertNotEqual(app_module._presenter["token"], "tok123")  # 해제하면 새 QR
+        self.assertEqual(claim("phone").status_code, 403)              # 예전 QR은 못 씀
+        self.assertIn("/api/presenter/claim", self.web.get("/present/claim?t=x").get_data(as_text=True))
+
+
 if __name__ == "__main__":
     unittest.main()

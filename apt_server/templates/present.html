@@ -14,7 +14,11 @@
   .logo { width: 38px; height: 38px; border-radius: 11px; background: #18181B; display: flex; align-items: center; justify-content: center; }
   .brand b { display: block; font-size: 22px; }
   .brand small { font-size: 13px; color: #52525B; }
-  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .me { display: none; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 7px 8px 7px 14px; }
+  .me.mine { display: inline-flex; background: #E5F3EC; color: #0B6B4C; }
+  .me.other { display: inline-flex; background: #FDECEA; color: #B42318; padding-right: 14px; }
+  .me button { font: inherit; font-size: 12px; font-weight: 500; border: 0; border-radius: 999px; padding: 4px 10px; background: #fff; color: #3F3F46; cursor: pointer; }
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid #E4E2DD; border-radius: 999px; padding: 7px 12px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; display: inline-block; flex: none; }
   .dot.on { background: #12805C; } .dot.off { background: #B42318; }
@@ -69,6 +73,7 @@
     <div><b>QR 출입 시스템 · 시연</b><small>팀 데드락 · 비밀번호 없는 공동현관</small></div>
   </div>
   <div class="pills">
+    <span class="me" id="me"><span id="meText"></span><button type="button" id="release">해제</button></span>
     <span class="pill"><span class="dot" id="dotApt"></span>단지 서버</span>
     <span class="pill"><span class="dot" id="dotCourier"></span>택배사 서버</span>
     <span class="pill"><span class="dot" id="dotLobby"></span><span id="lobbyCount">로비폰</span></span>
@@ -155,6 +160,25 @@
       $("dotCourier").className = "dot " + (res.ok ? "on" : "off");
     } catch (e) { $("dotCourier").className = "dot off"; }
   }
+  // 이 기기가 발표자 기기인지
+  async function whoAmI() {
+    try {
+      const st = await (await fetch(`/api/presenter?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
+      const box = $("me");
+      if (st.mine) {
+        box.className = "me mine"; $("meText").textContent = "✓ 이 기기가 발표자 기기입니다"; $("release").style.display = "";
+      } else {
+        box.className = "me other"; $("release").style.display = "none";
+        $("meText").textContent = st.claimed ? "다른 기기가 발표자예요 (보기 전용)" : "발표자 기기가 아니에요 · Pi 화면의 QR을 찍어 주세요";
+      }
+    } catch (e) {}
+  }
+  $("release").addEventListener("click", async () => {
+    await fetch("/api/presenter/reset", { method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ device: me }) });
+    whoAmI();
+  });
+  whoAmI(); setInterval(whoAmI, 5000);
   devices(); status();
   setInterval(devices, 5000);
   setInterval(status, 3000);

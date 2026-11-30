@@ -6,6 +6,7 @@
   /                 역할 선택 (폰): 입주민(동·호 고르기)·방문자·택배기사. 발표자 iPad는 /present
   /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
   /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
+  /setup            시연 준비 (Pi 모니터): 발표자 QR → iPad로 찍으면 발표자 기기로 지정 → 로비폰 화면으로
   /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 바로가기, 자유 시연 / 상황별 시연
   /present/free     자유 시연: 3D 현황 + 출입 기록 + 기기 (참여한 폰끼리 자유롭게)
   /present/scenarios 상황별 시연 (항목은 정하는 중)
@@ -220,6 +221,66 @@ def _present_context() -> dict:
             "wifi": {"ssid": ssid, "password": password} if ssid else None,
             "complex": {"dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
                         "units": cx.UNITS_PER_FLOOR}}
+
+
+# ---------------- 발표자 기기 지정 ----------------
+# Pi 모니터의 시연 준비 화면에 '발표자 QR'(한 번 쓰는 토큰 포함)을 띄운다.
+# 처음 찍은 기기 하나만 발표자가 된다. 다른 폰이 같은 QR을 찍어도 발표자가 되지 않는다.
+
+_presenter: dict = {"device": None, "kind": "", "at": None, "token": secrets.token_urlsafe(8)}
+_presenter_lock = threading.Lock()
+
+
+def _is_pi_itself() -> bool:
+    return request.remote_addr in ("127.0.0.1", "::1")
+
+
+@app.get("/setup")
+def setup():
+    with _presenter_lock:
+        token = _presenter["token"]
+    claim_url = reachable(url_for("presenter_claim", t=token, _external=True))
+    return render_template("setup.html", claim_url=claim_url, **_present_context())
+
+
+@app.get("/present/claim")
+def presenter_claim():
+    return render_template("claim.html", token=request.args.get("t", ""))
+
+
+@app.post("/api/presenter/claim")
+def presenter_claim_api():
+    data = request.get_json(silent=True) or {}
+    device, token = str(data.get("device", ""))[:40], str(data.get("token", ""))
+    with _presenter_lock:
+        if _presenter["device"] and _presenter["device"] == device:
+            return jsonify(ok=True, already=True)
+        if not device or not secrets.compare_digest(token, _presenter["token"]):
+            return jsonify(ok=False, reason="만료된 발표자 QR이에요. Pi 화면의 QR을 다시 찍어 주세요."), 403
+        if _presenter["device"]:
+            return jsonify(ok=False, reason="이미 발표자 기기가 있어요."), 409
+        _presenter.update(device=device, kind=device_kind(request.headers.get("User-Agent", "")),
+                          at=dt.datetime.now().strftime("%H:%M"))
+    return jsonify(ok=True)
+
+
+@app.get("/api/presenter")
+def presenter_state():
+    me = request.args.get("me", "")
+    with _presenter_lock:
+        return jsonify(claimed=bool(_presenter["device"]), kind=_presenter["kind"], at=_presenter["at"],
+                       mine=bool(me) and me == _presenter["device"])
+
+
+@app.post("/api/presenter/reset")
+def presenter_reset():
+    """발표자 기기 해제: 발표자 기기 자신이나 Pi에서만. 새 QR이 만들어진다."""
+    me = str((request.get_json(silent=True) or {}).get("device", ""))
+    with _presenter_lock:
+        if not (_is_pi_itself() or (me and me == _presenter["device"])):
+            return jsonify(ok=False, reason="발표자 기기나 Pi에서만 해제할 수 있어요."), 403
+        _presenter.update(device=None, kind="", at=None, token=secrets.token_urlsafe(8))
+    return jsonify(ok=True)
 
 
 @app.get("/present")

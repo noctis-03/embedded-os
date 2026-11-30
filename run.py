@@ -65,8 +65,9 @@ def open_browser(url: str) -> None:
 def open_kiosk(url: str) -> None:
     for exe in ("chromium", "chromium-browser"):
         if shutil.which(exe):
+            # 시연 준비 화면이 Pi 자신의 https(자체 인증서)라서 인증서 경고를 건너뛴다 (Pi 모니터 전용)
             subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars",
-                              "--incognito", url],
+                              "--incognito", "--ignore-certificate-errors", "--test-type", url],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
     open_browser(url)
@@ -176,6 +177,7 @@ def main() -> None:
         print(f"  모든 기기 → {hub_url}   (들어가서 역할 선택)")
         print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소(3D 현황) · 테스트 패널")
         print("  로비폰: 101동 실제 기기" + ("" if args.one_lobby else " + 102·103동 가상 (포트 8001·8002)"))
+        print(f"  시연 준비      → https://localhost:5000/setup  (Pi 모니터: iPad로 발표자 QR 찍기)")
         print(f"  발표자(iPad)  → {hub_url}/present")
         print(f"  이 컴퓨터에서는 https://localhost:5000")
         print("  처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속 (시연용 인증서)")
@@ -192,7 +194,7 @@ def main() -> None:
             print("=" * 60 + "\n")
 
         if args.kiosk:
-            open_kiosk(lobby_url)
+            open_kiosk("https://localhost:5000/setup")   # 발표자 지정 후 로비폰 화면으로 바뀐다
         elif not args.no_browser:
             open_browser("https://localhost:5000")
 
