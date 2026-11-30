@@ -3,7 +3,7 @@
 {% block head %}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  /* 1280×800 한 장을 화면 크기에 맞춰 통째로 확대·축소한다 (비율 유지) */
+  /* 1280×800 한 장을 통째로 다룬다: 창이 작으면 비율 그대로 줄이고, 크면 원래 크기로 가운데 */
   html, body { height: 100%; overflow: hidden; background: #F6F5F2; }
   main { max-width: none; padding: 0; height: 100dvh; position: relative; }
   .rolebar { display: none; }
@@ -113,7 +113,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   function fit() {
-    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
+    // 창이 작을 때만 줄인다 (1보다 크게 키우지 않음).
+    // 그래야 브라우저 축소(Ctrl −)를 하면 화면 전체가 그대로 작아진다.
+    const s = Math.min(1, window.innerWidth / 1280, window.innerHeight / 800);
     $("canvas").style.setProperty("--s", s);
   }
   window.addEventListener("resize", fit);
