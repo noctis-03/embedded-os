@@ -106,6 +106,11 @@ def parse_local(text: str) -> dt.datetime:
 
 @app.get("/")
 def hub():
+    # Pi(또는 개발 컴퓨터) 자신의 화면에서 처음 열면, 발표자가 정해지기 전까지는 시연 준비 화면으로
+    if _is_pi_itself() and not request.args.get("skip"):
+        with _presenter_lock:
+            if not _presenter["device"]:
+                return redirect(url_for("setup"))
     return render_template("hub.html", complex={"dongs": cx.DONGS, "real": cx.REAL_DONG,
                                                 "floors": cx.FLOORS, "units": cx.UNITS_PER_FLOOR})
 

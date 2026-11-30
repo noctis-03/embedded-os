@@ -196,7 +196,7 @@ def main() -> None:
         if args.kiosk:
             open_kiosk("https://localhost:5000/setup")   # 발표자 지정 후 로비폰 화면으로 바뀐다
         elif not args.no_browser:
-            open_browser("https://localhost:5000")
+            open_browser("https://localhost:5000/setup")     # 처음에는 시연 준비 화면
 
         while all(p.poll() is None for p in procs):
             time.sleep(1)

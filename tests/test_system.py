@@ -255,7 +255,7 @@ class SystemTest(unittest.TestCase):
 
     # ---------- 역할 선택 (기기 하나의 주소로 접속) ----------
     def test_hub_lists_every_role(self):
-        page = self.web.get("/").get_data(as_text=True)
+        page = self.web.get("/?skip=1").get_data(as_text=True)
         for path in ('data-role="resident"', 'href="/visit"', 'href="/courier"', 'href="/present"',
                      '"dongs": ["101", "102", "103"]', "어느 집 입주민인가요?"):
             self.assertIn(path, page)
@@ -393,7 +393,7 @@ class SystemTest(unittest.TestCase):
         self.assertIn("자유 시연", free)
         self.assertIn("준비 중", self.web.get("/present/scenarios").get_data(as_text=True))
         self.assertEqual(self.web.get("/present/other").status_code, 404)
-        self.assertIn('href="/present"', self.web.get("/").get_data(as_text=True))
+        self.assertIn('href="/present"', self.web.get("/?skip=1").get_data(as_text=True))
         iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"
         self.web.post("/api/hub/ping", json={"device": "a", "role": "resident", "detail": "101동 1203호"},
                       headers={"User-Agent": iphone})
@@ -455,6 +455,17 @@ class SystemTest(unittest.TestCase):
         self.assertNotEqual(app_module._presenter["token"], "tok123")  # 해제하면 새 QR
         self.assertEqual(claim("phone").status_code, 403)              # 예전 QR은 못 씀
         self.assertIn("/api/presenter/claim", self.web.get("/present/claim?t=x").get_data(as_text=True))
+
+    def test_pi_screen_starts_at_setup_until_presenter_joins(self):
+        from apt_server import app as app_module
+        app_module._presenter.update(device=None)
+        self.addCleanup(app_module._presenter.update, device=None)
+        self.assertTrue(self.web.get("/").headers["Location"].endswith("/setup"))      # Pi 자신
+        phone = {"REMOTE_ADDR": "10.42.0.7"}
+        self.assertEqual(self.web.get("/", environ_base=phone).status_code, 200)    # 폰은 역할 선택
+        self.assertEqual(self.web.get("/?skip=1").status_code, 200)
+        app_module._presenter.update(device="ipad")
+        self.assertEqual(self.web.get("/").status_code, 200)
 
 
 if __name__ == "__main__":
