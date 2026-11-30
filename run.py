@@ -133,7 +133,10 @@ def main() -> None:
 
     procs = []
     try:
-        procs.append(subprocess.Popen([sys.executable, "-m", "apt_server.app"]))
+        env = dict(os.environ)
+        if pi_ip:                                  # 발표자 화면의 참여 안내에 와이파이 정보 표시
+            env["DEMO_WIFI"] = f"{args.ssid}\n{args.wifi_password}"
+        procs.append(subprocess.Popen([sys.executable, "-m", "apt_server.app"], env=env))
         if not wait_until_up("https://127.0.0.1:5000/api/health"):
             sys.exit("단지 서버가 켜지지 않았어요. 위의 오류를 확인하세요 (포트 5000 사용 중?)")
 
@@ -173,6 +176,7 @@ def main() -> None:
         print(f"  모든 기기 → {hub_url}   (들어가서 역할 선택)")
         print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소(3D 현황) · 테스트 패널")
         print("  로비폰: 101동 실제 기기" + ("" if args.one_lobby else " + 102·103동 가상 (포트 8001·8002)"))
+        print(f"  발표자(iPad)  → {hub_url}/present")
         print(f"  이 컴퓨터에서는 https://localhost:5000")
         print("  처음 접속 시 '안전하지 않음' 경고 → 고급 → 계속 (시연용 인증서)")
         if pi_ip:

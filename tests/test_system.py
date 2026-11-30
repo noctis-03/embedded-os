@@ -273,7 +273,8 @@ class SystemTest(unittest.TestCase):
         counts = self.web.get("/api/hub/status").get_json()["counts"]
         self.assertEqual((counts["resident"], counts["visitor"], counts["lobby"], counts["courier"]),
                          (1, 1, 1, 0))
-        app_module._presence["old"] = ("courier", time.monotonic() - 60)
+        app_module._presence["old"] = {"role": "courier", "seen": time.monotonic() - 60,
+                                        "kind": "", "detail": ""}
         self.assertEqual(self.web.get("/api/hub/status").get_json()["counts"]["courier"], 0)
 
     def test_visitor_inbox_shows_only_unopened_valid_invites(self):
@@ -352,13 +353,17 @@ class SystemTest(unittest.TestCase):
 
     def test_3d_page_and_bundle(self):
         page = self.web.get("/admin/3d").get_data(as_text=True)
-        self.assertIn("/static/vendor/three-bundle.js", page)
+        self.assertIn("/static/scene3d.js", page)
         self.assertIn('"dongs": ["101", "102", "103"]', page)
         bundle = self.web.get("/static/vendor/three-bundle.js")
         self.assertEqual(bundle.status_code, 200)
         self.assertIn(b"OrbitControls", bundle.data)
         bundle.close()
         self.assertIn('href="/admin/3d"', self.web.get("/admin").get_data(as_text=True))
+        scene_js = self.web.get("/static/scene3d.js")
+        self.assertIn(b"/static/vendor/three-bundle.js", scene_js.data)
+        self.assertIn(b"export function createScene", scene_js.data)
+        scene_js.close()
 
     def test_virtual_lobby_settings(self):
         from lobby import main as lobby_main
@@ -372,6 +377,49 @@ class SystemTest(unittest.TestCase):
         client = lobby_main.make_client()
         self.assertEqual(client.headers["X-Lobby-Dong"], "102")
         self.assertEqual(client.headers["X-Lobby-Kind"], "virtual")
+
+
+    # ---------- 발표자 화면 (iPad) ----------
+    def test_presenter_page_and_devices(self):
+        from apt_server import app as app_module
+        app_module._presence.clear()
+        page = self.web.get("/present").get_data(as_text=True)
+        for text in ('data-run="visitor_captured"', 'data-run="parcel_forged"', 'id="netBtn"',
+                     "/static/scene3d.js", "참여 QR"):
+            self.assertIn(text, page)
+        self.assertIn('href="/present"', self.web.get("/").get_data(as_text=True))
+        iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"
+        self.web.post("/api/hub/ping", json={"device": "a", "role": "resident", "detail": "101동 1203호"},
+                      headers={"User-Agent": iphone})
+        self.web.post("/api/hub/ping", json={"device": "b", "role": "courier"},
+                      headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14)"})
+        devices = {d["role"]: d for d in self.web.get("/api/hub/devices").get_json()["devices"]}
+        self.assertEqual((devices["resident"]["kind"], devices["resident"]["detail"]), ("아이폰", "101동 1203호"))
+        self.assertEqual(devices["courier"]["kind"], "안드로이드")
+        self.assertIn("101동 1203호", self.web.get("/home/101/1203").get_data(as_text=True))
+
+    def test_presenter_buttons_go_through_server(self):
+        from unittest import mock
+        calls = []
+
+        class Res:
+            content, status_code = b'{"ok": true, "allowed": false, "reason": "x"}', 200
+
+        def fake(method, url, json=None, timeout=None):
+            calls.append((method, url, json))
+            return Res()
+
+        with mock.patch("requests.request", fake):
+            self.assertEqual(self.web.post("/present/api/run/visitor_captured", json={"lobby": "102"}).status_code, 200)
+            self.web.post("/present/api/network/103", json={"blocked": True})
+        self.assertEqual(calls[0], ("POST", "http://127.0.0.1:8100/api/run/visitor_captured", {"lobby": "102"}))
+        self.assertEqual(calls[1], ("POST", "http://127.0.0.1:8002/api/network", {"blocked": True}))
+        self.assertEqual(self.web.post("/present/api/run/../x").status_code, 404)
+        self.assertEqual(self.web.post("/present/api/network/999").status_code, 404)
+
+    def test_phone_switches_between_visitor_and_courier(self):
+        self.assertIn('href="/courier"', self.web.get("/visit").get_data(as_text=True))
+        self.assertIn('href="/visit"', self.web.get("/courier").get_data(as_text=True))
 
 
 if __name__ == "__main__":

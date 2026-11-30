@@ -31,7 +31,11 @@
 </head>
 <body><main>
 {% if role %}
-<nav class="rolebar"><a href="/">← 역할 바꾸기</a><span>{{ role_names[role] }}</span></nav>
+<nav class="rolebar"><a href="/">← 역할 바꾸기</a>
+  <div style="display:flex; gap:6px; align-items:center">
+    {% if role == "visitor" %}<a href="/courier" style="background:#fff; border:1px solid #e7e5e4; border-radius:999px; padding:3px 10px">택배기사로 ⇄</a>{% endif %}
+    {% if role == "courier" %}<a href="/visit" style="background:#fff; border:1px solid #e7e5e4; border-radius:999px; padding:3px 10px">방문자로 ⇄</a>{% endif %}
+    <span>{{ role_names[role] }}</span></div></nav>
 <script>
   // 역할 선택 화면에 '연결된 기기'로 보이도록 5초마다 신호를 보낸다
   (() => {
@@ -40,7 +44,7 @@
           localStorage.setItem("deviceId", id); localStorage.setItem("role", {{ role | tojson }}); }
     catch (e) { id = Math.random().toString(36).slice(2, 12); }
     const ping = () => fetch("/api/hub/ping", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device: id, role: {{ role | tojson }} }) }).catch(() => {});
+      body: JSON.stringify({ device: id, role: {{ role | tojson }}, detail: {{ (role_detail or "") | tojson }} }) }).catch(() => {});
     ping(); setInterval(ping, 5000);
   })();
 </script>

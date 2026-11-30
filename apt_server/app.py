@@ -6,6 +6,7 @@
   /                 역할 선택: 입주민·방문자·택배기사·로비폰·관리사무소·테스트 패널
   /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
   /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
+  /present          발표자 화면 (iPad): 3D 현황 + 시연 버튼 + 출입 기록 + 참여한 기기
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
@@ -41,23 +42,37 @@ from common.visitor_token import (
 app = Flask(__name__)
 app.config["DB_PATH"] = None          # 테스트에서 바꿀 수 있게
 app.config["COURIER_URL"] = "http://127.0.0.1:7000"   # 택배사 서버
+app.config["PANEL_URL"] = "http://127.0.0.1:8100"     # 테스트 패널 (시연 버튼이 거쳐 간다)
 
-ROLES = ["resident", "visitor", "courier", "lobby", "admin", "panel"]
+ROLES = ["resident", "visitor", "courier", "lobby", "admin", "panel", "presenter"]
 PRESENCE_SECONDS = 12
 LOBBY_ONLINE_SECONDS = 7                          # 로비폰은 3초마다 서버에 묻는다
-_presence: dict[str, tuple[str, float]] = {}      # 기기 ID → (역할, 마지막 신호 시각)
+_presence: dict[str, dict] = {}                   # 기기 ID → {role, seen, kind, detail}
 _lobbies: dict[str, tuple[bool, float]] = {}      # 동 → (가상 여부, 마지막 신호 시각)
 _presence_lock = threading.Lock()
 
 
-def mark_present(device: str, role: str) -> None:
+def device_kind(user_agent: str) -> str:
+    ua = user_agent or ""
+    if "iPad" in ua or ("Macintosh" in ua and "Mobile" in ua):
+        return "iPad"
+    for name, label in (("iPhone", "아이폰"), ("Android", "안드로이드"), ("Windows", "윈도우"),
+                        ("Macintosh", "맥"), ("Linux", "리눅스")):
+        if name in ua:
+            return label
+    return "기기"
+
+
+def mark_present(device: str, role: str, kind: str = "", detail: str = "") -> None:
     if role in ROLES and device and len(device) <= 40:
         with _presence_lock:
-            _presence[device] = (role, time.monotonic())
+            _presence[device] = {"role": role, "seen": time.monotonic(), "kind": kind[:20],
+                                 "detail": detail[:40]}
 
 
 ROLE_NAMES = {"resident": "입주민", "visitor": "방문자", "courier": "택배기사",
-              "lobby": "로비폰", "admin": "관리사무소", "panel": "테스트 패널"}
+              "lobby": "로비폰", "admin": "관리사무소", "panel": "테스트 패널",
+              "presenter": "발표자"}
 
 
 @app.context_processor
@@ -95,20 +110,34 @@ def hub():
 @app.post("/api/hub/ping")
 def hub_ping():
     data = request.get_json(silent=True) or {}
-    mark_present(str(data.get("device", "")), str(data.get("role", "")))
+    mark_present(str(data.get("device", "")), str(data.get("role", "")),
+                 device_kind(request.headers.get("User-Agent", "")), str(data.get("detail", "")))
     return jsonify(ok=True)
+
+
+def live_devices() -> list[dict]:
+    now = time.monotonic()
+    with _presence_lock:
+        for device, info in list(_presence.items()):
+            if now - info["seen"] > PRESENCE_SECONDS:
+                del _presence[device]
+        return [{"role": i["role"], "role_name": ROLE_NAMES.get(i["role"], i["role"]),
+                 "kind": i["kind"], "detail": i["detail"], "ago": int(now - i["seen"])}
+                for d, i in _presence.items() if not d.startswith("lobby:")]
+
+
+@app.get("/api/hub/devices")
+def hub_devices():
+    return jsonify(devices=live_devices())
 
 
 @app.get("/api/hub/status")
 def hub_status():
-    now = time.monotonic()
+    live_devices()                                   # 오래된 신호 정리
     counts = {role: 0 for role in ROLES}
     with _presence_lock:
-        for device, (role, seen) in list(_presence.items()):
-            if now - seen > PRESENCE_SECONDS:
-                del _presence[device]
-            else:
-                counts[role] += 1
+        for info in _presence.values():
+            counts[info["role"]] += 1
     return jsonify(counts=counts)
 
 
@@ -175,6 +204,60 @@ def live():
     return jsonify(lobbies=lobbies, units=list(units.values()),
                    events=[_event(r) for r in rows], last_id=last_id,
                    now=now.strftime("%H:%M:%S"))
+
+
+# ---------------- 발표자 화면 (iPad) ----------------
+# 시연 버튼은 테스트 패널(:8100)과 로비폰(:800x)에 요청해야 하는데, https 화면에서 http 주소로는
+# 브라우저가 막는다. 그래서 단지 서버가 Pi 안에서 대신 전달한다 (시연 전용, 정해진 주소만).
+
+@app.get("/present")
+def presenter():
+    hub_url = reachable(url_for("hub", _external=True))
+    import os
+    ssid, _, password = os.environ.get("DEMO_WIFI", "").partition("\n")
+    wifi = {"ssid": ssid, "password": password} if ssid else None
+    return render_template("present.html", role="presenter", hub_url=hub_url, wifi=wifi,
+                           complex={"dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
+                                    "units": cx.UNITS_PER_FLOOR})
+
+
+def _forward(method: str, url: str, body=None):
+    import requests
+    try:
+        res = requests.request(method, url, json=body, timeout=12)
+    except requests.RequestException:
+        return jsonify(ok=False, error="연결할 수 없어요"), 502
+    return res.content, res.status_code, {"Content-Type": "application/json"}
+
+
+@app.post("/present/api/run/<name>")
+def present_run(name):
+    if not re.fullmatch(r"[a-z_]{1,40}", name):
+        abort(404)
+    return _forward("POST", f"{app.config['PANEL_URL']}/api/run/{name}",
+                    request.get_json(silent=True) or {})
+
+
+@app.post("/present/api/network/<dong>")
+def present_network(dong):
+    if dong not in cx.LOBBY_PORTS:
+        abort(404)
+    blocked = bool((request.get_json(silent=True) or {}).get("blocked"))
+    return _forward("POST", f"http://127.0.0.1:{cx.LOBBY_PORTS[dong]}/api/network",
+                    {"blocked": blocked})
+
+
+@app.get("/present/api/network")
+def present_network_state():
+    import requests
+    state = {}
+    for dong, port in cx.LOBBY_PORTS.items():
+        try:
+            state[dong] = bool(requests.get(f"http://127.0.0.1:{port}/api/state", timeout=1).json()
+                               .get("blocked"))
+        except (requests.RequestException, ValueError):
+            state[dong] = None                       # 로비폰 꺼짐
+    return jsonify(blocked=state)
 
 
 # ---------------- 관리사무소 화면 ----------------
@@ -292,7 +375,7 @@ def resident_home(dong, ho):
     dong, ho = unit_or_404(dong, ho)
     now = dt.datetime.now()
     return render_template("resident.html", dong=dong, ho=ho, invites=unit_invites(dong, ho),
-                           role="resident",
+                           role="resident", role_detail=f"{dong}동 {ho}호",
                            default_start=now.strftime("%Y-%m-%dT%H:%M"),
                            default_end=(now + dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"))
 
@@ -330,7 +413,7 @@ def resident_share(dong, ho, invite_id):
     invite = unit_invite_or_404(dong, ho, invite_id)
     link = reachable(url_for("visitor_page", invite_id=invite_id, _external=True))
     return render_template("resident_share.html", dong=dong, ho=ho, invite=invite, link=link,
-                           role="resident",
+                           role="resident", role_detail=f"{dong}동 {ho}호",
                            text=share_text(invite, link),
                            status=invite_status(invite, dt.datetime.now()))
 
