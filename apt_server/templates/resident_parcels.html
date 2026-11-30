@@ -17,6 +17,8 @@
   .steps span.on { color: #12805C; font-weight: 700; }
   .steps em { flex: 1; height: 2px; background: #E4E2DD; }
   .steps em.on { background: #12805C; }
+  .cancel { align-self: flex-start; font: inherit; font-size: 13px; border: 1px solid #fecaca; background: #fff; color: #b91c1c; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .cancel.sure { background: #b91c1c; color: #fff; border-color: #b91c1c; }
 </style>
 {% endblock %}
 {% block body %}
@@ -59,11 +61,33 @@
       $("list").innerHTML = items.length ? items.map((d) => `<div class="pc">
           <div class="hd"><div><b>${esc(d.item)}</b><small>${esc(d.shop)} · ${esc(d.company)} ${esc(d.invoice)}</small>
             <small>${esc(d.date.slice(5).replace("-", "/"))} ${esc(d.window.replace("-", " ~ "))}${d.passed_at ? " · " + esc(d.passed_at) + " 통과" : ""}</small></div>
-            <span class="st ${esc(d.state)}">${esc(d.label)}</span></div>${steps(d)}</div>`).join("")
+            <span class="st ${esc(d.state)}">${esc(d.label)}</span></div>${steps(d)}
+          ${d.state === "scheduled" || d.state === "issued" ? `<button type="button" class="cancel" data-inv="${esc(d.invoice)}">주문 취소</button>` : ""}</div>`).join("")
         : '<p class="empty">주문한 택배가 없어요. ‘쇼핑’에서 주문해 보세요.</p>';
+      bindCancel();
     } catch (e) {
       $("list").innerHTML = `<p class="empty">${esc(e.message || "불러오지 못했어요")}</p>`;
     }
+  }
+  // 주문 취소: 한 번 누르면 "정말 취소?", 한 번 더 누르면 택배사 배송 취소 + 그 택배 QR 폐기
+  let armed = null;
+  function bindCancel() {
+    document.querySelectorAll(".cancel").forEach((b) => {
+      if (b.dataset.inv === armed) { b.classList.add("sure"); b.textContent = "정말 취소?"; }
+      b.addEventListener("click", async () => {
+        if (armed !== b.dataset.inv) {
+          armed = b.dataset.inv; b.classList.add("sure"); b.textContent = "정말 취소?";
+          setTimeout(() => { if (armed === b.dataset.inv) { armed = null; load(); } }, 3000);
+          return;
+        }
+        armed = null; b.disabled = true;
+        const res = await fetch(`${location.pathname}/${b.dataset.inv}/cancel`, { method: "POST" });
+        const body = await res.json().catch(() => ({}));
+        $("toast").textContent = body.ok ? "주문을 취소했어요 · 택배 QR도 폐기됐어요" : (body.error || "취소하지 못했어요");
+        $("toast").classList.add("show"); setTimeout(() => $("toast").classList.remove("show"), 4000);
+        load();
+      });
+    });
   }
   load(); setInterval(load, 3000);
 })();

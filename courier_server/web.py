@@ -8,6 +8,7 @@ API
   POST /api/orders                  쇼핑몰 → 배송 요청 {"shop","item","dong","ho","date"} (시간창은 택배사가 정함)
   GET  /api/schedule?date=&dong=&ho= 배송 일정
   POST /api/deliveries/<운송장>/qr    그 배송의 서명된 QR 발급 (기사 단말)
+  POST /api/deliveries/<운송장>/cancel 배송 취소 (주문 취소)
   POST /api/issue                   일정 없이 직접 QR 발급 {"dong","ho","window": "now2h"|"today"|"HH:MM-HH:MM"}
   GET  /api/deliveries              오늘 QR을 발급한 배송 (QR 문자열 포함)
   GET  /api/health
@@ -90,6 +91,18 @@ def create_app(db_path=None) -> Flask:
                              (dt.datetime.now().isoformat(timespec="seconds"), invoice))
                 d = schedule.get(conn, invoice)
         return jsonify({**d, "token": sign(d)})
+
+    @app.post("/api/deliveries/<invoice>/cancel")
+    def delivery_cancel(invoice):
+        with db() as conn:
+            d = schedule.get(conn, invoice)
+            if d is None:
+                return jsonify(error="없는 배송이에요"), 404
+            if d["status"] != "cancelled":
+                conn.execute("UPDATE deliveries SET status = 'cancelled', cancelled_at = ? WHERE invoice = ?",
+                             (dt.datetime.now().isoformat(timespec="seconds"), invoice))
+                d = schedule.get(conn, invoice)
+        return jsonify(d)
 
     @app.post("/api/issue")
     def issue():

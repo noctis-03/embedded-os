@@ -606,7 +606,7 @@ def open_invites():
 
 @app.get("/courier")
 def courier_page():
-    return render_template("courier.html", role="courier", role_detail="CJ 택배")
+    return render_template("courier.html", role="courier", role_detail="CJ 택배 기사")
 
 
 # ---------------- 쇼핑몰 · 배송 일정 ----------------
@@ -708,10 +708,33 @@ def resident_parcels_json(dong, ho):
     return jsonify(ok=True, items=sorted(items, key=lambda d: d["created"], reverse=True))
 
 
+@app.post("/home/<dong>/<ho>/parcels/<invoice>/cancel")
+def resident_cancel_order(dong, ho, invoice):
+    """주문 취소 → 택배사가 배송 취소 → 단지 서버에서 그 택배 QR 폐기 (계획서: 배송 변경·취소 즉시 반영)."""
+    dong, ho = unit_or_404(dong, ho)
+    items, _ = merged_schedule(dong=dong, ho=ho)
+    if items is None:
+        return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
+    d = next((i for i in items if i["invoice"] == invoice), None)
+    if d is None:
+        abort(404)
+    if d["state"] == "passed":
+        return jsonify(ok=False, error="이미 공동현관을 통과한 택배예요"), 409
+    if d["state"] != "cancelled":
+        result, status = courier_call("POST", f"/api/deliveries/{invoice}/cancel")
+        if result is None or status != 200:
+            return jsonify(ok=False, error="택배사에서 취소하지 못했어요"), 502
+        revoke(d["company"], invoice)
+    return jsonify(ok=True)
+
+
 @app.get("/api/courier/schedule")
 def courier_schedule():
     """택배사 시연 화면: 배송 일정표."""
-    items, windows = merged_schedule(date=request.args.get("date", ""))
+    date = request.args.get("date", "")
+    if date == "today":                              # 폰 시계가 아니라 Pi(서버) 시계 기준
+        date = dt.date.today().isoformat()
+    items, windows = merged_schedule(date=date)
     if items is None:
         return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
     return jsonify(ok=True, items=items, windows=windows, now=dt.datetime.now().strftime("%H:%M"),
@@ -721,7 +744,7 @@ def courier_schedule():
 @app.route("/courier/api/<path:path>", methods=["GET", "POST"])
 def courier_proxy(path):
     import requests
-    if path not in ("issue", "deliveries", "health"):
+    if path not in ("issue", "deliveries", "health") and not re.fullmatch(r"deliveries/\d{10}/qr", path):
         abort(404)
     try:
         res = requests.request(request.method, f"{app.config['COURIER_URL']}/api/{path}",

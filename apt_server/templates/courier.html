@@ -3,34 +3,34 @@
 {% block head %}
 {{ super() }}
 <style>
-  .epaper { background: #fff; border: 2px solid #1c1917; border-radius: 10px; padding: 16px; text-align: center; }
+  .epaper { background: #fff; border: 2px solid #1c1917; border-radius: 10px; padding: 16px; text-align: center; position: relative; }
   .epaper .addr { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
   .epaper .meta { font-size: 14px; color: #44403c; margin-top: 2px; }
   .epaper img { width: 100%; max-width: 280px; image-rendering: pixelated; margin: 10px 0 4px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .void { position: absolute; inset: 0; background: rgba(255,255,255,.92); border-radius: 8px; display: none; flex-direction: column;
+          align-items: center; justify-content: center; gap: 6px; color: #B42318; font-weight: 800; font-size: 20px; }
+  .void.on { display: flex; }
+  .void small { color: #57534e; font-weight: 500; font-size: 14px; }
+  .slot { margin-top: 12px; }
+  .slot:first-child { margin-top: 0; }
+  .slot h3 { margin: 0 0 6px; font-size: 13px; color: #57534e; display: flex; gap: 8px; align-items: center; }
+  .slot h3 .now { color: #2453D6; font-weight: 700; }
+  .dl { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; color: #18181B; background: #fff;
+        border: 1px solid #E4E2DD; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+  .dl .grow { flex: 1; min-width: 0; }
+  .dl b { display: block; font-size: 17px; }
+  .dl small { display: block; font-size: 13px; color: #57534e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dl .st { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #EEF3FC; color: #1B3FA6; }
+  .dl.issued .st { background: #2453D6; color: #fff; }
+  .dl.passed { background: #F3FAF6; } .dl.passed .st { background: #12805C; color: #fff; }
+  .dl.cancelled { opacity: .5; cursor: default; } .dl.cancelled b { text-decoration: line-through; } .dl.cancelled .st { background: #F5F5F4; color: #57534e; }
   .error { color: #b91c1c; font-size: 14px; text-align: center; min-height: 1.2em; margin: 8px 0 0; }
-  .inv .actions button.again { background: #f5f5f4; color: #1c1917; border: 0; }
+  details summary { cursor: pointer; font-size: 14px; color: #57534e; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 </style>
 {% endblock %}
 {% block body %}
 <div class="top"><h1>택배기사 단말</h1><span class="unit">CJ대한통운</span></div>
-
-<section id="formBox">
-  <form id="form">
-    <div class="grid2">
-      <label class="field"><span>동</span><input name="dong" value="101" inputmode="numeric" maxlength="4" required></label>
-      <label class="field"><span>호</span><input name="ho" value="1203" inputmode="numeric" maxlength="5" required></label>
-    </div>
-    <div class="field"><span>배송 시간</span>
-      <div class="chips">
-        <input type="radio" name="window" id="w2" value="now2h" checked><label for="w2">지금부터 2시간</label>
-        <input type="radio" name="window" id="wt" value="today"><label for="wt">오늘 하루</label>
-      </div>
-    </div>
-    <button class="big primary">배송 QR 받기</button>
-    <p class="error" id="error"></p>
-  </form>
-</section>
 
 <section id="qrBox" style="display:none">
   <div class="epaper">
@@ -38,57 +38,104 @@
     <div class="meta" id="meta"></div>
     <img id="qr" alt="택배 QR">
     <div class="meta">로비폰 카메라에 보여 주세요 · 공동현관까지만 열려요</div>
+    <div class="void" id="void">배송이 취소됐어요<small>이 QR로는 문이 열리지 않아요</small></div>
   </div>
-  <button class="big ghost" id="next" style="margin-top:10px">다음 배송</button>
+  <button class="big ghost" id="back" style="margin-top:10px">← 오늘 배송 목록</button>
   <details style="margin-top:12px"><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
 </section>
 
-<section>
-  <h2>오늘 받은 배송 QR</h2>
-  <div id="list"><p class="empty">아직 없어요.</p></div>
+<section id="listBox">
+  <h2 style="display:flex; justify-content:space-between; align-items:baseline">오늘 배송 <span class="muted" id="count"></span></h2>
+  <div id="list"><p class="empty">불러오는 중…</p></div>
+  <p class="error" id="error"></p>
+</section>
+
+<section id="manualBox">
+  <details>
+    <summary>일정 없이 직접 QR 받기 (테스트용)</summary>
+    <form id="form" style="margin-top:12px">
+      <div class="grid2">
+        <label class="field"><span>동</span><input name="dong" value="101" inputmode="numeric" maxlength="4" required></label>
+        <label class="field"><span>호</span><input name="ho" value="1203" inputmode="numeric" maxlength="5" required></label>
+      </div>
+      <button class="big ghost" type="submit">QR 받기</button>
+    </form>
+  </details>
 </section>
 
 <script>
+(() => {
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  let items = [];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let showing = null;            // 지금 QR을 보여 주는 운송장번호
 
-  function show(it) {
-    $("addr").textContent = `${it.dong}동 ${it.ho}호`;
-    $("meta").textContent = `운송장 ${it.invoice} · ${it.date.slice(5).replace("-", "/")} ${it.window}`;
-    $("qr").src = "/qr.png?d=" + encodeURIComponent(it.token);
-    $("token").textContent = it.token;
-    $("formBox").style.display = "none";
+  function showQr(d) {
+    showing = d.invoice;
+    $("addr").textContent = `${d.dong}동 ${d.ho}호`;
+    $("meta").textContent = `${d.item ? d.item + " · " : ""}운송장 ${d.invoice} · ${d.date.slice(5).replace("-", "/")} ${d.window}`;
+    $("qr").src = "/qr.png?d=" + encodeURIComponent(d.token);
+    $("token").textContent = d.token;
+    $("void").classList.remove("on");
     $("qrBox").style.display = "";
+    $("listBox").style.display = "none";
+    $("manualBox").style.display = "none";
     window.scrollTo(0, 0);
   }
-  function render() {
-    $("list").innerHTML = items.length ? items.map((it, i) => `
-      <div class="inv"><div class="grow"><div class="who">${esc(it.dong)}동 ${esc(it.ho)}호</div>
-        <div class="when">${esc(it.issued)} 발급 · ${esc(it.window)} · ${esc(it.invoice)}</div></div>
-        <div class="actions"><button class="again" data-i="${i}">QR 보기</button></div></div>`).join("")
-      : '<p class="empty">아직 없어요.</p>';
-    document.querySelectorAll("button.again").forEach((b) =>
-      b.addEventListener("click", () => show(items[+b.dataset.i])));
+  function showList() {
+    showing = null;
+    $("qrBox").style.display = "none";
+    $("listBox").style.display = "";
+    $("manualBox").style.display = "";
   }
+  $("back").addEventListener("click", showList);
+
+  async function open(invoice) {
+    $("error").textContent = "";
+    try {
+      const res = await fetch(`/courier/api/deliveries/${invoice}/qr`, { method: "POST" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "QR을 받지 못했어요");
+      showQr(body);
+      load();
+    } catch (e) { $("error").textContent = e.message; }
+  }
+
   async function load() {
-    try { items = (await (await fetch("/courier/api/deliveries", { cache: "no-store" })).json()).items || []; render(); }
-    catch (e) {}
+    try {
+      const body = await (await fetch("/api/courier/schedule?date=today", { cache: "no-store" })).json();
+      if (!body.ok) throw new Error(body.error);
+      const items = body.items;
+      $("count").textContent = `${items.filter((d) => d.state !== "cancelled").length}건`;
+      const slots = body.windows.filter((w) => items.some((d) => d.window === w));
+      $("list").innerHTML = slots.length ? slots.map((w) => {
+        const [s, e] = w.split("-");
+        const now = s <= body.now && body.now <= e;
+        return `<div class="slot"><h3>${s}–${e}${now ? '<span class="now">지금</span>' : ""}</h3>` +
+          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" data-inv="${esc(d.invoice)}" ${d.state === "cancelled" ? "disabled" : ""}>
+            <div class="grow"><b>${esc(d.dong)}동 ${esc(d.ho)}호</b><small>${esc(d.item)} · ${esc(d.invoice)}</small></div>
+            <span class="st">${d.state === "scheduled" ? "QR 받기" : esc(d.label)}</span></button>`).join("") + "</div>";
+      }).join("") : '<p class="empty">오늘 배송이 없어요. 입주민 폰의 ‘쇼핑’에서 오늘 배송으로 주문해 보세요.</p>';
+      document.querySelectorAll(".dl[data-inv]").forEach((b) => b.addEventListener("click", () => open(b.dataset.inv)));
+      if (showing) {
+        const d = items.find((x) => x.invoice === showing);
+        $("void").classList.toggle("on", !!d && d.state === "cancelled");
+      }
+      $("error").textContent = "";
+    } catch (e) { $("error").textContent = "택배사 서버에 연결할 수 없어요"; }
   }
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    $("error").textContent = "";
     const f = new FormData(e.target);
     try {
       const res = await fetch("/courier/api/issue", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dong: f.get("dong"), ho: f.get("ho"), window: f.get("window") }) });
+        body: JSON.stringify({ dong: f.get("dong"), ho: f.get("ho") }) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "발급 실패");
-      show(body); load();
+      showQr(body); load();
     } catch (err) { $("error").textContent = err.message; }
   });
-  $("next").addEventListener("click", () => { $("qrBox").style.display = "none"; $("formBox").style.display = ""; });
-  load();
+  load(); setInterval(load, 3000);
+})();
 </script>
 {% endblock %}

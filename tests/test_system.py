@@ -362,6 +362,32 @@ class SystemTest(unittest.TestCase):
             state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
         self.assertEqual((state["state"], state["label"]), ("passed", "공동현관 통과"))
 
+    def test_driver_list_and_cancel_revokes_qr(self):
+        today = dt.date.today().isoformat()
+        from common.tokens import load_trusted_keys
+        from courier_server.keygen import TRUSTED_DIR
+        lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
+        with self.fake_courier():
+            keep = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": today}).get_json()["delivery"]
+            drop = self.web.post("/home/101/1203/shop/order", json={"item": "ramen", "date": today}).get_json()["delivery"]
+            board = self.web.get("/api/courier/schedule?date=today").get_json()
+            self.assertEqual({d["invoice"] for d in board["items"]}, {keep["invoice"], drop["invoice"]})
+            qr = self.web.post(f"/courier/api/deliveries/{drop['invoice']}/qr").get_json()
+            self.assertEqual(qr["status"], "issued")
+            # 기사가 QR을 받은 뒤 입주민이 주문 취소 → 택배사 취소 + 단지 서버 폐기
+            self.assertTrue(self.web.post(f"/home/101/1203/parcels/{drop['invoice']}/cancel").get_json()["ok"])
+            self.assertEqual(lobby.decide(qr["token"], dt.datetime.now())[2], "폐기된 택배 QR")
+            self.assertEqual(self.web.post(f"/courier/api/deliveries/{drop['invoice']}/qr").status_code, 409)
+            # 취소 안 한 것은 정상 통과, 통과한 뒤에는 취소 불가
+            ok = self.web.post(f"/courier/api/deliveries/{keep['invoice']}/qr").get_json()
+            self.assertTrue(lobby.decide(ok["token"], dt.datetime.now())[0])
+            self.assertEqual(self.web.post(f"/home/101/1203/parcels/{keep['invoice']}/cancel").status_code, 409)
+            states = {d["invoice"]: d["state"] for d in self.web.get("/home/101/1203/parcels.json").get_json()["items"]}
+            self.assertEqual(states, {keep["invoice"]: "passed", drop["invoice"]: "cancelled"})
+            # 다른 세대의 택배는 취소할 수 없음
+            self.assertEqual(self.web.post(f"/home/101/1204/parcels/{keep['invoice']}/cancel").status_code, 404)
+        self.assertEqual(self.web.post("/courier/api/deliveries/12/qr").status_code, 404)
+
     def test_time_window_rules(self):
         from courier_server import schedule
         with schedule.session(Path(self.tmp.name) / "w.db") as conn:
