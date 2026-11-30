@@ -50,6 +50,7 @@
   .open h2 { margin-bottom: 4px; }
   .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: #F6F5F2; color: #18181B; text-decoration: none; font-size: 15px; font-weight: 700; }
   .link.dark { background: #18181B; color: #fff; }
+  .scen-empty { flex: 1; border: 1.5px dashed #D4D2CC; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #57534e; font-size: 14px; }
   .lobbies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .lob { border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: #18181B; }
   .lob.real { background: #F6F5F2; border: 1.5px solid #18181B; }
@@ -101,14 +102,13 @@
 
     <div class="lower">
       <section class="card open">
-        <h2>이 화면에서 열기</h2>
-        <a class="link dark" href="/admin/3d">관리사무소 · 3D 현황</a>
+        <h2>상황별 시연</h2>
         <a class="link" id="panelLink" href="#">테스트 패널</a>
-        <div class="lobbies" id="lobbies"></div>
+        <div class="scen-empty">상황 항목은 정하는 중이에요</div>
       </section>
       <div class="go">
-        <a class="free" href="/present/free">자유 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-        <a class="scen" href="/present/scenarios">상황별 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+        <a class="free" href="/present/office">관리사무소 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+        <a class="scen" href="/present/courier">택배사 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
       </div>
     </div>
   </div>
@@ -151,9 +151,6 @@
       const on = data.lobbies.filter((l) => l.online).length;
       $("lobbyCount").textContent = `로비폰 ${on}/${data.lobbies.length}`;
       $("dotLobby").className = "dot " + (on === data.lobbies.length ? "on" : "off");
-      $("lobbies").innerHTML = data.lobbies.map((l) => `<a class="lob ${l.real ? "real" : "virtual"}"
-          href="http://${location.hostname}:${PORTS[l.dong]}" target="_blank" rel="noopener">
-        <b>${l.dong}동 로비폰</b><small class="${l.online ? "" : "off"}">${l.real ? "실제" : "가상"} · ${l.online ? "온라인" : "끊김"}</small></a>`).join("");
     } catch (e) { $("dotApt").className = "dot off"; }
     try {
       const res = await fetch("/courier/api/health", { cache: "no-store" });

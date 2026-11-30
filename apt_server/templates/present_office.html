@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ "자유 시연" if mode == "free" else "상황별 시연" }} · QR 출입 시스템{% endblock %}
+{% block title %}관리사무소 시연 · QR 출입 시스템{% endblock %}
 {% block head %}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -7,7 +7,7 @@
   main { max-width: none; height: 100dvh; box-sizing: border-box; padding: 10px 14px 14px; display: flex; flex-direction: column; }
   .rolebar { margin: 0 0 6px; }
   .top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-  .top h1 { margin: 0; font-size: 20px; padding: 4px 12px; border-radius: 10px; color: #fff; background: {{ "#12805C" if mode == "free" else "#2453D6" }}; }
+  .top h1 { margin: 0; font-size: 20px; padding: 4px 12px; border-radius: 10px; color: #fff; background: #12805C; }
   .top .grow { flex: 1; }
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: #fff; border: 1px solid #e7e5e4; border-radius: 999px; padding: 6px 12px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: #a8a29e; display: inline-block; flex: none; }
@@ -22,7 +22,7 @@
   .views button.on { background: #18181B; color: #fff; font-weight: 700; }
   .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #57534e; }
   .panel { flex: none; width: 380px; display: flex; flex-direction: column; min-height: 0; background: #fff; border: 1px solid #e7e5e4; border-radius: 18px; }
-  .tabs { display: grid; grid-template-columns: repeat({{ 3 if mode == "scenarios" else 2 }}, minmax(0, 1fr)); gap: 4px; margin: 10px; background: #F1EFEA; border-radius: 12px; padding: 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 10px; background: #F1EFEA; border-radius: 12px; padding: 4px; }
   .tabs button { font: inherit; font-size: 15px; border: 0; border-radius: 9px; padding: 8px 0; background: transparent; color: #3F3F46; min-height: 40px; }
   .tabs button.on { background: #fff; color: #18181B; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
   .pane { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; display: none; flex-direction: column; gap: 10px; }
@@ -54,6 +54,18 @@
   .dev .role { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: #F1EFEA; }
   .dev small { margin-left: auto; color: #78716c; font-size: 12px; }
   h3 { margin: 6px 0 2px; font-size: 14px; color: #57534e; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0EFEA; font-size: 14px; }
+  .item:last-child { border-bottom: 0; }
+  .item .grow { flex: 1; min-width: 0; }
+  .item b { display: block; }
+  .item small { color: #57534e; font-size: 12px; }
+  .tag { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #F1EFEA; color: #3F3F46; }
+  .tag.sent { background: #EEF3FC; color: #1B3FA6; } .tag.opened { background: #DBEAFE; color: #1E40AF; }
+  .tag.entered, .tag.used { background: #DCFCE7; color: #166534; }
+  .tag.revoked { background: #FDECEA; color: #B42318; } .tag.expired { color: #a8a29e; }
+  .revoke { margin-top: 8px; font-size: 14px; }
+  .revoke summary { cursor: pointer; color: #57534e; }
+  .revoke input { font: inherit; font-size: 14px; padding: 8px; border: 1px solid #d6d3d1; border-radius: 10px; }
   .tag3d { background: #fff; border-radius: 10px; padding: 5px 10px; box-shadow: 0 3px 12px rgba(24,24,27,.16); font-size: 13px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
   .tag3d small { font-weight: 500; color: #57534e; font-size: 11px; }
   .tag3d.real { outline: 2px solid #2453D6; }
@@ -74,7 +86,7 @@
 {% block body %}
 <div class="top">
   <a href="/present" class="btn" style="text-decoration:none; display:inline-flex; align-items:center; box-sizing:border-box">← 발표자 홈</a>
-  <h1>{{ "자유 시연" if mode == "free" else "상황별 시연" }}</h1>
+  <h1>관리사무소 시연</h1>
   <span class="pill"><span class="dot" id="liveDot"></span><span id="clock">연결 중…</span></span>
   <span class="grow"></span>
   <button class="btn dark" type="button" id="joinBtn">참여 QR</button>
@@ -88,19 +100,31 @@
 
   <div class="panel">
     <div class="tabs" role="tablist">
-      {% if mode == "scenarios" %}<button type="button" class="on" data-tab="demo">상황</button>{% endif %}
-      <button type="button" {% if mode == "free" %}class="on"{% endif %} data-tab="log">기록</button>
+      <button type="button" class="on" data-tab="log">기록</button>
+      <button type="button" data-tab="invites">초대</button>
+      <button type="button" data-tab="parcels">택배</button>
       <button type="button" data-tab="devices">기기</button>
     </div>
 
-    {% if mode == "scenarios" %}
-    <div class="pane on" id="pane-demo">
-      <div style="flex:1; border:1.5px dashed #D4D2CC; border-radius:14px; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px; color:#57534e; min-height:200px">
-        상황별 시연 항목은 준비 중이에요.<br>어떤 상황을 넣을지 정하면 여기에 버튼이 생겨요.</div>
-    </div>
-    {% endif %}
-    <div class="pane {{ "on" if mode == "free" }}" id="pane-log">
+    <div class="pane on" id="pane-log">
       <div id="feed"><p class="muted" style="margin:0">아직 출입 기록이 없어요.</p></div>
+    </div>
+
+    <div class="pane" id="pane-invites">
+      <div id="invites"><p class="muted" style="margin:0">방문 초대가 없어요.</p></div>
+    </div>
+
+    <div class="pane" id="pane-parcels">
+      <div id="parcels"><p class="muted" style="margin:0">택배 기록이 없어요.</p></div>
+      <details class="revoke">
+        <summary>택배 QR 폐기 (배송 취소)</summary>
+        <form id="revokeForm" class="row" style="margin-top:8px">
+          <input name="company" value="CJ" size="3" aria-label="택배사" style="width:56px">
+          <input name="invoice" placeholder="운송장번호" aria-label="운송장번호" style="flex:1; min-width:0">
+          <button class="btn" type="submit">폐기</button>
+        </form>
+        <div class="result" id="revokeResult"></div>
+      </details>
     </div>
 
     <div class="pane" id="pane-devices">
@@ -141,6 +165,31 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + b.dataset.tab));
 }));
 $("joinBtn").addEventListener("click", () => $("join").classList.add("on"));
+
+// 초대·택배 목록 (관리사무소 기능)
+async function refreshOffice() {
+  try {
+    const d = await (await fetch("/api/office/overview", { cache: "no-store" })).json();
+    $("invites").innerHTML = d.invites.length ? d.invites.map((i) => `<div class="item"><div class="grow">
+        <b>${esc(i.dong)}동 ${esc(i.ho)}호 · ${esc(i.guest)}</b><small>${esc(i.window)}</small></div>
+        <span class="tag ${esc(i.status)}">${esc(i.label)}</span></div>`).join("")
+      : '<p class="muted" style="margin:0">방문 초대가 없어요.</p>';
+    $("parcels").innerHTML = d.parcels.length ? d.parcels.map((p) => `<div class="item"><div class="grow">
+        <b>${esc(p.key)}</b><small>${esc(p.used_at ? p.used_at.slice(11, 16) + " · " + p.used_by : "아직 안 씀")}</small></div>
+        <span class="tag ${p.revoked ? "revoked" : (p.used_at ? "used" : "")}">${p.revoked ? "폐기" : (p.used_at ? "사용됨" : "-")}</span></div>`).join("")
+      : '<p class="muted" style="margin:0">택배 기록이 없어요.</p>';
+  } catch (e) {}
+}
+refreshOffice(); setInterval(refreshOffice, 3000);
+$("revokeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const r = await (await fetch("/api/parcels/revoke", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ company: f.get("company"), invoice: f.get("invoice") }) })).json().catch(() => ({}));
+  $("revokeResult").className = "result " + (r.ok ? "ok" : "no");
+  $("revokeResult").textContent = r.ok ? `${r.key} 폐기됨 — 이 QR로는 문이 안 열려요` : (r.error || "실패");
+  refreshOffice();
+});
 $("joinClose").addEventListener("click", () => $("join").classList.remove("on"));
 $("join").addEventListener("click", (e) => { if (e.target.id === "join") $("join").classList.remove("on"); });
 

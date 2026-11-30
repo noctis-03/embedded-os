@@ -179,12 +179,13 @@ class SystemTest(unittest.TestCase):
         self.client.down = False
         sync_once(self.store, self.client)
         self.assertEqual(self.store.unsynced_logs(), [])
-        self.assertIn("택배 QR 확인 (오프라인)", self.web.get("/admin").get_data(as_text=True))
+        reasons = [e["reason"] for e in self.web.get("/api/live").get_json()["events"]]
+        self.assertIn("택배 QR 확인 (오프라인)", reasons)
 
     # ---------- 화면 ----------
     def test_pages_render(self):
         invite_id = self.new_invite()
-        self.assertEqual(self.web.get("/admin").status_code, 200)
+        self.assertTrue(self.web.get("/admin").headers["Location"].endswith("/present/office"))
         self.assertEqual(self.web.get(f"/invites/{invite_id}").status_code, 200)
         page = self.web.get(f"/v/{invite_id}")
         self.assertEqual(page.status_code, 200)
@@ -260,7 +261,7 @@ class SystemTest(unittest.TestCase):
                      '"dongs": ["101", "102", "103"]', "어느 집 입주민인가요?"):
             self.assertIn(path, page)
         self.assertNotIn('href="/admin"', page)              # 운영 화면은 발표자 iPad에서
-        for path in ("/home/101/1203", "/visit", "/courier", "/admin"):
+        for path in ("/home/101/1203", "/visit", "/courier", "/present/office"):
             self.assertIn("역할 바꾸기", self.web.get(path).get_data(as_text=True), path)
 
     def test_presence_counts_devices_by_role(self):
@@ -352,19 +353,32 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(units[("101", "1203")], "entered")
         self.assertEqual(self.web.get(f"/api/live?since={later['last_id']}").get_json()["events"], [])
 
-    def test_3d_page_and_bundle(self):
-        page = self.web.get("/admin/3d").get_data(as_text=True)
-        self.assertIn("/static/scene3d.js", page)
-        self.assertIn('"dongs": ["101", "102", "103"]', page)
-        bundle = self.web.get("/static/vendor/three-bundle.js")
-        self.assertEqual(bundle.status_code, 200)
-        self.assertIn(b"OrbitControls", bundle.data)
-        bundle.close()
-        self.assertIn('href="/admin/3d"', self.web.get("/admin").get_data(as_text=True))
+    def test_office_demo_page_and_bundle(self):
+        page = self.web.get("/present/office").get_data(as_text=True)
+        for text in ("/static/scene3d.js", 'data-tab="invites"', 'data-tab="parcels"', "관리사무소 시연"):
+            self.assertIn(text, page)
+        self.assertTrue(self.web.get("/admin/3d").headers["Location"].endswith("/present/office"))
         scene_js = self.web.get("/static/scene3d.js")
         self.assertIn(b"/static/vendor/three-bundle.js", scene_js.data)
         self.assertIn(b"export function createScene", scene_js.data)
         scene_js.close()
+        bundle = self.web.get("/static/vendor/three-bundle.js")
+        self.assertEqual(bundle.status_code, 200)
+        self.assertIn(b"OrbitControls", bundle.data)
+        bundle.close()
+
+    def test_office_overview_and_revoke(self):
+        self.resident_invite("민수")
+        self.assertTrue(self.decide(self.parcel("555"))[0])
+        res = self.web.post("/api/parcels/revoke", json={"company": "CJ", "invoice": "777"}).get_json()
+        self.assertEqual(res["key"], "CJ:777")
+        self.assertEqual(self.web.post("/api/parcels/revoke", json={"invoice": " "}).status_code, 400)
+        d = self.web.get("/api/office/overview").get_json()
+        self.assertEqual(d["invites"][0]["guest"], "민수")
+        parcels = {p["key"]: p for p in d["parcels"]}
+        self.assertTrue(parcels["CJ:777"]["revoked"])
+        self.assertTrue(parcels["CJ:555"]["used_at"])
+        self.assertEqual(self.decide(self.parcel("777"))[2], "폐기된 택배 QR")
 
     def test_virtual_lobby_settings(self):
         from lobby import main as lobby_main
@@ -385,13 +399,12 @@ class SystemTest(unittest.TestCase):
         from apt_server import app as app_module
         app_module._presence.clear()
         page = self.web.get("/present").get_data(as_text=True)
-        for text in ('href="/present/free"', 'href="/present/scenarios"', 'href="/admin/3d"',
+        for text in ('href="/present/office"', 'href="/present/courier"', "상황별 시연", "테스트 패널",
                      "참여해 주세요", "/qr.png?d="):
             self.assertIn(text, page)
-        free = self.web.get("/present/free").get_data(as_text=True)
-        self.assertIn("/static/scene3d.js", free)
-        self.assertIn("자유 시연", free)
-        self.assertIn("준비 중", self.web.get("/present/scenarios").get_data(as_text=True))
+        self.assertNotIn("/admin", page)
+        self.assertTrue(self.web.get("/present/free").headers["Location"].endswith("/present/office"))
+        self.assertIn("배송 일정표", self.web.get("/present/courier").get_data(as_text=True))
         self.assertEqual(self.web.get("/present/other").status_code, 404)
         self.assertIn('href="/present"', self.web.get("/?skip=1").get_data(as_text=True))
         iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"

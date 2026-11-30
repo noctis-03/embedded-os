@@ -4,12 +4,10 @@
 
 화면  (모든 기기는 https://<Pi 주소>:5000 하나로 들어와서 역할을 고른다)
   /                 역할 선택 (폰): 입주민(동·호 고르기)·방문자·택배기사. 발표자 iPad는 /present
-  /admin            관리사무소 화면: 출입 기록, 초대·택배 상태, 택배 QR 폐기
-  /admin/3d         관리사무소 3D 현황: 3개 동·로비폰·세대 상태를 실시간으로 (/api/live)
   /setup            시연 준비 (Pi 모니터): 발표자 QR → iPad로 찍으면 발표자 기기로 지정 → 로비폰 화면으로
-  /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 바로가기, 자유 시연 / 상황별 시연
-  /present/free     자유 시연: 3D 현황 + 출입 기록 + 기기 (참여한 폰끼리 자유롭게)
-  /present/scenarios 상황별 시연 (항목은 정하는 중)
+  /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 상황별 시연(테스트 패널), 두 시연 버튼
+  /present/office   관리사무소 시연: 3D 현황 + 출입 기록·방문 초대·택배(폐기)·기기   (예전 /admin)
+  /present/courier  택배사 시연: 배송 일정표 (만드는 중)
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
@@ -165,11 +163,10 @@ def _event(row) -> dict:
             "unit": {"dong": unit.group(1), "ho": unit.group(2)} if unit else None}
 
 
+@app.get("/admin")
 @app.get("/admin/3d")
-def admin_3d():
-    return render_template("admin3d.html", role="admin", role_detail="3D 현황", complex={
-        "dongs": cx.DONGS, "real": cx.REAL_DONG, "floors": cx.FLOORS,
-        "units": cx.UNITS_PER_FLOOR})
+def old_admin():
+    return redirect(url_for("presenter_stage", mode="office"))
 
 
 @app.get("/api/live")
@@ -296,11 +293,16 @@ def presenter():
 
 @app.get("/present/<mode>")
 def presenter_stage(mode):
-    if mode not in ("free", "scenarios"):
-        abort(404)
-    return render_template("present_stage.html", role="presenter", mode=mode,
-                           role_detail="자유 시연" if mode == "free" else "상황별 시연",
-                           **_present_context())
+    old = {"free": "office", "scenarios": "courier"}
+    if mode in old:
+        return redirect(url_for("presenter_stage", mode=old[mode]))
+    if mode == "office":
+        return render_template("present_office.html", role="presenter", role_detail="관리사무소 시연",
+                               **_present_context())
+    if mode == "courier":
+        return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
+                               **_present_context())
+    abort(404)
 
 
 def _forward(method: str, url: str, body=None):
@@ -342,18 +344,23 @@ def present_network_state():
     return jsonify(blocked=state)
 
 
-# ---------------- 관리사무소 화면 ----------------
+# ---------------- 관리사무소 (발표자 화면의 관리사무소 시연이 쓴다) ----------------
 
-@app.get("/admin")
-def dashboard():
+@app.get("/api/office/overview")
+def office_overview():
+    now = dt.datetime.now()
     with db() as conn:
-        invites = conn.execute("SELECT * FROM invites ORDER BY created DESC LIMIT 20").fetchall()
-        logs = conn.execute("SELECT * FROM access_log ORDER BY ts DESC, id DESC LIMIT 30").fetchall()
-        parcels = conn.execute(
-            "SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC LIMIT 20").fetchall()
-    resident_url = reachable(url_for("resident_home", dong="101", ho="1203", _external=True))
-    return render_template("dashboard.html", invites=invites, logs=logs, parcels=parcels,
-                           resident_url=resident_url, role="admin", role_detail="기록 목록")
+        invites = conn.execute("SELECT * FROM invites ORDER BY created DESC LIMIT 30").fetchall()
+        parcels = conn.execute("SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC, rowid DESC "
+                               "LIMIT 30").fetchall()
+    def window(inv):
+        start, end = inv["start"].replace("T", " ")[5:], inv["end"]
+        return f"{start} ~ {end[11:] if end[:10] == inv['start'][:10] else end.replace('T', ' ')[5:]}"
+    return jsonify(
+        invites=[{"dong": i["dong"], "ho": i["ho"], "guest": i["guest"] or "방문자", "window": window(i),
+                  "status": invite_status(i, now)[0], "label": invite_status(i, now)[1]} for i in invites],
+        parcels=[{"key": p["key"], "used_at": p["used_at"], "used_by": p["used_by"],
+                  "revoked": bool(p["revoked"])} for p in parcels])
 
 
 def visit_window(form, now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
@@ -518,13 +525,26 @@ def resident_state(dong, ho):
     return jsonify(items=items)
 
 
-@app.post("/parcels/revoke")
-def revoke_parcel():
-    key = f"{request.form.get('company', 'CJ').strip()}:{request.form.get('invoice', '').strip()}"
+def revoke(company: str, invoice: str) -> str:
+    key = f"{company.strip() or 'CJ'}:{invoice.strip()}"
     with db() as conn:
         conn.execute("INSERT INTO parcels (key, revoked) VALUES (?, 1) "
                      "ON CONFLICT(key) DO UPDATE SET revoked = 1", (key,))
-    return redirect(url_for("dashboard"))
+    return key
+
+
+@app.post("/api/parcels/revoke")
+def revoke_parcel_api():
+    data = request.get_json(silent=True) or {}
+    if not str(data.get("invoice", "")).strip():
+        return jsonify(ok=False, error="운송장번호를 넣어 주세요"), 400
+    return jsonify(ok=True, key=revoke(str(data.get("company", "CJ")), str(data["invoice"])))
+
+
+@app.post("/parcels/revoke")
+def revoke_parcel():
+    revoke(request.form.get("company", "CJ"), request.form.get("invoice", ""))
+    return redirect(url_for("presenter_stage", mode="office"))
 
 
 @app.get("/qr.png")
