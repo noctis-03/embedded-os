@@ -180,3 +180,27 @@ body.scenario .pops { right: 448px; }          /* 시나리오 칸(오른쪽 400
 /* ---------- 폰 화면만 조금 부드럽게 (발표자·로비 화면은 그대로) ----------
    폰 화면의 <body>에 phone 클래스. 동 번호판·역할 색 규칙은 같고, 바탕 한 단계 밝게 + 안내판 모서리 12px */
 body.phone { --bg: #EEF0F2; --r-lg: 12px; --r: 8px; }
+
+/* ---------- 3D 단지 이름표 (scene3d.js) · 관리사무소 화면과 작은 3D 창이 함께 쓴다 ---------- */
+.tag3d { background: #fff; border-radius: var(--r); padding: 5px 10px; box-shadow: 0 3px 12px rgba(23,32,51,.16); font-size: 13px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.tag3d small { font-weight: 500; color: var(--text-2); font-size: 11px; }
+.tag3d.real { background: var(--text); color: #fff; } .tag3d.real small { color: var(--on-navy-2); }
+.unit3d { background: var(--resident); color: #fff; border-radius: var(--r-sm); padding: 3px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.bubble3d { background: #fff; border-radius: var(--r); padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(23,32,51,.18); transition: opacity .4s; }
+.bubble3d.ok { color: var(--ok-ink); border: 2px solid var(--ok); }
+.bubble3d.no { color: var(--no); border: 2px solid var(--no); }
+.bubble3d.warn { color: var(--warn-ink); border: 2px solid #F5C77E; }
+
+/* 알림 카드 위 작은 3D 창 */
+.popscene { pointer-events: auto; display: none; flex-direction: column; background: #fff; border-radius: var(--r-lg); overflow: hidden;
+            box-shadow: 0 10px 30px rgba(23,32,51,.22); order: -1; animation: popin .3s ease-out; }
+.popscene.on { display: flex; }
+.popscene-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; }
+.popscene-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--no); }
+.popscene-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--no); animation: blink 1.2s infinite; }
+.popscene-stage { position: relative; height: 210px; background: linear-gradient(#D5DAE1, #E6E8EB 65%); }
+.popscene-stage canvas { display: block; }
+.popscene-stage .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 13px; color: var(--text-2); }
+.popscene .tag3d { font-size: 10px; padding: 2px 6px; } .popscene .tag3d small { display: none; }
+.popscene .bubble3d { font-size: 12px; padding: 4px 8px; }
+.popscene .unit3d { display: none; }

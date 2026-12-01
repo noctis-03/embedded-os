@@ -1,6 +1,7 @@
 // 관리사무소 알림 카드: 로비·도어락에서 판정이 날 때만 화면 오른쪽 아래에 잠깐 뜬다.
-// 문 열림 6초, 거부·경고 10초 뒤 사라진다. 카드를 누르면 고정, X로 닫기. 최대 3장.
-import { eventText, esc } from "/static/scene3d.js";
+// 문 열림 6초, 거부·경고 10초 뒤 사라진다. 카드를 누르면 고정, X로 닫기. 최대 3장 (3D 창이 있으면 2장).
+// 카드 위에는 관리사무소 3D 단지를 작게 띄워, 그 동으로 카메라가 날아가 사건(문 열림·거부)을 실시간으로 보여 준다.
+import { createScene, eventText, esc } from "/static/scene3d.js";
 
 const ICON = {
   visitor: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
@@ -9,12 +10,42 @@ const ICON = {
 };
 const MAX = 3;
 
-export function startOfficePop({ pollMs = 1200 } = {}) {
+export function startOfficePop({ pollMs = 1200, cx = null } = {}) {
   const box = document.createElement("div");
   box.className = "pops";
   box.setAttribute("aria-live", "polite");
   document.body.appendChild(box);
   let lastId = null;
+
+  // ---- 작은 3D 단지 (사건이 있을 때만 보인다) ----
+  let mini = null, scene = null, hideTimer = null, live = null;
+  if (cx) {
+    mini = document.createElement("div");
+    mini.className = "popscene";
+    mini.innerHTML = `<div class="popscene-hd"><span class="pop-from">관리사무소 · 3D 단지</span><span class="popscene-live">실시간</span></div>
+      <div class="popscene-stage"><div class="fallback">3D를 표시할 수 없어요</div></div>`;
+    box.appendChild(mini);
+  }
+  function showScene(e) {
+    if (!mini) return;
+    if (!scene) {                                  // 처음 사건이 올 때 만든다 (평소엔 그리지 않음)
+      scene = createScene(mini.querySelector(".popscene-stage"), cx, null);
+      if (live && scene) { scene.applyLobbies(live.lobbies); scene.applyUnits(live.units); }
+    }
+    mini.classList.add("on");
+    if (scene) {
+      if (e.dong && cx.dongs.includes(e.dong)) scene.goView(`${e.dong}동`);
+      setTimeout(() => scene.playEvent(e), 350);   // 카메라가 도착할 즈음
+    }
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(maybeHide, 1000);
+  }
+  function maybeHide() {                           // 카드가 다 닫히면 3D도 숨긴다
+    if (!mini) return;
+    if (box.querySelector(".pop:not(.out)")) { hideTimer = setTimeout(maybeHide, 800); return; }
+    mini.classList.remove("on");
+    scene?.goView("전체", true);
+  }
 
   function close(card) {
     clearTimeout(card._timer);
@@ -46,9 +77,10 @@ export function startOfficePop({ pollMs = 1200 } = {}) {
       if (!pinned) card._timer = setTimeout(() => close(card), 4000);
     });
     card._timer = setTimeout(() => close(card), ok ? 6000 : 10000);
-    box.prepend(card);
+    mini ? mini.after(card) : box.prepend(card);
     let cards = [...box.querySelectorAll(".pop:not(.out)")];          // 새 카드가 위, 오래된 카드가 아래
-    while (cards.length > MAX) {                                      // 넘치면 고정 안 된 오래된 것부터 닫는다
+    const max = mini ? MAX - 1 : MAX;                               // 3D 창이 있으면 카드는 2장까지 (화면 밖으로 안 넘치게)
+    while (cards.length > max) {                                      // 넘치면 고정 안 된 오래된 것부터 닫는다
       const old = cards.slice().reverse().find((c) => !c.classList.contains("pinned")) || cards[cards.length - 1];
       close(old);
       cards = cards.filter((c) => c !== old);
@@ -58,7 +90,9 @@ export function startOfficePop({ pollMs = 1200 } = {}) {
   async function poll() {
     try {
       const data = await (await fetch("/api/live" + (lastId === null ? "" : `?since=${lastId}`), { cache: "no-store" })).json();
-      if (lastId !== null) data.events.forEach(show);          // 처음 열 때 지난 기록은 띄우지 않는다
+      live = data;
+      if (scene) { scene.applyLobbies(data.lobbies); scene.applyUnits(data.units); }
+      if (lastId !== null) data.events.forEach((e) => { show(e); showScene(e); });   // 처음 열 때 지난 기록은 띄우지 않는다
       lastId = data.last_id;
     } catch (e) {}
   }
