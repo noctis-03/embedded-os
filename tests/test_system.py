@@ -329,7 +329,7 @@ class SystemTest(unittest.TestCase):
         today = dt.date.today().isoformat()
         tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
         with self.fake_courier():
-            self.assertIn("데드락몰", self.web.get("/home/101/1203/shop").get_data(as_text=True))
+            self.assertIn("쇼핑몰", self.web.get("/home/101/1203/shop").get_data(as_text=True))
             first = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": tomorrow}).get_json()
             second = self.web.post("/home/101/1203/shop/order", json={"item": "ramen", "date": tomorrow}).get_json()
             self.web.post("/home/102/501/shop/order", json={"item": "coffee", "date": today})
@@ -339,7 +339,7 @@ class SystemTest(unittest.TestCase):
             board = self.web.get(f"/api/courier/schedule?date={tomorrow}").get_json()
             everything = self.web.get("/api/courier/schedule?date=").get_json()["items"]
         d1, d2 = first["delivery"], second["delivery"]
-        self.assertEqual((d1["item"], d1["date"], d1["shop"], d1["status"]), ("생수 2L × 6병", tomorrow, "데드락몰", "scheduled"))
+        self.assertEqual((d1["item"], d1["date"], d1["shop"], d1["status"]), ("생수 2L × 6병", tomorrow, "쇼핑몰", "scheduled"))
         self.assertNotEqual(d1["window"], d2["window"])             # 택배사가 한가한 시간창으로 나눔
         self.assertEqual((bad_item.status_code, bad_date.status_code), (400, 400))
         self.assertEqual({d["invoice"] for d in mine}, {d1["invoice"], d2["invoice"]})
