@@ -11,7 +11,7 @@
   .stage canvas { display: block; }
   .views { position: absolute; left: 14px; top: 14px; display: flex; gap: 4px; background: #fff; border-radius: var(--r); padding: 4px; z-index: 2; }
   .views button { font: inherit; font-size: 14px; border: 0; border-radius: var(--r-sm); padding: 0 14px; background: transparent; color: var(--text); min-height: 40px; cursor: pointer; }
-  .views button.on { background: var(--text); color: #fff; font-weight: 700; }
+  .views button.on { background: var(--bg); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--text); }
   .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--text-2); }
   .here { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 2; display: none; background: var(--accent); color: #fff;
           border-radius: var(--r); padding: 10px 14px; font-size: 16px; font-weight: 700; white-space: nowrap; }

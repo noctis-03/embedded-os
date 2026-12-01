@@ -80,7 +80,7 @@ h1, h2, h3 { letter-spacing: -0.3px; line-height: 1.3; }
 /* ---------- 고르기 칩 ---------- */
 .chip { font: inherit; font-size: 15px; min-height: 42px; padding: 0 14px; border-radius: var(--r);
         border: 1.5px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
-.chip.on, .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.chip.on, .chip[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* ---------- 상태 태그 ---------- */
 .tag { display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: 700; border-radius: var(--r-sm);
@@ -118,7 +118,7 @@ h1, h2, h3 { letter-spacing: -0.3px; line-height: 1.3; }
 .subhead .dongplate { align-items: center; padding: 0 14px; }
 .modes { display: flex; gap: 4px; background: var(--surface); border-radius: var(--r); padding: 4px; }
 .modes button { font: inherit; font-size: 15px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
-.modes button[aria-pressed="true"] { background: var(--text); color: #fff; font-weight: 700; }
+.modes button[aria-pressed="true"] { background: var(--bg); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--text); }
 
 /* ---------- 시나리오 칸 (발표자 하위 화면 공통) ---------- */
 .scn { display: flex; flex-direction: column; gap: 12px; }
@@ -126,7 +126,7 @@ h1, h2, h3 { letter-spacing: -0.3px; line-height: 1.3; }
 .scn .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .scn .picks button { font: inherit; font-size: 14px; min-height: 38px; padding: 0 12px; border-radius: var(--r); border: 1.5px solid var(--line);
                      background: var(--surface); color: var(--text); cursor: pointer; }
-.scn .picks button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.scn .picks button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--accent); }
 .scn .steps { display: flex; flex-direction: column; gap: 6px; }
 .scn .st { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 15px; color: var(--text-3); }
 .scn .st i { flex: none; width: 26px; height: 26px; border-radius: var(--r-sm); border: 2px solid #AAB1BC; box-sizing: border-box;
