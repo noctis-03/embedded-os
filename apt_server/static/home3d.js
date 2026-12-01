@@ -200,6 +200,50 @@ export function createHome3D(stage) {
   person.visible = false;
   scene.add(person);
   let personTo = null;
+  // 도어락 거부 표시 (현관문 위)
+  const rejectLbl = label("", "h3tag fill no", P(120, R.D + 20, 235));
+  rejectLbl.element.style.display = "none";
+
+  // ---------- 정해진 장면 (도어락 QR을 찍었을 때) ----------
+  // 센서가 아직 아무것도 감지하지 않은 동안만 보여 준다. 실제 센서 값이 바뀌면 바로 센서를 따른다.
+  //  enter : 복도에서 걸어와 → 문 앞 → 현관문 열림 → 현관 안으로 들어가 선다
+  //  reject: 복도에서 걸어와 → 문 앞 → 도어락 거부(빨강) → 돌아서 복도로 나간다
+  const FAR = P(370, R.D + 110, 0), FRONT = P(120, R.D + 45, 0), INSIDE = P(130, 200, 0);
+  let script = null, scriptDoor = false;
+  function startScript(kind, opts = {}) {
+    script = { kind, t0: performance.now(), ...opts };
+    person.visible = true;
+    person.position.copy(FAR); personTo = FRONT.clone();
+    bodyMat.color.set(COLORS.courier); pBox.visible = true;
+    pLbl.element.className = "who3d who-courier";
+    pLbl.element.textContent = `${opts.company ? opts.company + " 기사" : "택배기사"} · 문 앞`;
+    rejectLbl.element.style.display = "none";
+    scriptDoor = false;
+  }
+  function stopScript() {
+    script = null; scriptDoor = false; rejected = false;
+    rejectLbl.element.style.display = "none";
+    key = "";                                      // 센서 값으로 다시 그리기
+    if (lastArgs) update(...lastArgs);
+  }
+  let rejected = false;
+  function runScript(now) {
+    const t = (now - script.t0) / 1000;
+    const who = script.company ? `${script.company} 기사` : "택배기사";
+    if (script.kind === "enter") {
+      if (t > 2.4 && !scriptDoor) { scriptDoor = true; setTag(doorLbl, "현관문 열림", "fill inner"); lock.material.color.set(0x4ADE80); }
+      if (t > 3.8 && personTo !== INSIDE) { personTo = INSIDE; pLbl.element.textContent = `${who} · 현관`; }
+    } else {
+      if (t > 2.8 && !rejected) {
+        rejected = true;
+        rejectLbl.element.textContent = `도어락 거부 · ${script.reason || "열 수 없는 QR"}`;
+        rejectLbl.element.style.display = "";
+        bodyMat.color.set(COLORS.bad); lock.material.color.set(COLORS.bad);
+      }
+      if (t > 5.8 && personTo !== FAR) { personTo = FAR; pLbl.element.textContent = `${who} · 돌아감`; }
+      if (t > 9) stopScript();
+    }
+  }
 
   // ---------- 크기 맞추기 · 그리기 ----------
   function resize() {
@@ -221,7 +265,8 @@ export function createHome3D(stage) {
       camera.position.lerp(HOME_VIEW.pos, 0.04); controls.target.lerp(HOME_VIEW.target, 0.04);
       if (camera.position.distanceTo(HOME_VIEW.pos) < 0.3) idleSince = 0;
     }
-    doorPivot.rotation.y = MathUtils.lerp(doorPivot.rotation.y, doorOpen ? -1.15 : 0, 0.12);
+    if (script) runScript(now);
+    doorPivot.rotation.y = MathUtils.lerp(doorPivot.rotation.y, doorOpen || scriptDoor ? -1.15 : 0, 0.08);
     innerPivot.rotation.y = MathUtils.lerp(innerPivot.rotation.y, innerOpen ? 1.2 : 0, 0.12);
     if (personTo) {
       const dx = personTo.x - person.position.x, dz = personTo.z - person.position.z;
@@ -231,8 +276,9 @@ export function createHome3D(stage) {
       pBody.position.y = 3.8 + (moving ? Math.abs(Math.sin(now / 90)) * 0.35 : 0);
     }
     const pulse = (Math.sin(now / 150) + 1) / 2;
-    pRing.material.opacity = bad ? 0.35 + 0.65 * pulse : 0;
-    pRing.scale.setScalar(bad ? 1 + pulse * 0.25 : 1);
+    const ringOn = bad || rejected;
+    pRing.material.opacity = ringOn ? 0.35 + 0.65 * pulse : 0;
+    pRing.scale.setScalar(ringOn ? 1 + pulse * 0.25 : 1);
     buzzRing.material.opacity = buzz ? 0.3 + 0.7 * pulse : 0;
     buzzRing.scale.setScalar(buzz ? 1 + pulse * 0.6 : 1);
     buzzer.material.emissive.set(buzz && pulse > 0.5 ? 0x7A1A12 : 0x000000);
@@ -244,7 +290,14 @@ export function createHome3D(stage) {
   // ---------- 센서 값 반영 ----------
   let doorOpen = false, innerOpen = false, key = "";
   const setTag = (o, text, cls) => { o.element.className = "h3tag " + cls; o.element.textContent = text; };
+  let lastArgs = null;
   function update(s, st, del, h) {
+    lastArgs = [s, st, del, h];
+    const idle = s.zone === "none" && !s.door_open && !(s.weight_g >= 200);
+    // 정해진 장면은 센서가 조용할 때만. 실제로 문이 열리거나 사람이 감지되면 센서를 따른다
+    if (script && (!idle || (script.kind === "enter" && st !== "delivering" && st !== "violation"))) {
+      script = null; scriptDoor = false; rejected = false; rejectLbl.element.style.display = "none";
+    }
     const k = JSON.stringify([s, st, del.company, h.buzzer, h.locked]);
     if (k === key) return;
     key = k;
@@ -266,6 +319,11 @@ export function createHome3D(stage) {
     livingLbl.element.className = "h3zone" + (bad ? " no" : "");
     livingLbl.element.innerHTML = `<b>거실</b><small>${bad ? "들어왔어요 · 경보" : "배송 금지 구역"}</small>`;
 
+    if (script) {                                  // 정해진 장면이 인형·문을 맡고 있는 동안
+      if (scriptDoor) { setTag(doorLbl, "현관문 열림", "fill inner"); lock.material.color.set(0x4ADE80); }
+      if (rejected) lock.material.color.set(COLORS.bad);
+      return;
+    }
     // 기사 인형: 레이더 거리값에 맞춰 선다. 사람이 없는데 문이 열려 있고 배송 중이면 복도에
     const who = del.company ? `${del.company} 기사` : "사람";
     let at = null, where = "", from = null;
@@ -292,6 +350,17 @@ export function createHome3D(stage) {
       personTo = null;
     }
   }
-  return { update };
+  /** 도어락 QR 사건이 새로 생겼을 때 (발표 화면이 부른다) */
+  function playEnter(company) { startScript("enter", { company }); }
+  function playReject(reason, company) {
+    if (lastArgs && ["delivering", "violation"].includes(lastArgs[1])) {   // 배송 중이면 인형은 그대로, 거부 표시만
+      rejectLbl.element.textContent = `도어락 거부 · ${reason || "열 수 없는 QR"}`;
+      rejectLbl.element.style.display = "";
+      setTimeout(() => { if (!script) rejectLbl.element.style.display = "none"; }, 4000);
+      return;
+    }
+    startScript("reject", { reason, company });
+  }
+  return { update, playEnter, playReject };
 }
 export { esc };

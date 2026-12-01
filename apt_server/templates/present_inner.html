@@ -132,6 +132,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const HOME = {{ home | tojson }};
 const ZONE = { none: "사람 없음", entry: "현관", living: "거실 쪽" };
 let last = null;
+let lastEvId = null;                         // 3D 장면을 재생한 마지막 세대 사건
 
 // ---------- 3D 집 (static/home3d.js, 계획서 그림 2의 배치) ----------
 const home3d = createHome3D($("iso"));
@@ -161,6 +162,15 @@ function draw(d) {
   $("alarmOff").style.display = h.buzzer ? "" : "none";
 
   home3d?.update(s, st, del, h);
+  // 새 도어락 사건 → 3D에서 정해진 장면 (문 열고 들어가기 / 거부되고 돌아가기). 처음 열 때 지난 기록은 재생하지 않는다
+  const newest = d.events.length ? d.events[0].id : 0;
+  if (lastEvId !== null && home3d) {
+    d.events.filter((e) => e.id > lastEvId).reverse().forEach((e) => {
+      if (e.kind === "unlock") home3d.playEnter(e.company);
+      else if (e.kind === "rejected") home3d.playReject(e.text.replace(/^도어락 거부 · /, "").replace(/이에요$|예요$/, ""), e.company);
+    });
+  }
+  lastEvId = Math.max(lastEvId || 0, newest);
 
   // 단계
   const passed = !!d.lobby_passed_at, unlocked = !!del.invoice, done = st === "done";
