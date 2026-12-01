@@ -116,9 +116,11 @@ h1, h2, h3 { letter-spacing: -0.3px; line-height: 1.3; }
 .subhead .grow { flex: 1; height: auto; }
 .subhead .note { height: auto; font-size: 14px; color: var(--text-2); }
 .subhead .dongplate { align-items: center; padding: 0 14px; }
-.modes { display: flex; gap: 4px; background: var(--surface); border-radius: var(--r); padding: 4px; }
-.modes button { font: inherit; font-size: 15px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); cursor: pointer; }
-.modes button[aria-pressed="true"] { background: var(--bg); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--text); }
+/* 자유 시연 / 시나리오 보기: 상자 한 겹, 고른 쪽이 칸 전체를 연한 역할 색으로 (아래 막대) */
+.modes { display: flex; background: var(--surface); border-radius: var(--r); overflow: hidden; }
+.modes button { font: inherit; font-size: 15px; height: 100%; padding: 0 18px; border: 0; border-radius: 0; background: transparent; color: var(--text-2); cursor: pointer; }
+.modes button + button { border-left: 1px solid var(--line-soft); }
+.modes button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* ---------- 시나리오 칸 (발표자 하위 화면 공통) ---------- */
 .scn { display: flex; flex-direction: column; gap: 12px; }
