@@ -45,19 +45,24 @@ stage.appendChild(labels.domElement);
 const scene = new Scene();
 // 땅 끝이 보이지 않게: 땅은 아주 넓게, 먼 곳은 무대 배경과 같은 색 안개로 녹인다
 const HORIZON = 0xE6E8EB;                     // = 발표 화면 배경(--bg), 무대 CSS 배경과 같아야 함
-scene.fog = new Fog(HORIZON, 95, 270);
-const camera = new PerspectiveCamera(38, 1, 0.5, 2000);
+scene.fog = new Fog(HORIZON, 170, 440);
+// 시야각을 좁히고 그만큼 멀리서 본다 → 가장자리 건물이 기울어 보이지 않는다 (모형처럼)
+const BASE_FOV = 22;
+const camera = new PerspectiveCamera(BASE_FOV, 1, 1, 2000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.47;
-controls.minDistance = 18;
-controls.maxDistance = 160;
+controls.minDistance = 32;
+controls.maxDistance = 290;
 
-scene.add(new HemisphereLight(0xFFFFFF, 0xD6CFC2, 1.7));
-const sun = new DirectionalLight(0xFFFFFF, 2.2);
-sun.position.set(40, 70, 35);
+// 해는 왼쪽 앞 높은 곳: 윗면 가장 밝게, 앞면 중간, 오른쪽 옆면 어둡게. 높아서 그림자가 짧다
+scene.add(new HemisphereLight(0xFFFFFF, 0xB9BFC9, 1.15));
+const sun = new DirectionalLight(0xFFFFFF, 2.5);
+sun.position.set(-28, 85, 48);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 3;
+sun.shadow.bias = -0.0005;
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, far: 220 });
 scene.add(sun);
 
@@ -79,14 +84,17 @@ function label(html, cls, parent, x, y, z) {
   return obj;
 }
 
+const WIN_IDLE = 0xDCE2E9;              // 평소 창: 벽과 거의 같은 색 (잡음 줄이기)
+const LINK_ON = 0x5B6474;               // 로비폰↔서버 선: 역할과 무관한 중립색
+
 // 땅과 길
-const ground = new Mesh(new CircleGeometry(1500, 64), mat(0xE7E3DA));
+const ground = new Mesh(new CircleGeometry(1500, 64), mat(0xE9ECEF));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
-box(3000, 0.05, 7, 0x5A5B61, 0, 0.03, 13);                             // 단지 앞 도로 (끝은 안개 속)
-for (let x = -420; x < 420; x += 6) box(3, 0.06, 0.25, 0xF4D35E, x, 0.06, 13);
-box(3.2, 0.04, 6, 0xD3CDBF, 0, 0.03, 6.6);                             // 101동 현관 앞 길
+box(3000, 0.05, 7, 0xD5D9DF, 0, 0.03, 13);                             // 단지 앞 도로 (끝은 안개 속)
+for (let x = -420; x < 420; x += 6) box(3, 0.06, 0.25, 0xF7F8FA, x, 0.06, 13);
+box(3.2, 0.04, 6, 0xDDE0E5, 0, 0.03, 6.6);                             // 101동 현관 앞 길
 
 // ---------- 동 ----------
 const W = 16, D = 6, LOBBY_H = 2.4, FLOOR_H = 1.2;
@@ -101,21 +109,21 @@ CX.dongs.forEach((dong, i) => {
   const [gx, gz] = SPOTS[i] || [i * 30, -20];
   g.position.set(gx, 0, gz);
   scene.add(g);
-  if (i > 0) box(3.2, 0.04, 6, 0xD3CDBF, 0, 0.03, D / 2 + 3, g);
+  if (i > 0) box(3.2, 0.04, 6, 0xDDE0E5, 0, 0.03, D / 2 + 3, g);
 
-  const body = box(W, H, D, real ? 0xF4F1EA : 0xE4E1DB, 0, H / 2, 0, g);
-  const edges = new LineSegments(new EdgesGeometry(body.geometry), new MeshBasicMaterial({ color: real ? 0x6E8FE6 : 0xC2BDB2 }));
+  const body = box(W, H, D, real ? 0xFFFFFF : 0xF4F5F7, 0, H / 2, 0, g);
+  const edges = new LineSegments(new EdgesGeometry(body.geometry), new MeshBasicMaterial({ color: real ? 0x172033 : 0xD5D9DF }));
   edges.position.copy(body.position);
   g.add(edges);
-  box(W + 0.6, 0.5, D + 0.6, real ? 0xD9D3C7 : 0xCFCAC0, 0, H + 0.25, 0, g);    // 지붕
-  box(W + 0.2, LOBBY_H, D + 0.2, real ? 0xE2DCCF : 0xD8D4CC, 0, LOBBY_H / 2, 0, g); // 1층 로비
+  box(W + 0.6, 0.5, D + 0.6, real ? 0x172033 : 0xDDE1E6, 0, H + 0.25, 0, g);    // 지붕
+  box(W + 0.2, LOBBY_H, D + 0.2, real ? 0x2A3550 : 0xE3E6EA, 0, LOBBY_H / 2, 0, g); // 1층 로비
 
   // 세대 창 (앞면)
   const cell = W / CX.units;
   for (let f = 1; f <= CX.floors; f++) {
     for (let u = 1; u <= CX.units; u++) {
       const m = new Mesh(new PlaneGeometry(cell - 1.1, 0.62),
-        new MeshStandardMaterial({ color: 0x9DB2C7, roughness: 0.35, metalness: 0.1, emissive: 0x000000 }));
+        new MeshStandardMaterial({ color: WIN_IDLE, roughness: 0.5, metalness: 0, emissive: 0x000000 }));
       m.position.set(-W / 2 + (u - 0.5) * cell, LOBBY_H + (f - 1) * FLOOR_H + FLOOR_H * 0.55, D / 2 + 0.02);
       g.add(m);
       windows[`${dong}-${f}${String(u).padStart(2, "0")}`] = m;
@@ -123,10 +131,10 @@ CX.dongs.forEach((dong, i) => {
   }
 
   // 현관: 캐노피, 유리문 두 짝, 로비폰
-  box(5, 0.25, 2.4, 0xCFC8BA, 0, LOBBY_H + 0.15, D / 2 + 1.2, g);
-  const glass = { color: 0x8FD3C0, transparent: true, opacity: 0.75, roughness: 0.2 };
-  const doorL = box(1.15, 2.1, 0.12, 0x8FD3C0, -0.58, 1.05, D / 2 + 0.16, g, glass);
-  const doorR = box(1.15, 2.1, 0.12, 0x8FD3C0, 0.58, 1.05, D / 2 + 0.16, g, glass);
+  box(5, 0.25, 2.4, real ? 0x172033 : 0xD5D9DF, 0, LOBBY_H + 0.15, D / 2 + 1.2, g);
+  const glass = { color: 0xA7D3CC, transparent: true, opacity: 0.8, roughness: 0.2 };
+  const doorL = box(1.15, 2.1, 0.12, 0xA7D3CC, -0.58, 1.05, D / 2 + 0.16, g, glass);
+  const doorR = box(1.15, 2.1, 0.12, 0xA7D3CC, 0.58, 1.05, D / 2 + 0.16, g, glass);
   const kiosk = box(0.45, 1.5, 0.35, 0x2A2F3A, 2.3, 0.75, D / 2 + 1.8, g);
   const screen = new Mesh(new PlaneGeometry(0.34, 0.46), new MeshBasicMaterial({ color: 0x6B7280 }));
   screen.position.set(2.3, 1.15, D / 2 + 1.98);
@@ -146,16 +154,16 @@ const office = new Group();
 office.position.set(0, 0, 26);
 scene.add(office);
 box(10, 4, 6, 0xFFFFFF, 0, 2, 0, office);
-box(10.6, 0.4, 6.6, 0xC9D3E4, 0, 4.2, 0, office);
+box(10.6, 0.4, 6.6, 0x0F766E, 0, 4.2, 0, office);
 for (let x = -3.5; x <= 3.5; x += 2.3) {
-  const w = new Mesh(new PlaneGeometry(1.5, 1.6), mat(0x8FA9D6));
+  const w = new Mesh(new PlaneGeometry(1.5, 1.6), mat(0xC9D3DD));
   w.position.set(x, 2.2, -3.01);
   w.rotation.y = Math.PI;
   office.add(w);
 }
 label(`관리사무소 <small>단지 서버</small>`, "tag3d", office, 0, 6.2, 0);
 const officeTop = new Vector3(0, 4.6, 26);
-const officeRing = new Mesh(new RingGeometry(1, 1.4, 40), new MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0, side: DoubleSide }));
+const officeRing = new Mesh(new RingGeometry(1, 1.4, 40), new MeshBasicMaterial({ color: 0xB45309, transparent: true, opacity: 0, side: DoubleSide }));
 officeRing.rotation.x = -Math.PI / 2;
 officeRing.position.set(0, 0.1, 26);
 scene.add(officeRing);
@@ -166,11 +174,11 @@ const truck = new Group();
 truck.position.set(-16, 0, 13);
 scene.add(truck);
 box(5, 2.4, 2.4, 0xFFFFFF, 0, 1.5, 0, truck);
-box(1.8, 1.8, 2.3, 0x2453D6, 3.4, 1.2, 0, truck);
-box(5.02, 0.4, 2.42, 0x2453D6, 0, 1.2, 0, truck);
+box(1.8, 1.8, 2.3, 0x6D3FD1, 3.4, 1.2, 0, truck);
+box(5.02, 0.4, 2.42, 0x6D3FD1, 0, 1.2, 0, truck);
 [[-58, 6], [-64, -2], [58, 6], [64, -4], [-16, -30], [18, -32], [-20, 4], [20, 4]].forEach(([x, z]) => {
-  box(0.4, 1.6, 0.4, 0x8B6B4A, x, 0.8, z);
-  const crown = new Mesh(new SphereGeometry(1.6, 16, 12), mat(0x7DB07A));
+  box(0.4, 1.6, 0.4, 0xA3988C, x, 0.8, z);
+  const crown = new Mesh(new SphereGeometry(1.6, 16, 12), mat(0xA9C7AE));
   crown.position.set(x, 2.8, z);
   crown.castShadow = true;
   scene.add(crown);
@@ -183,19 +191,19 @@ Object.values(buildings).forEach((b) => {
   mid.y = 14 + start.distanceTo(end) * 0.12;
   b.curve = new QuadraticBezierCurve3(start, mid, end);
   const geo = new BufferGeometry().setFromPoints(b.curve.getPoints(60));
-  b.link = new Line(geo, new LineDashedMaterial({ color: 0x2453D6, dashSize: 0.8, gapSize: 0.5 }));
+  b.link = new Line(geo, new LineDashedMaterial({ color: LINK_ON, dashSize: 0.8, gapSize: 0.5 }));
   b.link.computeLineDistances();
   scene.add(b.link);
-  b.packet = new Mesh(new SphereGeometry(0.25, 12, 10), new MeshBasicMaterial({ color: 0x2453D6 }));
+  b.packet = new Mesh(new SphereGeometry(0.25, 12, 10), new MeshBasicMaterial({ color: 0x172033 }));
   scene.add(b.packet);
   b.packetT = Math.random();
 });
 
 // ---------- 시점 ----------
-const VIEWS = { "전체": { pos: [26, 50, 96], target: [0, 7, -4] } };
+const VIEWS = { "전체": { pos: [48, 88, 182], target: [0, 10, -8] } };
 CX.dongs.forEach((dong) => {
   const p = buildings[dong].g.position;
-  VIEWS[`${dong}동`] = { pos: [p.x + 24, 16, p.z + 48], target: [p.x, 9, p.z] };
+  VIEWS[`${dong}동`] = { pos: [p.x + 60, 26, p.z + 78], target: [p.x, 10, p.z] };
 });
 let tween = null;
 function goView(name, instant) {
@@ -224,7 +232,7 @@ const walkers = [];
 const rings = [];
 function spawnWalker(b, kind) {
   const g = new Group();
-  const color = kind === "parcel" ? 0x2453D6 : 0xE0823D;
+  const color = kind === "parcel" ? 0x6D3FD1 : 0xC2410C;
   const bodyM = new Mesh(new CapsuleGeometry(0.32, 0.8, 4, 10), mat(color));
   bodyM.position.y = 0.75;
   const head = new Mesh(new SphereGeometry(0.26, 14, 10), mat(0xF2C9A0));
@@ -254,7 +262,7 @@ function playEvent(e) {
   const text = eventText(e);
   if (text.cls === "warn") {
     officeWarnUntil = performance.now() + 6000;
-    spawnRing(office.position, 0xF59E0B);
+    spawnRing(office.position, 0xB45309);
   }
   if (!b) return;
   const now = performance.now();
@@ -264,18 +272,18 @@ function playEvent(e) {
   b.bubbleUntil = now + 4500;
   if (text.cls === "warn") return;
   b.flashUntil = now + 2500;
-  b.flashColor = e.allowed ? 0x34D399 : 0xEF4444;
+  b.flashColor = e.allowed ? 0x15803D : 0xB42318;
   if (e.allowed) {
     b.doorOpenUntil = now + 3200;
     spawnWalker(b, e.kind);
     if (e.unit) unitPulse[`${e.unit.dong}-${e.unit.ho}`] = now + 9000;
   } else {
-    spawnRing(b.g.position.clone().add(new Vector3(0, 0, D / 2 + 2.5)), 0xEF4444);
+    spawnRing(b.g.position.clone().add(new Vector3(0, 0, D / 2 + 2.5)), 0xB42318);
   }
 }
 
 // ---------- 서버 상태 반영 ----------
-const UNIT_COLORS = { invited: 0x9CC3F5, opened: 0x2F80ED, entered: 0x34D399 };
+const UNIT_COLORS = { invited: 0x9DB4EE, opened: 0x2453D6, entered: 0x15803D };
 let unitState = {};
 const unitLabels = {};
 
@@ -307,7 +315,7 @@ function applyLobbies(lobbies) {
     const b = buildings[l.dong];
     if (!b) return;
     b.online = l.online;
-    b.link.material.color.set(l.online ? 0x2453D6 : 0xB8B5AE);
+    b.link.material.color.set(l.online ? LINK_ON : 0xC3C9D2);
     b.link.material.dashSize = l.online ? 0.8 : 0.25;
     b.link.material.gapSize = l.online ? 0.5 : 0.9;
     b.packet.visible = l.online;
@@ -323,8 +331,8 @@ function resize() {
   labels.setSize(w, h);
   camera.aspect = w / h;
   // 좁은 화면(iPad 세로·옆 패널이 있을 때)에서도 세 동이 다 들어오게 가로 시야를 유지한다
-  const H_FOV = 2 * Math.atan(Math.tan(MathUtils.degToRad(38) / 2) * 1.6);
-  camera.fov = camera.aspect >= 1.6 ? 38
+  const H_FOV = 2 * Math.atan(Math.tan(MathUtils.degToRad(BASE_FOV) / 2) * 1.6);
+  camera.fov = camera.aspect >= 1.6 ? BASE_FOV
     : Math.min(70, MathUtils.radToDeg(2 * Math.atan(Math.tan(H_FOV / 2) / camera.aspect)));
   camera.updateProjectionMatrix();
 }
@@ -354,7 +362,7 @@ renderer.setAnimationLoop(() => {
       const on = Math.floor(now / 180) % 2 === 0;
       b.screen.material.color.set(on ? b.flashColor : 0xFFFFFF);
     } else {
-      b.screen.material.color.set(b.online === false ? 0x6B7280 : 0x60A5FA);
+      b.screen.material.color.set(b.online === false ? 0x4B5563 : 0xE2E8F0);
     }
     if (b.bubbleUntil && now > b.bubbleUntil) {
       b.bubble.element.style.opacity = "0";
@@ -369,11 +377,11 @@ renderer.setAnimationLoop(() => {
   Object.entries(windows).forEach(([key, w]) => {
     const u = unitState[key];
     const pulse = unitPulse[key] && now < unitPulse[key];
-    const base = u ? UNIT_COLORS[u.state] : 0x9DB2C7;
+    const base = u ? UNIT_COLORS[u.state] : WIN_IDLE;
     if (pulse) {
       const k = (Math.sin(now / 160) + 1) / 2;
-      w.material.color.set(0x34D399);
-      w.material.emissive.set(tmp.set(0x34D399).multiplyScalar(0.3 + 0.7 * k));
+      w.material.color.set(0x15803D);
+      w.material.emissive.set(tmp.set(0x15803D).multiplyScalar(0.3 + 0.7 * k));
     } else {
       w.material.color.set(base);
       w.material.emissive.set(u ? tmp.set(base).multiplyScalar(0.35) : 0x000000);
