@@ -125,5 +125,7 @@ class PiScreenTest(unittest.TestCase):
         self.assertEqual(web.get("/static/ipadcam.js").status_code, 404)        # 3D에 필요한 것만
         page = web.get("/").get_data(as_text=True)
         self.assertIn('id="near"', page)
-        self.assertIn('"/door"', page)
         self.assertIn("세대 도어락", web.get("/door").get_data(as_text=True))
+        quad = web.get("/pi").get_data(as_text=True)                      # Pi 모니터 4분할
+        for src in ('src="/"', 'src="/?panel=3d"', 'src="/door?panel=ui"', 'src="/door?panel=3d"'):
+            self.assertIn(src, quad)

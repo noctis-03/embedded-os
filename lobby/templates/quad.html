@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ lobby }} · Pi 모니터</title>
+<style>
+  /* Pi 모니터 4분할: 위 = 공동현관 (로비폰 · 근접 3D), 아래 = 세대 현관 (도어락 · 3D). 어느 시연이든 한 번에 다 보인다 */
+  html, body { margin: 0; height: 100%; background: #0E1422; overflow: hidden; }
+  .grid { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; }
+  iframe { width: 100%; height: 100%; border: 0; display: block; background: #172033; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <iframe src="/" title="로비폰"></iframe>
+  <iframe src="/?panel=3d" title="공동현관 주변 3D"></iframe>
+  <iframe src="/door?panel=ui" title="세대 도어락"></iframe>
+  <iframe src="/door?panel=3d" title="세대 현관 3D"></iframe>
+</div>
+<script>
+// 시연 중 화면이 꺼지지 않게
+(() => {
+  if (!("wakeLock" in navigator)) return;
+  let lock = null;
+  const keep = async () => { if (lock || document.visibilityState !== "visible") return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch (e) {} };
+  keep(); document.addEventListener("visibilitychange", keep);
+})();
+// Pi 모니터: 발표자 기기가 해제되면 시연 준비 화면(새 발표자 QR)으로
+if (["localhost", "127.0.0.1"].includes(location.hostname)) {
+  setInterval(async () => {
+    try {
+      const p = await (await fetch("/api/presenter", { cache: "no-store" })).json();
+      if (!p.claimed) location.replace("https://localhost:5000/setup");
+    } catch (e) {}
+  }, 3000);
+}
+</script>
+</body>
+</html>

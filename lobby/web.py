@@ -51,6 +51,11 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         except requests.RequestException:
             return jsonify(ok=False), 503
 
+    @app.get("/pi")
+    def pi_screen():
+        """Pi 모니터 4분할: 로비폰 · 공동현관 근접 3D · 세대 도어락 · 세대 현관 3D를 한 화면에."""
+        return render_template("quad.html", lobby=state.data["lobby"])
+
     @app.get("/door")
     def door():
         """Pi 모니터: 발표자가 실내 배송 시연을 열면 이 화면 (왼쪽 도어락 · 오른쪽 세대 현관 3D)."""

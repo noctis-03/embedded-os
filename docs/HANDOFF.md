@@ -177,11 +177,11 @@
 22. 실내 배송 3D 정해진 장면 (`home3d.playEnter/playReject`, 새 세대 사건 unlock·rejected에서 재생):
     도어락 열림 → 복도에서 걸어와 문 앞 → 현관문 열림 → 현관 안으로. 도어락 거부(예: 이미 쓴 QR) → 문 앞에서
     빨간 "도어락 거부 · 이유" → 돌아서 나감. 센서가 조용할 때만 재생하고, 실제 센서 값이 바뀌면 바로 센서를 따른다.
-23. Pi 모니터 화면 나누기: 로비폰 화면(`lobby/templates/kiosk.html`)이 가로로 넓으면 왼쪽 로비폰 · 오른쪽 3D
-    (`createScene(..., {near: 동})` 공동현관 근접 시점, 출입 결과는 로비폰 자신의 상태로 재생 → 오프라인에서도 움직임).
-    로비폰 프로그램이 `/static/`(scene3d·home3d·three 묶음)과 `/api/live`(단지 현황)를 단지 서버에서 받아 넘긴다.
-    발표자 iPad가 실내 배송 시연을 열면(`/api/presenter`의 `stage: inner`) Pi 모니터가 `/door`로:
-    왼쪽 도어락 상태, 오른쪽 `home3d`. 세대 모듈 상태는 같은 Pi에서 직접 읽어 네트워크 차단 중에도 보인다.
+23. Pi 모니터 4분할 (`lobby/templates/quad.html`, `:8000/pi`, 시연 준비 화면이 발표자 연결 후 여기로):
+    위 = 로비폰(`/`) · 공동현관 근접 3D(`/?panel=3d`, `createScene(..., {near, lite})`, 로비폰 자신의 판정으로 재생),
+    아래 = 세대 도어락(`/door?panel=ui`) · 세대 현관 3D(`/door?panel=3d`, `home3d`). 시연에 따라 화면을 바꾸지 않는다.
+    로비폰 프로그램이 `/static/`(3D 파일)·`/api/live`·`/api/door/state`(같은 Pi의 세대 모듈)를 내준다.
+    Pi 3D 가볍게(`lite`): 그림자·안티에일리어싱 끔, 배율 1, 초당 24장, 다른 동 창문 생략, 움직임은 시간 기준.
 
 디자인 시안 캔버스 "QR 출입 시스템 · 전면 개편 시안"(artifact slug `6586d4d0-fe03-4d15-ad5b-1e0318fe3be1`)이 있다.
 - a: A안 "현관 사인" (채택)

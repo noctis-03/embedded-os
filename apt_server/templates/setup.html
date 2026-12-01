@@ -77,7 +77,7 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const lobby = `http://${location.hostname}:8000/`;
+  const lobby = `http://${location.hostname}:8000/pi`;     // Pi 모니터: 4분할 (로비폰 · 로비 3D · 도어락 · 세대 3D)
   let timer = null, shown = false;
 
   function showDone(state, fresh) {

@@ -31,15 +31,16 @@ function radarX(s) {
                   : Math.min(R.W - 50, R.W - 50 - y / 180 * (R.W - 50 - R.E - 40));
 }
 
-export function createHome3D(stage) {
+/** opts.lite: Pi처럼 느린 기기용 가볍게 그리기 (그림자·안티에일리어싱 끔, 배율 1, 초당 24장) */
+export function createHome3D(stage, opts = {}) {
   let renderer;
   try {
-    renderer = new WebGLRenderer({ antialias: true, alpha: true });
+    renderer = new WebGLRenderer({ antialias: !opts.lite, alpha: true, powerPreference: "high-performance" });
   } catch (e) {
     return null;                                 // WebGL이 없으면 화면이 안내 문구를 보여 준다
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(opts.lite ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = !opts.lite;
   renderer.shadowMap.type = PCFShadowMap;
   stage.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer();
@@ -258,20 +259,26 @@ export function createHome3D(stage) {
   resize();
   controls.addEventListener("end", () => { idleSince = performance.now(); });
   let idleSince = 0, bad = false, buzz = false;
+  let lastDraw = 0;
+  const FRAME_MS = opts.lite ? 1000 / 24 : 0;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
+    if (now - lastDraw < FRAME_MS) return;          // 가볍게: 초당 24장까지만
+    const steps = lastDraw ? Math.min((now - lastDraw) / 16.7, 6) : 1;   // 초당 60장 기준 몇 장 지났나
+    const ease = (k) => 1 - Math.pow(1 - k, steps);  // 프레임 수가 달라도 같은 빠르기로 움직이게
+    lastDraw = now;
     // 발표자가 돌려 본 뒤 8초가 지나면 원래 각도로 천천히 돌아온다
     if (idleSince && now - idleSince > 8000) {
-      camera.position.lerp(HOME_VIEW.pos, 0.04); controls.target.lerp(HOME_VIEW.target, 0.04);
+      camera.position.lerp(HOME_VIEW.pos, ease(0.04)); controls.target.lerp(HOME_VIEW.target, ease(0.04));
       if (camera.position.distanceTo(HOME_VIEW.pos) < 0.3) idleSince = 0;
     }
     if (script) runScript(now);
-    doorPivot.rotation.y = MathUtils.lerp(doorPivot.rotation.y, doorOpen || scriptDoor ? -1.15 : 0, 0.08);
-    innerPivot.rotation.y = MathUtils.lerp(innerPivot.rotation.y, innerOpen ? 1.2 : 0, 0.12);
+    doorPivot.rotation.y = MathUtils.lerp(doorPivot.rotation.y, doorOpen || scriptDoor ? -1.15 : 0, ease(0.08));
+    innerPivot.rotation.y = MathUtils.lerp(innerPivot.rotation.y, innerOpen ? 1.2 : 0, ease(0.12));
     if (personTo) {
       const dx = personTo.x - person.position.x, dz = personTo.z - person.position.z;
       if (Math.hypot(dx, dz) > 0.5) person.rotation.y = Math.atan2(dx, dz);   // 걷는 쪽을 본다
-      person.position.lerp(personTo, 0.035);
+      person.position.lerp(personTo, ease(0.035));
       const moving = person.position.distanceTo(personTo) > 0.3;
       pBody.position.y = 3.8 + (moving ? Math.abs(Math.sin(now / 90)) * 0.35 : 0);
     }

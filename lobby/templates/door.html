@@ -40,6 +40,8 @@
   #near { position: absolute; top: 0; right: 0; width: 50%; height: 100%; display: none; overflow: hidden; background: #E6E8EB;
           border-left: 2px solid #2A3550; box-sizing: border-box; color: #172033; }
   body.split #near { display: block; }
+  body.only3d #near { display: block; width: 100%; border-left: 0; }
+  body.only3d #stage { display: none; }
   #near .cap { position: absolute; left: 16px; top: 14px; z-index: 3; background: rgba(23,32,51,.88); color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 16px; font-weight: 700; }
   #near .nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #5B6474; }
   #near .nogl.on { display: flex; }
@@ -102,8 +104,11 @@ const ICON = {
   box: '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
 };
 
+// ?panel=ui: 도어락만, ?panel=3d: 세대 현관 3D만 (Pi 모니터 4분할 /pi 안에서). 없으면 넓을 때 반반
+const PANEL = new URLSearchParams(location.search).get("panel") || "split";
+document.body.classList.toggle("only3d", PANEL === "3d");
 function fit() {
-  const split = innerWidth / innerHeight >= 1.4;
+  const split = PANEL === "split" && innerWidth / innerHeight >= 1.4;
   document.body.classList.toggle("split", split);
   const w = split ? innerWidth / 2 : innerWidth;
   const s = Math.min(w / 1024, innerHeight / 600);
@@ -112,8 +117,8 @@ function fit() {
 }
 addEventListener("resize", fit); fit();
 
-const home3d = createHome3D($("near"));
-if (!home3d) $("nogl").classList.add("on");
+const home3d = PANEL === "ui" ? null : createHome3D($("near"), { lite: true });
+if (!home3d && PANEL !== "ui") $("nogl").classList.add("on");
 
 let lastScanKey = null, flash = null;            // flash: 방금 찍은 도어락 결과 (몇 초 동안 크게)
 function show({ cls, icon, title, sub = "", checks = [], chip = "", bar = null }) {
@@ -169,13 +174,12 @@ async function poll() {
 poll(); setInterval(poll, 700);
 setInterval(() => { const d = new Date(); $("clock").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }, 1000);
 
-// Pi 모니터에서만: 발표자가 실내 배송 시연을 떠나면 로비폰 화면으로, 발표자가 해제되면 시연 준비 화면으로
+// Pi 모니터에서 단독으로 열었을 때만: 발표자가 해제되면 시연 준비 화면으로 (4분할 /pi 안에서는 /pi가 한다)
 if (["localhost", "127.0.0.1"].includes(location.hostname) && window.top === window) {
   setInterval(async () => {
     try {
       const p = await (await fetch("/api/presenter", { cache: "no-store" })).json();
       if (!p.claimed) location.replace("https://localhost:5000/setup");
-      else if (p.stage && p.stage !== "inner") location.replace("/");
     } catch (e) {}
   }, 3000);
 }

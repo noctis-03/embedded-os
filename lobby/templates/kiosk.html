@@ -86,6 +86,8 @@
   #near { position: absolute; top: 0; right: 0; width: 50%; height: 100%; display: none; overflow: hidden; background: #E6E8EB;
           border-left: 2px solid #2A3550; box-sizing: border-box; color: #172033; }
   body.split #near { display: block; }
+  body.only3d #near { display: block; width: 100%; border-left: 0; }
+  body.only3d #stage { display: none; }
   #near .cap { position: absolute; left: 16px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(23,32,51,.88); color: #fff;
                padding: 8px 14px; border-radius: 6px; font-size: 16px; font-weight: 700; }
   #near .cap .live { width: 9px; height: 9px; border-radius: 50%; background: #22C55E; }
@@ -245,7 +247,6 @@
     try {
       const st = await (await fetch("/api/presenter", { cache: "no-store" })).json();
       if (!st.claimed) location.replace("https://localhost:5000/setup");
-      else if (st.stage === "inner") location.replace("/door");   // 발표자가 실내 배송 시연을 열면 도어락 화면으로
     } catch (e) {}
   }, 3000);
 })();
@@ -254,9 +255,11 @@ const $ = (id) => document.getElementById(id);
 let st = { status: "idle", online: false, blocked: false };
 let skew = 0;   // 서버 시각 - 이 브라우저 시각 (ms)
 
+// ?panel=3d: 공동현관 근접 3D만 (Pi 모니터 4분할 /pi 안에서), ?panel=split: 왼쪽 로비폰 · 오른쪽 3D
+const PANEL = new URLSearchParams(location.search).get("panel") || "ui";
+document.body.classList.toggle("only3d", PANEL === "3d");
 function fit() {
-  // 가로로 넓은 화면(Pi 모니터 16:9 등)이면 반으로 나눠 오른쪽에 공동현관 주변 3D
-  const split = innerWidth / innerHeight >= 1.4;
+  const split = PANEL === "split" && innerWidth / innerHeight >= 1.4;
   document.body.classList.toggle("split", split);
   const w = split ? innerWidth / 2 : innerWidth;
   const s = Math.min(w / 1024, innerHeight / 600);
@@ -330,8 +333,10 @@ connect();
 import { createScene } from "/static/scene3d.js";
 const CX = {{ complex | tojson }}, DONG = {{ dong | tojson }};
 const near = document.getElementById("near");
-const scene = createScene(near, CX, null, { near: DONG });
-if (!scene) document.getElementById("nogl").classList.add("on");
+const panel = new URLSearchParams(location.search).get("panel");
+// 3D는 보일 때만 만든다 (로비폰 화면만 쓰는 곳에서 쓸데없이 그리지 않게). Pi에서는 가볍게
+const scene = panel === "3d" || panel === "split" ? createScene(near, CX, null, { near: DONG, lite: true }) : null;
+if (!scene && (panel === "3d" || panel === "split")) document.getElementById("nogl").classList.add("on");
 let shown = null;
 window.addEventListener("lobbystate", (e) => {
   const s = e.detail;

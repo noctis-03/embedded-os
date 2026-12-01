@@ -25,20 +25,21 @@ export function eventText(e) {
 
 /** stage 안에 단지 3D 장면을 만든다. viewsBox가 있으면 시점 버튼을 넣는다.
  *  돌려주는 함수로 서버 상태(applyLobbies, applyUnits)와 사건(playEvent)을 반영한다. */
-/** opts.near: 그 동 공동현관을 가까이서 보는 고정 시점 (Pi 로비폰 화면 오른쪽) */
+/** opts.near: 그 동 공동현관을 가까이서 보는 고정 시점 (Pi 모니터)
+ *  opts.lite: Pi처럼 느린 기기용 가볍게 그리기 (그림자·안티에일리어싱 끔, 배율 1, 초당 24장, 다른 동 창문 생략) */
 export function createScene(stage, CX, viewsBox, opts = {}) {
 
 // ---------- 기본 장면 ----------
 let renderer;
 try {
-  renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer = new WebGLRenderer({ antialias: !opts.lite, alpha: true, powerPreference: "high-performance" });
 } catch (e) {
   const fb = stage.querySelector(".fallback");
   if (fb) fb.style.display = "flex";
   return null;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(opts.lite ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = !opts.lite;
 renderer.shadowMap.type = PCFShadowMap;
 stage.appendChild(renderer.domElement);
 
@@ -122,9 +123,9 @@ CX.dongs.forEach((dong, i) => {
   box(W + 0.6, 0.5, D + 0.6, real ? 0x172033 : 0xDDE1E6, 0, H + 0.25, 0, g);    // 지붕
   box(W + 0.2, LOBBY_H, D + 0.2, real ? 0x2A3550 : 0xE3E6EA, 0, LOBBY_H / 2, 0, g); // 1층 로비
 
-  // 세대 창 (앞면)
+  // 세대 창 (앞면). 근접 시점에서는 보이는 동만 (Pi에서 메시 수를 줄인다)
   const cell = W / CX.units;
-  for (let f = 1; f <= CX.floors; f++) {
+  for (let f = 1; f <= (opts.near && dong !== opts.near ? 0 : CX.floors); f++) {
     for (let u = 1; u <= CX.units; u++) {
       const m = new Mesh(new PlaneGeometry(cell - 1.1, 0.62),
         new MeshStandardMaterial({ color: WIN_IDLE, roughness: 0.5, metalness: 0, emissive: 0x000000 }));
@@ -416,8 +417,10 @@ resize();
 
 const tmp = new Color();
 let lastFrame = performance.now();
+const FRAME_MS = opts.lite ? 1000 / 24 : 0;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
+  if (now - lastFrame < FRAME_MS) return;          // 가볍게: 초당 24장까지만
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
 
@@ -431,8 +434,9 @@ renderer.setAnimationLoop(() => {
 
   Object.values(buildings).forEach((b) => {
     const open = now < b.doorOpenUntil ? 1 : 0;
-    b.doorL.position.x = MathUtils.lerp(b.doorL.position.x, -0.58 - open * 1.1, 0.12);
-    b.doorR.position.x = MathUtils.lerp(b.doorR.position.x, 0.58 + open * 1.1, 0.12);
+    const k = 1 - Math.pow(0.88, dt * 60);          // 프레임 수(Pi 24장/iPad 60장)와 상관없이 같은 빠르기
+    b.doorL.position.x = MathUtils.lerp(b.doorL.position.x, -0.58 - open * 1.1, k);
+    b.doorR.position.x = MathUtils.lerp(b.doorR.position.x, 0.58 + open * 1.1, k);
     if (now < b.flashUntil) {
       const on = Math.floor(now / 180) % 2 === 0;
       b.screen.material.color.set(on ? b.flashColor : 0xFFFFFF);
