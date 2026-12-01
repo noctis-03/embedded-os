@@ -41,7 +41,9 @@
   .cam .corners { position: absolute; inset: 0; width: 100%; height: 100%; }
   .cam .corners g { stroke: #FFFFFF; }
   .offline .cam .corners g { stroke: #F59E0B; }
-  .cam .caption { position: absolute; bottom: 18px; font-size: 13px; color: #8F9AAE; }
+  .cam .caption { position: absolute; bottom: 18px; left: 16px; right: 16px; text-align: center; font-size: 13px; line-height: 1.5; color: #8F9AAE; }
+  .cam .src { position: absolute; left: 12px; top: 12px; display: none; font-size: 12px; font-weight: 700; color: #fff; background: rgba(23,32,51,.72); border-radius: 4px; padding: 3px 8px; }
+  .cam.live .src { display: block; }
   .texts { flex: 1; display: flex; flex-direction: column; gap: 26px; }
   .texts h1 { font-size: 46px; line-height: 1.2; letter-spacing: -1px; }
   .offline .texts h1 { font-size: 40px; }
@@ -111,7 +113,8 @@
           <rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect>
           <rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 17h4v4h-4z"></path>
         </svg>
-        <div class="caption placeholder">카메라 미리보기</div>
+        <div class="caption placeholder" id="camwait">카메라 미리보기</div>
+        <div class="src" id="camsrc"></div>
       </div>
       <div class="texts">
         <div>
@@ -238,6 +241,8 @@ function render() {
     $(id).classList.toggle("on", st.status === id);
   }
   $("cam").classList.toggle("live", !!st.camera);
+  $("camsrc").textContent = st.camera_src === "ipad" ? "발표자 iPad 카메라" : "Pi 카메라";
+  $("camwait").textContent = st.camera ? "" : "카메라 없음 · 발표 화면에서 ‘카메라’를 켜면 iPad 카메라로 읽어요";
   if (st.camera && !$("camimg").getAttribute("src")) $("camimg").src = "/camera.mjpg";
 
   const parcel = st.kind === "parcel";

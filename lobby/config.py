@@ -21,7 +21,7 @@ PIN_LED_RED = 24
 PIN_BUZZER = 5
 
 DOOR_OPEN_SECONDS = 3        # 문 열림 유지 시간
-SAME_QR_IGNORE_SECONDS = 5   # 같은 QR이 연속으로 읽힐 때 무시하는 시간
+SAME_QR_IGNORE_SECONDS = 5   # 같은 QR은 카메라 앞에 있는 동안 한 번만. 5초 넘게 안 보였다가 다시 보이면 다시 읽는다
 
 TRUSTED_KEYS_DIR = HERE / "trusted_keys"   # 허용 택배사 공개키
 DB_PATH = HERE / "data" / "lobby.db"       # 출입 기록·사용한 토큰

@@ -185,17 +185,32 @@ def stdin_codes():
 
 
 def camera_to_queue(codes, target: queue.Queue) -> None:
-    """카메라에서 읽은 QR을 큐에 넣는다. 같은 QR이 연속으로 읽히면 잠시 무시."""
-    last_seen = {}
+    """카메라에서 읽은 QR을 큐에 넣는다. 같은 QR은 카메라 앞에 있는 동안 한 번만."""
+    from common.remote_camera import dedupe
     try:
-        for text, decode_seconds in codes:
-            now_mono = time.monotonic()
-            if now_mono - last_seen.get(text, -1e9) < config.SAME_QR_IGNORE_SECONDS:
-                continue
-            last_seen[text] = now_mono
+        for text, decode_seconds in dedupe(codes, config.SAME_QR_IGNORE_SECONDS):
             target.put((text, decode_seconds))
     except Exception as error:      # 카메라 연결 문제 등
         print(f"[카메라] 오류로 멈췄어요: {error}")
+
+
+def pi_camera_found() -> bool:
+    """Pi 카메라(CSI)가 연결돼 인식되는지. 안 되면 발표자 iPad 카메라로 대신한다."""
+    try:
+        from picamera2 import Picamera2
+        return bool(Picamera2.global_camera_info())
+    except Exception:
+        return False
+
+
+def camera_status_loop(ui: UIState, inbox, pi_camera: bool) -> None:
+    """로비폰 화면의 카메라 표시: iPad 영상이 들어오는 중이면 iPad, 아니면 Pi 카메라 (없으면 대기)."""
+    while True:
+        if inbox.live():
+            ui.update(camera=True, camera_src="ipad")
+        else:
+            ui.update(camera=pi_camera, camera_src="pi" if pi_camera else "")
+        time.sleep(0.5)
 
 
 def queue_codes(source: queue.Queue):
@@ -225,12 +240,17 @@ def main() -> None:
         sys.exit("--input web 은 로비폰 화면(웹)이 필요해요 (--no-web 빼기)")
     scan_queue = queue.Queue() if args.input != "stdin" else None
     ui = None
+    inbox = None
     if not args.no_web:
         from lobby import web
         ui = UIState(config.LOBBY_ID)
         AptClient.on_status = lambda online: ui.update(online=online and not AptClient.blocked)
         sim = scan_queue if (args.input == "web" or args.sim_scan) else None
-        web.start(ui, config.WEB_PORT, sim, config.DB_PATH)
+        # 실제 기기(101동)는 발표자 iPad 카메라 프레임도 받는다 (Pi 카메라를 고치기 전까지 대체 카메라)
+        if not config.VIRTUAL and args.input != "stdin":
+            from common.remote_camera import FrameInbox
+            inbox = FrameInbox()
+        web.start(ui, config.WEB_PORT, sim, config.DB_PATH, inbox)
         print(f"로비폰 화면: http://localhost:{config.WEB_PORT}  (다른 기기: http://<Pi 주소>:{config.WEB_PORT})")
 
     store, client = Store(config.DB_PATH), make_client()
@@ -247,16 +267,27 @@ def main() -> None:
     if args.input == "stdin":
         codes = stdin_codes()
     else:
+        pi_camera = False
         if args.input == "camera":
-            from lobby.scanner import iter_qr_codes
+            kind = args.camera or config.CAMERA
+            if kind == "picamera2" and not pi_camera_found():
+                print("[카메라] Pi 카메라를 찾지 못했어요 → 발표자 iPad 카메라를 써요 (발표 화면에서 '카메라' 켜기)")
+            else:
+                from lobby.scanner import iter_qr_codes
+                pi_camera = True
+                # iPad 카메라 영상이 들어오는 동안에는 미리보기를 iPad 쪽으로
+                preview = (lambda f: None if inbox.live() else ui.set_frame(f)) if ui else None
+                camera = iter_qr_codes(kind, config.USB_CAMERA_INDEX, on_frame=preview)
+                threading.Thread(target=camera_to_queue, args=(camera, scan_queue), daemon=True).start()
+                print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
+        if not pi_camera:
+            print(f"{config.LOBBY_ID} 시작. 발표자 iPad 카메라나 테스트 패널로 QR을 보내 주세요. (종료: Ctrl+C)")
+        if inbox is not None:
+            from common.remote_camera import iter_remote_codes
+            remote = iter_remote_codes(inbox, on_frame=ui.set_frame if ui else None)
+            threading.Thread(target=camera_to_queue, args=(remote, scan_queue), daemon=True).start()
             if ui:
-                ui.update(camera=True)
-            camera = iter_qr_codes(args.camera or config.CAMERA, config.USB_CAMERA_INDEX,
-                                   on_frame=ui.set_frame if ui else None)
-            threading.Thread(target=camera_to_queue, args=(camera, scan_queue), daemon=True).start()
-            print(f"{config.LOBBY_ID} 시작. QR을 카메라에 보여 주세요. (종료: Ctrl+C)")
-        else:
-            print(f"{config.LOBBY_ID} 시작. 테스트 패널에서 QR을 보내 주세요. (종료: Ctrl+C)")
+                threading.Thread(target=camera_status_loop, args=(ui, inbox, pi_camera), daemon=True).start()
         codes = queue_codes(scan_queue)
 
     try:

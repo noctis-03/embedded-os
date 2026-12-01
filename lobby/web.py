@@ -17,8 +17,9 @@ from lobby.server_client import AptClient
 from lobby.ui_state import UIState
 
 
-def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None) -> Flask:
-    """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서)."""
+def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None, inbox=None) -> Flask:
+    """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서).
+    inbox가 있으면 /api/frame 으로 다른 기기(발표자 iPad)의 카메라 프레임을 받는다."""
     app = Flask(__name__)
     fonts_dir = Path(__file__).resolve().parent.parent / "apt_server" / "static" / "fonts"
 
@@ -101,6 +102,20 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         scan_queue.put((text, 0.0))
         return jsonify(ok=True)
 
+    @app.post("/api/frame")
+    def frame():
+        """단지 서버가 넘겨주는 발표자 iPad 카메라 프레임 (JPEG). 이 Pi 안에서만 받는다."""
+        from common.remote_camera import FRAME_MAX_BYTES
+        if inbox is None:
+            return jsonify(ok=False, reason="이 로비폰은 다른 기기 카메라를 받지 않아요"), 404
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify(ok=False), 403
+        data = request.get_data()
+        if not data or len(data) > FRAME_MAX_BYTES:
+            return jsonify(ok=False, reason="프레임이 비었거나 너무 커요"), 400
+        inbox.put(data)
+        return jsonify(ok=True)
+
     @app.get("/camera.mjpg")
     def camera():
         def stream():
@@ -116,11 +131,11 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
     return app
 
 
-def start(state: UIState, port: int, scan_queue=None, db_path=None) -> None:
+def start(state: UIState, port: int, scan_queue=None, db_path=None, inbox=None) -> None:
     import flask.cli
     flask.cli.show_server_banner = lambda *args, **kwargs: None    # "Serving Flask app" 줄 숨기기
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    app = create_app(state, scan_queue, db_path)
+    app = create_app(state, scan_queue, db_path, inbox)
     threading.Thread(target=lambda: app.run(host="0.0.0.0", port=port, threaded=True,
                                             use_reloader=False),
                      daemon=True).start()

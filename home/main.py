@@ -156,7 +156,7 @@ class Home:
             }
 
 
-def create_app(home: Home) -> Flask:
+def create_app(home: Home, inbox=None) -> Flask:
     app = Flask(__name__)
 
     def local_only():
@@ -172,6 +172,20 @@ def create_app(home: Home) -> Flask:
         if not text:
             return jsonify(ok=False, reason="QR 문자열이 없어요"), 400
         return jsonify(home.scan(text))
+
+    @app.post("/api/frame")
+    def frame():
+        """도어락 카메라 대신: 단지 서버가 넘겨주는 발표자 iPad 카메라 프레임 (JPEG). 이 Pi 안에서만."""
+        from common.remote_camera import FRAME_MAX_BYTES
+        if inbox is None:
+            return jsonify(ok=False), 404
+        if not local_only():
+            return jsonify(ok=False), 403
+        data = request.get_data()
+        if not data or len(data) > FRAME_MAX_BYTES:
+            return jsonify(ok=False, reason="프레임이 비었거나 너무 커요"), 400
+        inbox.put(data)
+        return jsonify(ok=True)
 
     @app.post("/api/sensors")
     def sensors():
@@ -206,6 +220,16 @@ def run_loop(home: Home, stop: threading.Event) -> None:
         stop.wait(0.2)
 
 
+def door_camera_loop(home: Home, inbox, stop: threading.Event) -> None:
+    from common.remote_camera import dedupe, iter_remote_codes
+    try:
+        for text, _ in dedupe(iter_remote_codes(inbox, stop=stop), ignore_seconds=5.0):
+            result = home.scan(text)
+            print(f"[도어락 카메라] {'열림' if result.get('ok') else '거부'} · {result.get('reason', '')}")
+    except Exception as error:            # OpenCV가 없는 컴퓨터 등
+        print(f"[도어락 카메라] iPad 카메라로 QR을 읽을 수 없어요: {error}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="세대 모듈 (현관 한정 실내 배송)")
     parser.add_argument("--gpio", action="store_true", help="Pi 부품 사용 (레이더·리드 스위치·릴레이·부저·무게)")
@@ -217,9 +241,13 @@ def main() -> None:
     home = Home(devices, load_trusted_keys(config.TRUSTED_KEYS_DIR))
     stop = threading.Event()
     threading.Thread(target=run_loop, args=(home, stop), daemon=True).start()
+    # 도어락 카메라: 발표자 iPad 카메라 프레임에서 QR을 읽는다 (전용 카메라를 달기 전까지)
+    from common.remote_camera import FrameInbox
+    inbox = FrameInbox()
+    threading.Thread(target=door_camera_loop, args=(home, inbox, stop), daemon=True).start()
     print(f"세대 모듈 {config.DONG}동 {config.HO}호 · {'부품 사용' if devices.real else '부품 없음(테스트 패널로 센서 값)'} · :{args.port}")
     try:
-        create_app(home).run(host="0.0.0.0", port=args.port, threaded=True, use_reloader=False)
+        create_app(home, inbox).run(host="0.0.0.0", port=args.port, threaded=True, use_reloader=False)
     finally:
         stop.set()
         devices.close()

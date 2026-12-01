@@ -13,6 +13,7 @@ class UIState:
             "online": False,         # 단지 서버 연결 여부
             "blocked": False,        # 시연용 네트워크 차단 스위치
             "camera": False,         # 카메라 미리보기 있음
+            "camera_src": "",        # "pi" (Pi 카메라) / "ipad" (발표자 iPad 카메라) / "" (없음)
             "kind": "", "title": "", "explain": "", "label": "", "reason": "",
             "until": 0.0, "duration": 0.0,
         }
@@ -43,7 +44,8 @@ class UIState:
             return
         self._last_frame = now
         import cv2
-        small = cv2.resize(frame, (480, 270))
+        h, w = frame.shape[:2]                       # Pi 카메라 16:9, iPad 4:3 → 비율을 지켜 줄인다
+        small = cv2.resize(frame, (480, max(1, round(480 * h / w))))
         ok, buffer = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])
         if ok:
             self.jpeg = buffer.tobytes()

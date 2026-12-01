@@ -51,5 +51,6 @@
   })();
 </script>
 {% endif %}
-{% block body %}{% endblock %}</main></body>
+{% block body %}{% endblock %}</main>
+{% if role == "presenter" %}<script src="/static/ipadcam.js" defer></script>{% endif %}</body>
 </html>

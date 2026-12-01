@@ -318,6 +318,37 @@ def _may_configure(device: str) -> bool:
         return _is_pi_itself() or (bool(device) and device == _presenter["device"])
 
 
+# ---------------- 발표자 iPad 카메라 (Pi 카메라 대신) ----------------
+# 발표 화면이 카메라 프레임(JPEG)을 보내면 101동 로비폰이나 1203호 도어락(세대 모듈)으로 넘긴다.
+# QR 읽기·확인·문 열기는 받는 쪽이 자기 카메라처럼 한다. 발표자 기기에서만 보낼 수 있다.
+_cam_session = None                                   # 같은 연결을 계속 써서 프레임마다 새로 잇지 않는다
+
+
+@app.post("/api/cam/frame")
+def camera_frame():
+    import requests
+    from common.remote_camera import FRAME_MAX_BYTES
+    global _cam_session
+    if not _may_configure(request.args.get("device", "")):
+        return jsonify(ok=False, error="발표자 기기에서만 카메라를 쓸 수 있어요"), 403
+    target = request.args.get("target", "lobby")
+    if target not in ("lobby", "door"):
+        return jsonify(ok=False, error="보낼 곳은 lobby 또는 door"), 400
+    data = request.get_data()
+    if not data or len(data) > FRAME_MAX_BYTES:
+        return jsonify(ok=False, error="프레임이 비었거나 너무 커요"), 400
+    port = cx.LOBBY_PORTS[cx.REAL_DONG] if target == "lobby" else cx.HOME_PORT
+    if _cam_session is None:
+        _cam_session = requests.Session()
+    try:
+        res = _cam_session.post(f"http://127.0.0.1:{port}/api/frame", data=data, timeout=2,
+                                headers={"Content-Type": "image/jpeg"})
+    except requests.RequestException:
+        name = f"{cx.REAL_DONG}동 로비폰" if target == "lobby" else "세대 모듈(도어락)"
+        return jsonify(ok=False, error=f"{name}에 연결할 수 없어요"), 502
+    return jsonify(ok=res.ok), (200 if res.ok else 502)
+
+
 @app.get("/api/clock")
 def clock_state():
     now = clock.now()
