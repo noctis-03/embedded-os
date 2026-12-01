@@ -126,7 +126,7 @@ h1, h2, h3 { letter-spacing: -0.3px; line-height: 1.3; }
 .modes button[aria-pressed="true"] { background: #fff; color: var(--accent-ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* ---------- 시나리오 칸 (발표자 하위 화면 공통) ---------- */
-.scn { display: flex; flex-direction: column; gap: 12px; }
+.scn { display: flex; flex-direction: column; gap: 12px; margin: 0; }   /* base.html의 section 아래 여백(16px) 때문에 옆 칸보다 짧아지지 않게 */
 .scn h2 { margin: 0; font-size: 18px; }
 .scn .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .scn .picks button { font: inherit; font-size: 14px; min-height: 38px; padding: 0 12px; border-radius: var(--r); border: 1.5px solid var(--line);
