@@ -1,5 +1,5 @@
 import {
-  Scene, PerspectiveCamera, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight,
+  Scene, PerspectiveCamera, CircleGeometry, WebGLRenderer, Color, Fog, HemisphereLight, DirectionalLight,
   Mesh, Group, BoxGeometry, PlaneGeometry, CylinderGeometry, SphereGeometry, RingGeometry,
   CapsuleGeometry, MeshStandardMaterial, MeshBasicMaterial, LineDashedMaterial, Line,
   BufferGeometry, QuadraticBezierCurve3, Vector3, EdgesGeometry, LineSegments,
@@ -43,8 +43,10 @@ Object.assign(labels.domElement.style, { position: "absolute", left: "0", top: "
 stage.appendChild(labels.domElement);
 
 const scene = new Scene();
-scene.fog = new Fog(0xEEF1F4, 120, 220);
-const camera = new PerspectiveCamera(38, 1, 0.5, 600);
+// 땅 끝이 보이지 않게: 땅은 아주 넓게, 먼 곳은 무대 배경과 같은 색 안개로 녹인다
+const HORIZON = 0xE6E8EB;                     // = 발표 화면 배경(--bg), 무대 CSS 배경과 같아야 함
+scene.fog = new Fog(HORIZON, 95, 270);
+const camera = new PerspectiveCamera(38, 1, 0.5, 2000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.47;
@@ -78,12 +80,12 @@ function label(html, cls, parent, x, y, z) {
 }
 
 // 땅과 길
-const ground = new Mesh(new PlaneGeometry(220, 220), mat(0xE7E3DA));
+const ground = new Mesh(new CircleGeometry(1500, 64), mat(0xE7E3DA));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
-box(220, 0.05, 7, 0x5A5B61, 0, 0.03, 13);                              // 단지 앞 도로
-for (let x = -100; x < 100; x += 6) box(3, 0.06, 0.25, 0xF4D35E, x, 0.06, 13);
+box(3000, 0.05, 7, 0x5A5B61, 0, 0.03, 13);                             // 단지 앞 도로 (끝은 안개 속)
+for (let x = -420; x < 420; x += 6) box(3, 0.06, 0.25, 0xF4D35E, x, 0.06, 13);
 box(3.2, 0.04, 6, 0xD3CDBF, 0, 0.03, 6.6);                             // 101동 현관 앞 길
 
 // ---------- 동 ----------
