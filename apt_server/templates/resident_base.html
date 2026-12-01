@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% set body_class = (body_class or "") ~ " phone" %}
 {% block head %}
-<meta name="theme-color" content="#E6E8EB">
+<meta name="theme-color" content="#EEF0F2">
 <style>
   main { max-width: 480px; padding: 8px 16px 32px; display: flex; flex-direction: column; gap: 12px; }
   main > section { margin: 0; }
