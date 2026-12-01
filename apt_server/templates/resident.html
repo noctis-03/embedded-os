@@ -6,9 +6,10 @@
 <section>
   <form method="post" action="{{ url_for('resident_create', dong=dong, ho=ho) }}" style="display:flex; flex-direction:column; gap:14px">
     <h1>누구를 초대할까요?</h1>
-    <label class="field">이름 (선택)
-      <input name="guest" maxlength="20" placeholder="예: 엄마, 김민수" autocomplete="off">
-    </label>
+    <div class="field">초대할 방문자 폰
+      <div class="chips" id="phones"></div>
+      <p class="hint" id="phonesHint">접속한 방문자 폰을 찾는 중…</p>
+    </div>
     <div class="field">언제까지 들어올 수 있게 할까요?
       <div class="chips">
         <input type="radio" name="duration" id="d1" value="1h"><label for="d1">1시간</label>
@@ -77,6 +78,28 @@
   document.querySelectorAll('input[name="duration"]').forEach((r) => r.addEventListener("change", range));
   range();
 
+  // 초대할 방문자 폰: 지금 접속한 '초대받은 방문자' 폰 중에서 고른다 (고른 폰에서만 링크가 열린다)
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  let picked = null, phonesKey = "";
+  async function loadPhones() {
+    let phones = [];
+    try { phones = (await (await fetch("/api/visit/phones", { cache: "no-store" })).json()).phones; } catch (e) { return; }
+    const cur = document.querySelector('input[name="for_device"]:checked');
+    if (cur) picked = cur.value;
+    if (picked === null || (picked && !phones.some((p) => p.device === picked))) picked = phones[0]?.device || "";
+    const key = JSON.stringify([phones.map((p) => p.device + p.kind), picked]);
+    if (key === phonesKey) return;
+    phonesKey = key;
+    document.getElementById("phones").innerHTML = phones.map((p, i) =>
+      `<input type="radio" name="for_device" id="ph${i}" value="${esc(p.device)}" ${p.device === picked ? "checked" : ""}>`
+      + `<label for="ph${i}">${esc(p.label)}<span style="font-weight:400; color:var(--text-2); margin-left:6px">${esc(p.kind)}</span></label>`).join("")
+      + `<input type="radio" name="for_device" id="phNone" value="" ${picked === "" ? "checked" : ""}><label for="phNone">고르지 않음</label>`;
+    document.getElementById("phonesHint").textContent = phones.length
+      ? "고른 폰에서만 초대 링크가 열려요"
+      : "접속한 방문자 폰이 아직 없어요. 방문자 폰에서 ‘초대받은 방문자’를 고르면 여기에 떠요";
+  }
+  loadPhones(); setInterval(loadPhones, 3000);
+
   // 취소: 한 번 누르면 "정말 취소?", 한 번 더 누르면 취소
   document.querySelectorAll("button.cancel").forEach((b) => b.addEventListener("click", () => {
     if (b.classList.contains("sure")) return b.closest("form").submit();
@@ -106,8 +129,9 @@
       for (const it of items) {
         if (shown[it.id] === it.status) continue;
         if (shown[it.id] !== undefined) {
-          if (it.status === "entered") notify(`${it.guest}님이 공동현관으로 들어왔어요`);
-          else if (it.status === "opened") notify(`${it.guest}님이 초대 링크를 열었어요`);
+          const nm = it.guest.startsWith("방문자") ? it.guest : `${it.guest}님`;   // 기기 이름에는 '님'을 안 붙인다
+          if (it.status === "entered") notify(`${nm}이 공동현관으로 들어왔어요`);
+          else if (it.status === "opened") notify(`${nm}이 초대 링크를 열었어요`);
         }
         changed = true;
       }

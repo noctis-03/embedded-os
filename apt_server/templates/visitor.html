@@ -17,7 +17,7 @@
   details summary { font-size: 13px; color: var(--text-3); cursor: pointer; }
 </style>
 <section class="pass" style="padding:0">
-  <div class="hd"><b>{{ invite.dong }}</b><div><b>동 {{ invite.ho }}호 방문</b><small>{{ (invite.guest ~ "님 · ") if invite.guest else "" }}{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] if invite.start[:10] == invite.end[:10] else invite.end[5:].replace("T", " ").replace("-", "/") }}</small></div></div>
+  <div class="hd"><b>{{ invite.dong }}</b><div><b>동 {{ invite.ho }}호 방문</b><small>{{ (invite.guest | honor ~ " · ") if invite.guest else "" }}{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] if invite.start[:10] == invite.end[:10] else invite.end[5:].replace("T", " ").replace("-", "/") }}</small></div></div>
   <div class="bd">
     <h1>로비 카메라에 이 화면을 보여 주세요</h1>
     <p id="status" class="muted" style="margin:0">준비 중…</p>
@@ -33,6 +33,7 @@ const INVITE_ID = {{ invite.id | tojson }};
 const SLOT = {{ slot_seconds }};
 const $ = (id) => document.getElementById(id);
 
+const AS_STRANGER = {{ (role == 'stranger') | tojson }};   // 미확인 방문자 폰이 넘겨받은 링크를 연 경우
 const bytes = (buf) => String.fromCharCode(...new Uint8Array(buf));
 const b64 = (buf) => btoa(bytes(buf));
 const b64u = (buf) => b64(buf).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -68,13 +69,22 @@ async function register(pair) {
   const spki = await crypto.subtle.exportKey("spki", pair.publicKey);
   const res = await fetch(`/api/visitor/${INVITE_ID}/register`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pub: b64(spki) }),
+    body: JSON.stringify({ pub: b64(spki), device: window.DEVICE_ID || "" }),
   });
   const body = await res.json();
   if (!body.ok) throw new Error(body.reason || "기기 등록 실패");
 }
 
 let lastSlot = null;
+// 시연: 지금 띄운 QR을 서버에 알린다 → 미확인 방문자 폰이 '캡처'해 볼 수 있다
+let showingToken = null;
+function announce() {
+  if (AS_STRANGER || !showingToken) return;
+  fetch("/api/demo/showing", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ device: window.DEVICE_ID || "", kind: "visitor", token: showingToken,
+                           what: {{ (invite.dong ~ "동 " ~ invite.ho ~ "호 방문") | tojson }} }) }).catch(() => {});
+}
+setInterval(announce, 5000);
 // 폰 시계가 아니라 서버의 시연 시계 기준으로 30초 QR을 만든다
 let skew = {{ server_epoch }} * 1000 - Date.now();
 async function syncClock() {
@@ -97,6 +107,7 @@ async function tick(pair) {
                                              new TextEncoder().encode(`${INVITE_ID}|${slot}`));
   const token = `V1.${INVITE_ID}.${slot}.${b64u(signature)}`;
   $("qr").src = "/qr.png?d=" + encodeURIComponent(token);
+  showingToken = token; announce();
   $("qr").style.display = "inline";
   $("token").textContent = token;
 }
@@ -124,7 +135,7 @@ async function tick(pair) {
           headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [INVITE_ID] }) });
         if (!res.ok || (await res.json()).ids.includes(INVITE_ID)) return;
       } catch (e) { return; }
-      clearInterval(ticker); clearInterval(watch);
+      clearInterval(ticker); clearInterval(watch); showingToken = null;
       $("qr").style.display = "none"; $("qr").removeAttribute("src");
       $("token").textContent = ""; $("timer").textContent = ""; $("bar").style.width = "0";
       $("status").textContent = "초기화된 초대예요. 입주민에게 새 초대를 받아 주세요.";
@@ -135,7 +146,8 @@ async function tick(pair) {
       } catch (e) {}
     }, 3000);
   } catch (e) {
-    $("status").textContent = e.message;
+    $("status").textContent = AS_STRANGER ? `들어갈 수 없어요 · ${e.message}` : e.message;
+    document.querySelector(".left").style.display = "none";          // QR이 없으니 남은 시간 막대도 감춘다
     $("status").className = "no";
   }
 })();

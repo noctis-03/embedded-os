@@ -1,0 +1,137 @@
+{% extends "resident_base.html" %}
+{% block title %}미확인 방문자{% endblock %}
+{% block body %}
+<style>
+  .lead { display: flex; flex-direction: column; gap: 6px; }
+  .lead p { margin: 0; font-size: 15px; line-height: 1.55; color: #3F4654; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  .row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row .dong { flex: none; width: 52px; height: 52px; border-radius: var(--r); background: var(--text); color: #fff;
+               display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .row .dong b { font-size: 19px; letter-spacing: -1px; } .row .dong span { font-size: 10px; font-weight: 600; }
+  .row .ic { flex: none; width: 52px; height: 52px; border-radius: var(--r); display: flex; align-items: center; justify-content: center; }
+  .row .ic.visitor { background: var(--visitor); } .row .ic.courier { background: var(--courier); }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .grow b { display: block; font-size: 16px; }
+  .row .grow small { font-size: 13px; color: var(--text-2); }
+  .row .btn { min-height: 42px; padding: 0 14px; font-size: 15px; flex: none; }
+  .step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--r-sm);
+          background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; margin-right: 6px; }
+  h2 { display: flex; align-items: center; }
+  .sub { margin: 2px 0 6px; font-size: 13px; color: var(--text-2); }
+  /* 캡처한 QR 크게 보기 */
+  .shot { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: none; flex-direction: column; align-items: center;
+          gap: 14px; padding: 20px 16px; box-sizing: border-box; overflow-y: auto; }
+  .shot.on { display: flex; }
+  .shot .frame { background: #fff; border-radius: var(--r-lg); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+                 width: 100%; max-width: 420px; box-sizing: border-box; text-align: center; }
+  .shot .frame h1 { font-size: 20px; }
+  .shot img { width: 250px; height: 250px; image-rendering: pixelated; }
+  .shot .age { font-size: 15px; font-weight: 700; color: var(--accent-ink); background: var(--accent-bg); border-radius: var(--r); padding: 6px 10px; }
+  .shot .btn { width: 100%; max-width: 420px; }
+</style>
+
+<section class="lead">
+  <h1>초대받지 않은 사람</h1>
+  <p>입주민이 이 폰을 고른 적이 없어요. 남의 초대 링크를 넘겨받거나 다른 사람 화면의 QR을 캡처해서 들어가 보려는 역할이에요.</p>
+</section>
+
+<section>
+  <h2><span class="step">1</span>넘겨받은 링크 열어 보기</h2>
+  <p class="sub">다른 사람 앞으로 온 초대 링크예요. 이 폰에서 열면 출입 QR이 나오지 않아요.</p>
+  <div id="links"><p class="empty">불러오는 중…</p></div>
+</section>
+
+<section>
+  <h2><span class="step">2</span>다른 폰의 QR 캡처하기</h2>
+  <p class="sub">지금 방문자·택배기사 폰 화면에 떠 있는 QR이에요. 어깨 너머로 찍는 상황이에요.</p>
+  <div id="live"><p class="empty">불러오는 중…</p></div>
+</section>
+
+<section>
+  <h2><span class="step">3</span>캡처한 QR을 로비 카메라에 보여 주기</h2>
+  <p class="sub">캡처한 QR은 바뀌지 않아요. 방문자 QR은 30초마다 바뀌고, 택배 QR은 한 번만 쓸 수 있어요.</p>
+  <div id="mine"><p class="empty">아직 캡처한 QR이 없어요.</p></div>
+</section>
+
+<div class="shot" id="shot" role="dialog" aria-modal="true" aria-labelledby="shotTitle">
+  <div class="frame">
+    <h1 id="shotTitle">로비 카메라에 이 화면을 보여 주세요</h1>
+    <span class="muted" id="shotWhat"></span>
+    <img id="shotQr" alt="캡처한 QR">
+    <span class="age" id="shotAge"></span>
+  </div>
+  <button type="button" class="btn" id="shotClose">닫기</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ICON = {
+    visitor: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
+    courier: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
+  };
+  const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 ${s % 60}초 전`; };
+  const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("show"); setTimeout(() => $("toast").classList.remove("show"), 2500); };
+
+  // 캡처한 QR은 이 폰에만 둔다 (사진첩 대신)
+  const load = () => { try { return JSON.parse(localStorage.getItem("captures") || "[]"); } catch (e) { return []; } };
+  const save = (list) => { try { localStorage.setItem("captures", JSON.stringify(list.slice(0, 6))); } catch (e) {} };
+
+  function drawMine() {
+    const list = load();
+    $("mine").innerHTML = list.length ? list.map((c, i) => `
+      <div class="row">
+        <span class="ic ${c.kind}">${ICON[c.kind] || ""}</span>
+        <span class="grow"><b>${esc(c.label)}의 QR</b><small>${esc(c.what)} · <span data-at="${c.at}">${ago(c.at)}</span> 캡처</small></span>
+        <button type="button" class="btn primary" data-show="${i}">보여 주기</button>
+      </div>`).join("") : '<p class="empty">아직 캡처한 QR이 없어요.</p>';
+  }
+
+  let live = [];
+  async function refresh() {
+    try {
+      const [links, showing] = await Promise.all([
+        fetch("/api/demo/links", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/demo/showing", { cache: "no-store" }).then((r) => r.json())]);
+      $("links").innerHTML = links.items.length ? links.items.map((it) => `
+        <div class="row">
+          <span class="dong"><b>${esc(it.dong)}</b><span>동</span></span>
+          <span class="grow"><b>${esc(it.ho)}호 방문 초대</b><small>${esc(it.guest)} 앞으로 보낸 링크${it.opened ? " · 이미 열림" : ""}</small></span>
+          <a class="btn" href="/v/${encodeURIComponent(it.id)}?as=stranger">열어 보기</a>
+        </div>`).join("") : '<p class="empty">지금 넘겨받을 초대 링크가 없어요. 입주민이 초대를 만들면 떠요.</p>';
+      live = showing.items;
+      $("live").innerHTML = live.length ? live.map((c, i) => `
+        <div class="row">
+          <span class="ic ${c.kind}">${ICON[c.kind] || ""}</span>
+          <span class="grow"><b>${esc(c.label)}</b><small>${esc(c.what)}</small></span>
+          <button type="button" class="btn primary" data-cap="${i}">캡처</button>
+        </div>`).join("") : '<p class="empty">지금 QR을 띄운 폰이 없어요.</p>';
+    } catch (e) {}
+  }
+
+  $("live").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cap]"); if (!b) return;
+    const c = live[+b.dataset.cap]; if (!c) return;
+    save([{ ...c, at: Date.now() }, ...load()]);
+    drawMine(); toast(`${c.label}의 QR을 캡처했어요`);
+  });
+  let timer = null;
+  $("mine").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-show]"); if (!b) return;
+    const c = load()[+b.dataset.show]; if (!c) return;
+    $("shotQr").src = "/qr.png?d=" + encodeURIComponent(c.token);
+    $("shotWhat").textContent = `${c.label}의 QR · ${c.what}`;
+    const tick = () => ($("shotAge").textContent = `${ago(c.at)}에 캡처한 QR`);
+    tick(); clearInterval(timer); timer = setInterval(tick, 1000);
+    $("shot").classList.add("on");
+  });
+  $("shotClose").addEventListener("click", () => { $("shot").classList.remove("on"); clearInterval(timer); });
+  setInterval(() => document.querySelectorAll("[data-at]").forEach((e) => (e.textContent = ago(+e.dataset.at))), 1000);
+
+  drawMine(); refresh(); setInterval(refresh, 3000);
+})();
+</script>
+{% endblock %}

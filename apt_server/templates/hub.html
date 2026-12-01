@@ -26,7 +26,13 @@
   .dim { position: fixed; inset: 0; background: rgba(24,24,27,.45); display: none; z-index: 10; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 440px; margin: 0 auto; background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0;
            padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); display: none; flex-direction: column; gap: 16px; z-index: 11; box-sizing: border-box; }
-  .open .dim { display: block; } .open .sheet { display: flex; }
+  .open .dim { display: block; } .sheet.on { display: flex; }
+  /* 방문자 종류 고르기 */
+  .kinds { display: flex; flex-direction: column; gap: 10px; }
+  .kind { display: flex; align-items: center; gap: 14px; border: 1.5px solid var(--line); border-radius: var(--r-lg); padding: 14px; text-decoration: none; color: var(--text); }
+  .kind .ic { flex: none; width: 52px; height: 52px; border-radius: var(--r); background: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .kind b { display: block; font-size: 18px; } .kind small { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+  .kind .tx { flex: 1; min-width: 0; }
   .grab { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D4D2CC; }
   .sheet h2 { margin: 0 0 4px; font-size: 21px; }
   .x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--sunken); border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -62,10 +68,10 @@
     <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
     <span class="tx"><b>입주민<span class="last">지난번 선택</span></b><small>방문자 초대, 쇼핑, 내 택배</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </button>
-  <a class="role visitor role-visitor" data-role="visitor" href="/visit">
+  <button type="button" class="role visitor role-visitor" data-role="visitor" id="visitorBtn">
     <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
-    <span class="tx"><b>방문자<span class="last">지난번 선택</span></b><small>받은 초대로 30초마다 바뀌는 출입 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
-  </a>
+    <span class="tx"><b>방문자<span class="last">지난번 선택</span></b><small>초대받은 방문자 · 미확인 방문자</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+  </button>
   <a class="role courier role-courier" data-role="courier" href="/courier">
     <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
     <span class="tx"><b>택배기사<span class="last">지난번 선택</span></b><small>오늘 배송 목록과 택배 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
@@ -75,7 +81,7 @@
 <div class="foot">발표자 iPad인가요? <a href="/present">발표자 화면 열기</a></div>
 
 <div class="dim" id="dim"></div>
-<div class="sheet role-resident" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+<div class="sheet role-resident" id="resSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="grab"></div>
   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px">
     <div><h2 id="sheetTitle">어느 집 입주민인가요?</h2><span class="muted">시연용이라 로그인 대신 세대를 골라요</span></div>
@@ -89,6 +95,24 @@
   <a class="enter" id="enter" href="/home"></a>
 </div>
 
+<div class="sheet" id="visSheet" role="dialog" aria-modal="true" aria-labelledby="visTitle">
+  <div class="grab"></div>
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px">
+    <div><h2 id="visTitle">어떤 방문자인가요?</h2><span class="muted">발표에서 맡을 역할을 골라요</span></div>
+    <button type="button" class="x" data-close aria-label="닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+  </div>
+  <div class="kinds">
+    <a class="kind role-visitor" href="/visit" data-kind="visitor">
+      <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
+      <span class="tx"><b>초대받은 방문자</b><small>입주민이 이 폰을 골라 초대해요. 30초마다 바뀌는 출입 QR</small></span>
+    </a>
+    <a class="kind role-stranger" href="/stranger" data-kind="stranger">
+      <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="4"></circle><path d="M3 21c1.3-3.6 3.9-5.6 7-6"></path><path d="M16.5 15.2a2.5 2.5 0 1 1 3.2 2.4c-.5.2-.7.6-.7 1.1v.3M19 21.5h.01"></path></svg></span>
+      <span class="tx"><b>미확인 방문자</b><small>초대 없이 넘겨받은 링크나 캡처한 QR로 들어가 보려는 사람</small></span>
+    </a>
+  </div>
+</div>
+
 <script>
 (() => {
   const CX = {{ complex | tojson }};
@@ -97,7 +121,7 @@
   // 이 폰이 마지막으로 고른 역할
   let lastRole = null;
   try { lastRole = localStorage.getItem("role"); } catch (e) {}
-  document.querySelector(`.role[data-role="${lastRole}"]`)?.classList.add("mine");
+  document.querySelector(`.role[data-role="${lastRole === "stranger" ? "visitor" : lastRole}"]`)?.classList.add("mine");
 
   // 연결된 기기 수 (로비폰 제외)
   async function count() {
@@ -155,14 +179,16 @@
     } catch (e) {}
   }
   function open() {
-    document.body.classList.add("open");
+    document.body.classList.add("open"); $("resSheet").classList.add("on");
     draw();
     keepFloorInView();
     loadUnits().then(() => { const top = $("floors").scrollTop; draw(); $("floors").scrollTop = top; });
   }
-  const close = () => document.body.classList.remove("open");
+  const close = () => { document.body.classList.remove("open"); document.querySelectorAll(".sheet").forEach((e) => e.classList.remove("on")); };
   $("residentBtn").addEventListener("click", open);
+  $("visitorBtn").addEventListener("click", () => { document.body.classList.add("open"); $("visSheet").classList.add("on"); });
   $("close").addEventListener("click", close);
+  document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", close));
   $("dim").addEventListener("click", close);
 })();
 </script>

@@ -279,6 +279,52 @@ class SystemTest(unittest.TestCase):
                                         "kind": "", "detail": ""}
         self.assertEqual(self.web.get("/api/hub/status").get_json()["counts"]["courier"], 0)
 
+    def test_resident_picks_visitor_phone_and_only_that_phone_opens(self):
+        from apt_server import app as app_module
+        app_module._presence.clear(); app_module._phone_no.clear(); app_module._captures.clear()
+        self.assertEqual(self.web.post("/api/hub/ping", json={"device": "vA", "role": "visitor"}).get_json()["label"], "방문자 폰 1")
+        self.web.post("/api/hub/ping", json={"device": "vB", "role": "visitor"})
+        self.web.post("/api/hub/ping", json={"device": "sX", "role": "stranger"})
+        phones = self.web.get("/api/visit/phones").get_json()["phones"]
+        self.assertEqual([(p["device"], p["label"]) for p in phones], [("vA", "방문자 폰 1"), ("vB", "방문자 폰 2")])
+        # 입주민이 방문자 폰 2를 고른다 → 이름 자리에 '방문자 폰 2'
+        res = self.web.post("/home/101/1203/invites", data={"for_device": "vB", "duration": "2h"})
+        invite_id = res.headers["Location"].rsplit("/", 1)[-1]
+        states = self.web.get("/home/101/1203/state").get_json()["items"]
+        self.assertEqual(states[0]["guest"], "방문자 폰 2")
+        # 받은 초대함: 고른 폰에만 보인다
+        open_for = lambda d: [it["id"] for it in self.web.get(f"/api/visit/open?device={d}").get_json()["items"]]
+        self.assertEqual((open_for("vB"), open_for("vA"), open_for("sX")), ([invite_id], [], []))
+        # 미확인 방문자 폰은 넘겨받은 링크를 열어도 등록되지 않는다
+        stranger = FakePhone()
+        res = self.web.post(f"/api/visitor/{invite_id}/register", json={"pub": stranger.spki_b64(), "device": "sX"})
+        self.assertEqual(res.status_code, 403)
+        self.assertIn("다른 폰", res.get_json()["reason"])
+        self.assertEqual(self.decide(stranger.token(invite_id))[:3:2], (False, "기기가 등록되지 않은 링크"))
+        phone = FakePhone()
+        self.assertTrue(self.web.post(f"/api/visitor/{invite_id}/register",
+                                      json={"pub": phone.spki_b64(), "device": "vB"}).get_json()["ok"])
+        self.assertTrue(self.decide(phone.token(invite_id))[0])
+        self.assertIn("미확인 방문자", self.web.get(f"/v/{invite_id}?as=stranger").get_data(as_text=True))
+        # 목록에 없는 기기를 보내면 고르지 않은 것과 같다
+        res = self.web.post("/home/101/1203/invites", data={"for_device": "nobody", "duration": "2h"})
+        self.assertIn(res.headers["Location"].rsplit("/", 1)[-1], open_for("vA"))
+
+    def test_stranger_captures_qr_shown_on_other_phones(self):
+        from apt_server import app as app_module
+        app_module._presence.clear(); app_module._phone_no.clear(); app_module._captures.clear()
+        self.web.post("/api/hub/ping", json={"device": "vA", "role": "visitor"})
+        self.assertIn("초대받지 않은 사람", self.web.get("/stranger").get_data(as_text=True))
+        self.assertEqual(self.web.post("/api/demo/showing", json={"device": "vA", "kind": "hack", "token": "x"}).status_code, 400)
+        self.web.post("/api/demo/showing", json={"device": "vA", "kind": "visitor", "token": "V1.a.1.b", "what": "101동 1203호 방문"})
+        self.web.post("/api/demo/showing", json={"device": "cC", "kind": "courier", "token": "P1.x", "what": "101동 1203호 택배"})
+        items = self.web.get("/api/demo/showing").get_json()["items"]
+        self.assertEqual([(c["label"], c["token"]) for c in items], [("방문자 폰 1", "V1.a.1.b"), ("택배기사 폰", "P1.x")])
+        app_module._captures["vA"]["seen"] -= 60                 # 화면을 닫은 지 오래된 QR은 빠진다
+        self.assertEqual(len(self.web.get("/api/demo/showing").get_json()["items"]), 1)
+        invite_id = self.resident_invite("민수")
+        self.assertEqual([it["id"] for it in self.web.get("/api/demo/links").get_json()["items"]], [invite_id])
+
     def test_visitor_inbox_shows_only_unopened_valid_invites(self):
         fresh = self.resident_invite("민수")
         opened = self.resident_invite("지은")

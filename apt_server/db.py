@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS invites (
     device_bound_at TEXT,
     used_at TEXT,
     used_by TEXT,
-    guest TEXT,                   -- 방문자 이름 (입주민이 적은 것)
+    guest TEXT,                   -- 방문자 이름 (입주민이 고른 방문자 폰, 예: 방문자 폰 1)
+    for_device TEXT,              -- 입주민이 고른 방문자 폰의 기기 ID (이 폰에서만 열 수 있음)
     revoked INTEGER NOT NULL DEFAULT 0   -- 입주민이 취소함
 );
 CREATE TABLE IF NOT EXISTS parcels (
@@ -79,6 +80,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE invites ADD COLUMN guest TEXT")
     if "revoked" not in columns:
         conn.execute("ALTER TABLE invites ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0")
+    if "for_device" not in columns:
+        conn.execute("ALTER TABLE invites ADD COLUMN for_device TEXT")
     conn.commit()
 
 

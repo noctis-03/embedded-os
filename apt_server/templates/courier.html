@@ -86,8 +86,18 @@
   let TODAY = "";
   const REAL = {{ real_dong | tojson }};
 
+  // 시연: 지금 띄운 택배 QR을 서버에 알린다 → 미확인 방문자 폰이 '캡처'해 볼 수 있다
+  let showingQr = null;
+  function announce() {
+    if (!showing || !showingQr) return;
+    fetch("/api/demo/showing", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device: window.DEVICE_ID || "", kind: "courier", token: showingQr.token,
+                             what: `${showingQr.dong}동 ${showingQr.ho}호 택배` }) }).catch(() => {});
+  }
+  setInterval(announce, 5000);
+
   function showQr(d) {
-    showing = d.invoice;
+    showing = d.invoice; showingQr = d; announce();
     $("qDong").textContent = d.dong;
     $("qHo").textContent = `동 ${d.ho}호`;
     $("qItem").textContent = d.item ? `${d.item}${d.shop ? " · " + d.shop : ""}` : "직접 받은 QR";

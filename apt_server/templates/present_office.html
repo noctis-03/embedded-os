@@ -244,27 +244,36 @@ refreshDevices(); setInterval(refreshDevices, 3000);
 const newEvents = (d, base) => d.events.filter((e) => e.id > base.lastId);
 const SCENARIOS = [
   { name: "방문자 초대부터 입장까지", done: "방문자가 비밀번호 없이 QR 하나로 들어왔어요", steps: [
-    { who: "입주민 폰", role: "resident", what: "‘방문자 초대’에서 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
+    { who: "입주민 폰", role: "resident", what: "‘방문자 초대’에서 ‘방문자 폰 1’을 골라 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
       check: (d, c) => { const n = d.invites.find((i) => !c.base.inviteIds.includes(i.id)); if (n) c.focus.invite = n.id; return !!n; } },
-    { who: "방문자 폰", role: "visitor", what: "입주민 폰에 뜬 초대 QR을 방문자 폰 카메라로 찍어 주세요", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
+    { who: "방문자 폰 1", role: "visitor", what: "방문자 폰 1의 ‘받은 초대’에 뜬 초대를 열어 주세요 (입주민 폰의 초대 QR을 찍어도 돼요)", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
       check: (d, c) => d.invites.some((i) => (!c.focus.invite || i.id === c.focus.invite) && (i.status === "opened" || i.status === "entered")) },
-    { who: "방문자 폰", role: "visitor", what: `방문자 폰의 출입 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+    { who: "방문자 폰 1", role: "visitor", what: `방문자 폰 1의 출입 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
       wait: "로비가 QR을 읽으면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && e.allowed) },
     { who: "입주민 폰", role: "resident", what: "입주민 폰에 ‘들어왔어요’ 알림이 떴는지 보여 주세요" },
   ] },
-  { name: "캡처한 QR 막기", done: "사진으로 찍어 둔 QR은 30초가 지나 쓸모없어졌어요", steps: [
-    { who: "방문자 폰", role: "visitor", what: "방문자 폰의 출입 QR 화면을 다른 폰으로 사진 찍어 두세요" },
-    { who: "발표자", role: "presenter", what: "30초만 기다려 주세요. 그동안 방문자 폰의 QR은 새로 바뀌어요", wait: "30초가 지나면 자동으로 넘어가요",
-      check: (d, c) => Date.now() - c.since >= 31000 },
-    { who: "다른 폰", role: "visitor", what: `찍어 둔 사진 속 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+  { name: "캡처한 QR 막기", done: "캡처해 둔 방문자 QR은 1분 안에 쓸모없어졌어요", steps: [
+    { who: "방문자 폰 1", role: "visitor", what: "방문자 폰 1에 출입 QR 화면을 띄워 주세요" },
+    { who: "미확인 방문자 폰", role: "stranger", what: "‘다른 폰의 QR 캡처하기’에서 방문자 폰 1의 QR을 캡처해 주세요" },
+    { who: "발표자", role: "presenter", what: "1분만 기다려 주세요. 그동안 방문자 폰의 QR은 30초마다 새로 바뀌어요", wait: "1분이 지나면 자동으로 넘어가요",
+      check: (d, c) => Date.now() - c.since >= 61000 },
+    { who: "미확인 방문자 폰", role: "stranger", what: `캡처한 QR을 ${REAL}동 로비 카메라에 보여 주세요. ‘만료된 QR’로 거부돼요`, where: `지금 여기: ${REAL}동 로비 카메라`,
       wait: "로비가 거부하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && !e.allowed) },
   ] },
-  { name: "링크 넘겨주기 막기", done: "초대는 처음 연 폰 한 대에만 묶여서 넘겨줘도 못 써요", steps: [
-    { who: "입주민 폰", role: "resident", what: "새 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
+  { name: "링크 넘겨주기 막기", done: "초대는 입주민이 고른 폰에서만 열려서, 링크를 넘겨받아도 못 써요", steps: [
+    { who: "입주민 폰", role: "resident", what: "‘방문자 폰 1’을 골라 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
       check: (d, c) => { const n = d.invites.find((i) => !c.base.inviteIds.includes(i.id)); if (n) c.focus.invite = n.id; return !!n; } },
-    { who: "방문자 폰", role: "visitor", what: "방문자 폰으로 초대 QR을 찍어 먼저 열어 주세요", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
+    { who: "미확인 방문자 폰", role: "stranger", what: "‘넘겨받은 링크 열어 보기’에서 그 초대를 열어 보세요. ‘다른 폰 앞으로 보낸 초대’라 QR이 안 나와요" },
+    { who: "방문자 폰 1", role: "visitor", what: "방문자 폰 1의 ‘받은 초대’에서 같은 초대를 열어 주세요. 이 폰에서는 QR이 나와요", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
       check: (d, c) => d.invites.some((i) => (!c.focus.invite || i.id === c.focus.invite) && i.status === "opened") },
-    { who: "택배기사 폰", role: "courier", what: "다른 폰(택배기사 폰)으로 같은 초대 QR을 찍어 보세요. ‘이미 다른 기기에서 열렸어요’가 떠요" },
+  ] },
+  { name: "캡처한 택배 QR 막기", done: "택배 QR은 한 번 쓰면 끝이라, 캡처본으로는 들어갈 수 없어요", steps: [
+    { who: "택배기사 폰", role: "courier", what: "오늘 배송 하나를 눌러 택배 QR을 띄워 주세요" },
+    { who: "미확인 방문자 폰", role: "stranger", what: "‘다른 폰의 QR 캡처하기’에서 택배기사 폰의 QR을 캡처해 주세요" },
+    { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${REAL}동 로비 카메라에 보여 주세요. 문이 열려요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+      wait: "로비가 허용하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "parcel" && e.allowed) },
+    { who: "미확인 방문자 폰", role: "stranger", what: `캡처한 택배 QR을 ${REAL}동 로비 카메라에 보여 주세요. ‘이미 사용됨’으로 거부돼요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+      wait: "로비가 거부하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "parcel" && !e.allowed) },
   ] },
   { name: "인터넷 끊겨도 택배는 열림", done: "서버 없이도 택배사 서명을 로비가 직접 확인했고, 다시 연결되자 기록이 올라왔어요", steps: [
     { who: "발표자", role: "presenter", what: `${REAL}동 로비의 네트워크를 끊어 주세요`, action: { label: `${REAL}동 네트워크 차단`, run: () => setNetwork(REAL, true) },

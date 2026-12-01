@@ -13,7 +13,7 @@
 
 <section class="share">
   <span class="tag info">초대를 만들었어요 · {{ status[1] }}</span>
-  <h1>{{ (invite.guest ~ "님 폰으로") if invite.guest else "방문자 폰으로" }}<br>이 QR을 찍게 하세요</h1>
+  <h1>{{ (invite.guest ~ "에서") if invite.guest and invite.guest.startswith("방문자 폰") else (invite.guest ~ "님 폰으로") if invite.guest else "방문자 폰으로" }}<br>이 QR을 찍게 하세요</h1>
   <div class="muted" style="font-size:15px">{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] }} · {{ dong }}동 {{ ho }}호 방문</div>
   <div class="qrf"><img src="/qr.png?d={{ link | urlencode }}" alt="방문 링크 QR" width="208" height="208"></div>
   <div class="acts">

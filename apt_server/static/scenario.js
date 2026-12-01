@@ -3,13 +3,13 @@
 // 감지가 안 될 때를 대비해 '다음 단계로'로 직접 넘길 수 있다.
 //
 // 시나리오 = { id, name, steps: [ { who, role, what, wait?, check?(data, ctx), action?: { label, run(ctx) } } ] }
-//   who    : 누가 할지 (예: "방문자 폰")       role: 그 역할 색 (resident/visitor/courier/office/inner/presenter)
+//   who    : 누가 할지 (예: "방문자 폰")       role: 그 역할 색 (resident/visitor/stranger/courier/office/inner/presenter)
 //   check  : 실시간 데이터를 보고 끝났으면 true. 없으면 발표자가 '다음 단계로'를 누른다.
 //   ctx.base   : 이 단계가 시작될 때의 snapshot(data)   ctx.start: 시나리오 시작 때의 snapshot
 //   ctx.focus  : 단계끼리 넘겨주는 값 (예: 방금 만든 초대 id)   ctx.since: 이 단계 시작 시각(ms)
 import { esc } from "/static/scene3d.js";
 
-const ROLE_VAR = { resident: "--resident", visitor: "--visitor", courier: "--courier", office: "--office",
+const ROLE_VAR = { resident: "--resident", visitor: "--visitor", stranger: "--stranger", courier: "--courier", office: "--office",
                    inner: "--inner", presenter: "--text" };
 
 export function mountScenario({ root, scenarios, storeKey, snapshot, timeOf, onChange }) {

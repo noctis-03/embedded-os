@@ -3,7 +3,7 @@
    모든 화면이 이 파일의 색·글자·부품을 쓴다. 화면별 CSS는 배치만 다룬다.
 
    역할 색 (화면 어디서나 같은 뜻)
-     입주민 = 파랑 · 방문자 = 주황 · 택배기사/택배사 = 보라 · 관리사무소 = 청록 · 내부 배달 = 갈색
+     입주민 = 파랑 · 방문자 = 주황 · 미확인 방문자 = 회색 · 택배기사/택배사 = 보라 · 관리사무소 = 청록 · 내부 배달 = 갈색
    상태 색 (역할 색과 겹치지 않게)
      허용 = 초록 · 거부/위험 = 빨강 · 주의 = 호박 · 대기/없음 = 회색 */
 
@@ -27,6 +27,7 @@
   --courier:  #6D3FD1;  --courier-bg:  #F2EDFC;  --courier-ink:  #5428B0;
   --office:   #0F766E;  --office-bg:   #E3F3F1;  --office-ink:   #0B5F58;
   --inner:    #8B5E34;  --inner-bg:    #F6EEE6;  --inner-ink:    #6E4826;
+  --stranger: #475467;  --stranger-bg: #ECEEF2;  --stranger-ink: #344054;   /* 미확인 방문자: 회색 (빨강은 거부 전용) */
 
   --ok: #15803D;   --ok-bg: #DCFCE7;   --ok-ink: #166534;
   --no: #B42318;   --no-bg: #FDECEA;   --no-ink: #9B1C12;
@@ -44,6 +45,7 @@
 .role-visitor   { --accent: var(--visitor);  --accent-bg: var(--visitor-bg);  --accent-ink: var(--visitor-ink); }
 .role-courier   { --accent: var(--courier);  --accent-bg: var(--courier-bg);  --accent-ink: var(--courier-ink); }
 .role-office    { --accent: var(--office);   --accent-bg: var(--office-bg);   --accent-ink: var(--office-ink); }
+.role-stranger  { --accent: var(--stranger); --accent-bg: var(--stranger-bg); --accent-ink: var(--stranger-ink); }
 .role-inner     { --accent: var(--inner);    --accent-bg: var(--inner-bg);    --accent-ink: var(--inner-ink); }
 
 html { -webkit-text-size-adjust: 100%; }

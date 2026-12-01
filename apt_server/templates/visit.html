@@ -69,7 +69,7 @@
   async function refresh() {
     await prune();
     try {
-      const { items } = await (await fetch("/api/visit/open", { cache: "no-store" })).json();
+      const { items } = await (await fetch(`/api/visit/open?device=${encodeURIComponent(window.DEVICE_ID || "")}`, { cache: "no-store" })).json();
       document.getElementById("open").innerHTML = items.length
         ? items.map((it) => row(it, "QR 열기", true)).join("")
         : (mine().length ? "" : '<section><p class="empty">아직 받은 초대가 없어요. 입주민 폰에서 초대를 만들어 보세요.</p></section>');

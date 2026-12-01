@@ -30,8 +30,9 @@
   {% set role_icons = {
   "resident": '<path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path>',
   "visitor": '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path>',
+  "stranger": '<circle cx="10" cy="8" r="4"></circle><path d="M3 21c1.3-3.6 3.9-5.6 7-6"></path><path d="M16.5 15.2a2.5 2.5 0 1 1 3.2 2.4c-.5.2-.7.6-.7 1.1v.3M19 21.5h.01"></path>',
   "courier": '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path>'} %}
-  <span class="role-chip"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ role_icons.get(role, "") | safe }}</svg></span>{{ role_names[role] }}{% if role == "resident" and role_detail %} · {{ role_detail }}{% elif role == "courier" %} · CJ{% endif %}</span></nav>{% endif %}
+  <span class="role-chip"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ role_icons.get(role, "") | safe }}</svg></span><span data-whoami>{{ role_names[role] }}</span>{% if role == "resident" and role_detail %} · {{ role_detail }}{% elif role == "courier" %} · CJ{% endif %}</span></nav>{% endif %}
 <script>
   // 역할 선택 화면에 '연결된 기기'로 보이도록 5초마다 신호를 보낸다
   (() => {
@@ -39,8 +40,12 @@
     try { id = localStorage.getItem("deviceId") || Math.random().toString(36).slice(2, 12);
           localStorage.setItem("deviceId", id); localStorage.setItem("role", {{ role | tojson }}); }
     catch (e) { id = Math.random().toString(36).slice(2, 12); }
+    window.DEVICE_ID = id;
+    // 초대받은 방문자 폰은 서버가 붙인 번호('방문자 폰 1')를 역할 표지에 보여 준다
     const ping = () => fetch("/api/hub/ping", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ device: id, role: {{ role | tojson }}, detail: {{ (role_detail or "") | tojson }} }) }).catch(() => {});
+      body: JSON.stringify({ device: id, role: {{ role | tojson }}, detail: {{ (role_detail or "") | tojson }} }) })
+      .then((r) => r.json()).then((d) => { if (d.label) document.querySelectorAll("[data-whoami]").forEach((e) => (e.textContent = d.label)); })
+      .catch(() => {});
     ping(); setInterval(ping, 5000);
   })();
 </script>

@@ -48,12 +48,15 @@ app.config["DB_PATH"] = None          # 테스트에서 바꿀 수 있게
 app.config["COURIER_URL"] = "http://127.0.0.1:7000"   # 택배사 서버
 app.config["PANEL_URL"] = "http://127.0.0.1:8100"     # 테스트 패널 (시연 버튼이 거쳐 간다)
 
-ROLES = ["resident", "visitor", "courier", "lobby", "admin", "panel", "presenter"]
+ROLES = ["resident", "visitor", "stranger", "courier", "lobby", "admin", "panel", "presenter"]
 PRESENCE_SECONDS = 12
 LOBBY_ONLINE_SECONDS = 7                          # 로비폰은 3초마다 서버에 묻는다
 _presence: dict[str, dict] = {}                   # 기기 ID → {role, seen, kind, detail}
 _lobbies: dict[str, tuple[bool, float]] = {}      # 동 → (가상 여부, 마지막 신호 시각)
 _presence_lock = threading.Lock()
+_phone_no: dict[str, int] = {}                    # 방문자 기기 ID → 번호 ('방문자 폰 1'), 접속 순서대로
+_captures: dict[str, dict] = {}                   # 화면에 떠 있는 QR (미확인 방문자 폰의 '캡처' 시연용)
+CAPTURE_SECONDS = 15                              # 이 시간 안에 다시 알린 QR만 '지금 떠 있음'
 
 
 def device_kind(user_agent: str) -> str:
@@ -72,11 +75,28 @@ def mark_present(device: str, role: str, kind: str = "", detail: str = "") -> No
         with _presence_lock:
             _presence[device] = {"role": role, "seen": time.monotonic(), "kind": kind[:20],
                                  "detail": detail[:40]}
+            if role == "visitor" and device not in _phone_no:
+                _phone_no[device] = max(_phone_no.values(), default=0) + 1
 
 
-ROLE_NAMES = {"resident": "입주민", "visitor": "방문자", "courier": "택배기사",
+def phone_label(device: str) -> str:
+    """초대받은 방문자 폰의 이름. 입주민이 초대할 때 이 이름으로 고른다."""
+    with _presence_lock:
+        n = _phone_no.get(device)
+    return f"방문자 폰 {n}" if n else ""
+
+
+ROLE_NAMES = {"resident": "입주민", "visitor": "방문자", "stranger": "미확인 방문자", "courier": "택배기사",
               "lobby": "로비폰", "admin": "관리사무소", "panel": "테스트 패널",
               "presenter": "발표자"}
+
+
+def honor(guest: str) -> str:
+    """사람 이름에는 '님'을 붙이고, 입주민이 고른 기기 이름('방문자 폰 1')에는 붙이지 않는다."""
+    return guest if guest.startswith("방문자") else f"{guest}님"
+
+
+app.jinja_env.filters["honor"] = honor
 
 
 @app.context_processor
@@ -119,9 +139,10 @@ def hub():
 @app.post("/api/hub/ping")
 def hub_ping():
     data = request.get_json(silent=True) or {}
-    mark_present(str(data.get("device", "")), str(data.get("role", "")),
+    device = str(data.get("device", ""))
+    mark_present(device, str(data.get("role", "")),
                  device_kind(request.headers.get("User-Agent", "")), str(data.get("detail", "")))
-    return jsonify(ok=True)
+    return jsonify(ok=True, label=phone_label(device))
 
 
 def live_devices(me: str = "") -> list[dict]:
@@ -131,7 +152,9 @@ def live_devices(me: str = "") -> list[dict]:
             if now - info["seen"] > PRESENCE_SECONDS:
                 del _presence[device]
         return [{"role": i["role"], "role_name": ROLE_NAMES.get(i["role"], i["role"]),
-                 "kind": i["kind"], "detail": i["detail"], "ago": int(now - i["seen"]),
+                 "kind": i["kind"], "ago": int(now - i["seen"]),
+                 "detail": (f"방문자 폰 {_phone_no[d]}" if i["role"] == "visitor" and d in _phone_no
+                            else "미확인 방문자" if i["role"] == "stranger" else i["detail"]),
                  "me": bool(me) and d == me}
                 for d, i in _presence.items() if not d.startswith("lobby:")]
 
@@ -331,6 +354,8 @@ def reset_all():
     with db() as conn:
         for table in ("invites", "parcels", "access_log", "home_events"):
             conn.execute(f"DELETE FROM {table}")
+    with _presence_lock:
+        _captures.clear()
     done = {"단지 서버": True}
     try:
         done["세대 모듈"] = requests.post(f"http://127.0.0.1:{cx.HOME_PORT}/api/reset", timeout=3).ok
@@ -544,14 +569,15 @@ def visit_window(form, now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
     return start, end
 
 
-def insert_invite(dong: str, ho: str, start: dt.datetime, end: dt.datetime, guest: str) -> str:
+def insert_invite(dong: str, ho: str, start: dt.datetime, end: dt.datetime, guest: str,
+                  for_device: str | None = None) -> str:
     invite_id = secrets.token_urlsafe(9)
     with db() as conn:
         conn.execute(
-            "INSERT INTO invites (id, dong, ho, start, end, created, guest) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO invites (id, dong, ho, start, end, created, guest, for_device) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (invite_id, dong, ho, start.isoformat(timespec="minutes"),
-             end.isoformat(timespec="minutes"), now_text(), guest[:20] or None))
+             end.isoformat(timespec="minutes"), now_text(), guest[:20] or None, for_device or None))
     return invite_id
 
 
@@ -638,8 +664,24 @@ def resident_home(dong, ho):
 def resident_create(dong, ho):
     dong, ho = unit_or_404(dong, ho)
     start, end = visit_window(request.form, clock.now().replace(second=0, microsecond=0))
-    invite_id = insert_invite(dong, ho, start, end, request.form.get("guest", "").strip())
+    # 이름을 적는 대신 지금 접속한 '초대받은 방문자' 폰을 고른다. 고른 폰에서만 링크를 열 수 있다.
+    for_device = request.form.get("for_device", "").strip()[:40]
+    guest = phone_label(for_device) if for_device else ""
+    if for_device and not guest:
+        for_device = ""                              # 목록에 없는 기기는 무시 (선택 안 함과 같게)
+    invite_id = insert_invite(dong, ho, start, end, guest or request.form.get("guest", "").strip(), for_device)
     return redirect(url_for("resident_share", dong=dong, ho=ho, invite_id=invite_id))
+
+
+@app.get("/api/visit/phones")
+def visitor_phones():
+    """입주민 초대 화면에서 고를 수 있는 '초대받은 방문자' 폰 (지금 접속한 것만)."""
+    now = time.monotonic()
+    with _presence_lock:
+        phones = [{"device": d, "label": f"방문자 폰 {_phone_no[d]}", "kind": i["kind"], "no": _phone_no[d]}
+                  for d, i in _presence.items()
+                  if i["role"] == "visitor" and d in _phone_no and now - i["seen"] <= PRESENCE_SECONDS]
+    return jsonify(phones=sorted(phones, key=lambda p: p["no"]))
 
 
 def unit_invite_or_404(dong, ho, invite_id):
@@ -655,7 +697,7 @@ def share_text(invite, link: str) -> str:
     start, end = parse_local(invite["start"]), parse_local(invite["end"])
     when = f"{start:%m/%d %H:%M} ~ {end:%H:%M}" if start.date() == end.date() \
         else f"{start:%m/%d %H:%M} ~ {end:%m/%d %H:%M}"
-    who = f"{invite['guest']}님, " if invite["guest"] else ""
+    who = f"{honor(invite['guest'])}, " if invite["guest"] else ""
     return (f"{who}{invite['dong']}동 {invite['ho']}호 방문 초대예요.\n"
             f"방문 시간: {when}\n"
             f"아래 링크를 열면 공동현관용 QR이 나와요. 처음 연 폰에서만 쓸 수 있어요.\n{link}")
@@ -740,7 +782,9 @@ def visitor_page(invite_id):
     if invite is None:
         abort(404)
     guest = invite["guest"] or "방문자"
-    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS, role="visitor",
+    as_stranger = request.args.get("as") == "stranger"     # 미확인 방문자 폰이 넘겨받은 링크를 열 때
+    return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS,
+                           role="stranger" if as_stranger else "visitor",
                            server_epoch=clock.time(),
                            role_detail=f"{guest} 초대 · {invite['dong']}동 {invite['ho']}호")
 
@@ -753,11 +797,14 @@ def visitor_inbox():
 @app.get("/api/visit/open")
 def open_invites():
     """시뮬레이션용 '받은 초대함': 아직 아무 폰도 열지 않은, 유효한 초대.
+    입주민이 이 폰을 골라 보낸 초대(또는 아무 폰도 고르지 않은 초대)만 보인다.
     실제로는 입주민이 보낸 링크(카톡·문자)나 QR로 받는다."""
     now = clock.now()
+    device = request.args.get("device", "")[:40]
     with db() as conn:
         rows = conn.execute("SELECT * FROM invites WHERE device_pub IS NULL AND revoked = 0 "
-                            "AND used_at IS NULL ORDER BY created DESC LIMIT 20").fetchall()
+                            "AND used_at IS NULL AND (for_device IS NULL OR for_device = ?) "
+                            "ORDER BY created DESC LIMIT 20", (device,)).fetchall()
     items = [{"id": r["id"], "guest": r["guest"] or "방문자", "dong": r["dong"], "ho": r["ho"],
               "start": r["start"], "end": r["end"]}
              for r in rows if now <= parse_local(r["end"])]
@@ -775,6 +822,54 @@ def known_invites():
     with db() as conn:
         rows = conn.execute(f"SELECT id FROM invites WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
     return jsonify(ids=[r["id"] for r in rows])
+
+
+# ---------------- 미확인 방문자 (시연용) ----------------
+# 초대를 받지 않은 사람이 넘겨받은 링크나 캡처한 QR로 들어오려는 장면을 실제 폰으로 보여 준다.
+# 방문자·택배기사 폰은 화면에 띄운 QR을 여기에 알리고, 미확인 방문자 폰은 그걸 '캡처'한다.
+# (실제로는 어깨 너머로 찍거나 캡처 사진을 넘겨받는 상황. 서버 메모리에만 잠깐 두고 초기화하면 지운다.)
+
+@app.get("/stranger")
+def stranger_page():
+    return render_template("stranger.html", role="stranger", role_detail="초대 없음")
+
+
+@app.post("/api/demo/showing")
+def demo_showing():
+    """방문자·택배기사 폰: 지금 화면에 띄운 QR을 알린다."""
+    data = request.get_json(silent=True) or {}
+    device, token, kind = str(data.get("device", ""))[:40], str(data.get("token", ""))[:2000], data.get("kind")
+    if not device or not token or kind not in ("visitor", "courier"):
+        return jsonify(ok=False), 400
+    label = phone_label(device) if kind == "visitor" else "택배기사 폰"
+    with _presence_lock:
+        _captures[device] = {"kind": kind, "label": label or "방문자 폰", "token": token,
+                             "what": str(data.get("what", ""))[:40], "seen": time.monotonic()}
+    return jsonify(ok=True)
+
+
+@app.get("/api/demo/showing")
+def demo_showing_list():
+    """미확인 방문자 폰: 지금 다른 폰 화면에 떠 있는 QR 목록 (캡처할 수 있는 것)."""
+    now = time.monotonic()
+    with _presence_lock:
+        for d, c in list(_captures.items()):
+            if now - c["seen"] > CAPTURE_SECONDS:
+                del _captures[d]
+        items = [{k: c[k] for k in ("kind", "label", "token", "what")} for c in _captures.values()]
+    return jsonify(items=sorted(items, key=lambda c: (c["kind"] != "visitor", c["label"])))
+
+
+@app.get("/api/demo/links")
+def demo_links():
+    """미확인 방문자 폰: 넘겨받을 수 있는 초대 링크 (아직 유효한 초대)."""
+    now = clock.now()
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM invites WHERE revoked = 0 AND used_at IS NULL "
+                            "ORDER BY created DESC LIMIT 10").fetchall()
+    return jsonify(items=[{"id": r["id"], "guest": r["guest"] or "방문자", "dong": r["dong"], "ho": r["ho"],
+                           "opened": bool(r["device_pub"])}
+                          for r in rows if now <= parse_local(r["end"])])
 
 
 # ---------------- 택배기사 단말 ----------------
@@ -934,7 +1029,8 @@ def courier_proxy(path):
 @app.post("/api/visitor/<invite_id>/register")
 def register_device(invite_id):
     """처음 연 기기의 공개키를 묶는다. 이후 다른 기기는 거부."""
-    pub = (request.get_json(silent=True) or {}).get("pub", "")
+    data = request.get_json(silent=True) or {}
+    pub = data.get("pub", "")
     try:
         load_device_key(pub)
     except Exception:
@@ -947,6 +1043,8 @@ def register_device(invite_id):
             return jsonify(ok=False, reason="입주민이 취소한 초대예요"), 410
         if invite["device_pub"] and invite["device_pub"] != pub:
             return jsonify(ok=False, reason="이 링크는 이미 다른 기기에서 열렸어요"), 409
+        if invite["for_device"] and invite["for_device"] != str(data.get("device", "")):
+            return jsonify(ok=False, reason="입주민이 다른 폰 앞으로 보낸 초대예요"), 403
         if not invite["device_pub"]:
             conn.execute("UPDATE invites SET device_pub = ?, device_bound_at = ? WHERE id = ?",
                          (pub, now_text(), invite_id))
