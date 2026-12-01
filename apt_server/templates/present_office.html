@@ -75,15 +75,18 @@
 {% endblock %}
 {% block body %}
 <div class="subhead">
-  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
-  <h1>관리사무소 시연</h1>
-  <span class="pill"><span class="dot" id="liveDot"></span><span id="clockLbl" style="color:var(--warn-ink)">연결 중</span><span class="num" id="clock"></span></span>
+  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
+  <span class="sep"></span>
+  <span class="ttl-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"></path><path d="M9 21v-6h6v6M4 21h16"></path></svg></span>
+  <span class="ttl"><h1>관리사무소 시연</h1><small>3D 단지 · 출입 기록 · QR 폐기</small></span>
   <span class="grow"></span>
+  <span class="clk"><span class="dot" id="liveDot"></span><span id="clockLbl">연결 중</span><b id="clock"></b></span>
+  <span class="sep"></span>
   <div class="modes" role="group" aria-label="시연 방식" id="modes">
     <button type="button" data-mode="free" aria-pressed="true">자유 시연</button>
     <button type="button" data-mode="scenario" aria-pressed="false">시나리오 보기</button>
   </div>
-  <button class="btn dark" type="button" id="joinBtn" style="height:48px">참여 QR 보이기</button>
+  <button class="btn" type="button" id="joinBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 20h.01"></path></svg>참여 QR</button>
 </div>
 
 <div class="body">
@@ -294,7 +297,7 @@ startLive(scene, {
     events = (live === null ? data.events : events.concat(data.events)).slice(-80);
     live = data;
     drawLobbies(data.lobbies);
-    $("clockLbl").textContent = data.clock_set ? "시연 시각" : "실시간";
+    $("clockLbl").textContent = data.clock_set ? "시연 시각" : "실시간"; $("clockLbl").className = data.clock_set ? "set" : "";
     $("clock").textContent = data.now;
     $("liveDot").className = "dot on";
     scn.update({ ...data, events, invites: overview.invites });

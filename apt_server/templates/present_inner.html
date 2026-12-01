@@ -14,6 +14,7 @@
   .alarmbar .btn { margin-left: auto; background: #8F1515; border-color: #8F1515; color: #fff; }
   .alarmbar.warn .btn { display: none; }
   .body { flex: 1; min-height: 0; display: flex; gap: 14px; }
+  .body section { margin: 0; }
   .flow { flex: none; width: 250px; box-sizing: border-box; background: #fff; border-radius: var(--r-lg); padding: 18px 16px; display: flex; flex-direction: column; gap: 4px; }
   .flow h2 { margin: 0 0 8px; font-size: 17px; }
   .stp { display: flex; gap: 12px; padding: 8px 0; color: var(--text-3); }
@@ -89,11 +90,13 @@
 {% endblock %}
 {% block body %}
 <div class="subhead">
-  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
-  <h1>내부 택배 배달 시연</h1>
-  <span class="pill"><span class="dot" id="liveDot"></span><span id="clockLbl" style="color:var(--warn-ink)">연결 중</span><span class="num" id="clock"></span></span>
-  <span class="dongplate"><b>{{ home.dong }}</b><span>동 {{ home.ho }}호 · <span id="consent">실내 배송</span></span></span>
+  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
+  <span class="sep"></span>
+  <span class="ttl-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11v17"></path><path d="M16 4l3 2v15M13 12h.01M3 21h18"></path></svg></span>
+  <span class="ttl"><h1>내부 택배 배달 시연</h1><small>{{ home.dong }}동 {{ home.ho }}호 · <span id="consent">실내 배송</span></small></span>
   <span class="grow"></span>
+  <span class="clk"><span class="dot" id="liveDot"></span><span id="clockLbl">연결 중</span><b id="clock"></b></span>
+  <span class="sep"></span>
   <div class="modes" role="group" aria-label="시연 방식" id="modes">
     <button type="button" data-mode="free" aria-pressed="true">자유 시연</button>
     <button type="button" data-mode="scenario" aria-pressed="false">시나리오 보기</button>
@@ -169,7 +172,7 @@ function draw(d) {
   const h = d.home, s = h.sensors || {}, st = h.state;
   $("offline").classList.toggle("on", !h.ok);
   $("consent").textContent = d.consent ? "실내 배송 동의함" : "실내 배송 꺼짐";
-  $("clockLbl").textContent = d.clock_set ? "시연 시각" : "실시간";
+  $("clockLbl").textContent = d.clock_set ? "시연 시각" : "실시간"; $("clockLbl").className = d.clock_set ? "set" : "";
   $("clock").textContent = d.now;
   $("liveDot").className = "dot " + (h.ok ? "on" : "off");
   if (!h.ok) return;
