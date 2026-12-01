@@ -152,8 +152,8 @@ python3 -m unittest -v                            # 자동 테스트
 | 나갔는데 문이 10초 넘게 열림 | 이상: 문 열림 방치 알림 |
 | 문 닫힘 + 현관 비움 | 배송 완료 |
 
-부품 핀(BCM)은 `home/config.py`에만 있다: 현관문 리드 GPIO5, 중문 리드 GPIO6, 도어락 릴레이 GPIO16, 부저 GPIO20,
-HLK-LD2410C는 UART(`/dev/serial0`, 115200bps, 5V 전원), 무게 매트 HX711 DOUT GPIO23 · SCK GPIO24 (선택).
+부품 핀(BCM)은 `home/config.py`에만 있다 (로비 부품 핀과 겹치지 않음): 현관문 리드 GPIO17, 중문 리드 GPIO26, 도어락 릴레이 GPIO16, 부저 GPIO20,
+HLK-LD2410C는 UART(`/dev/serial0`, 115200bps, 5V 전원 · `raspi-config`에서 시리얼 포트 켜기), 무게 매트 HX711 DOUT GPIO19 · SCK GPIO13 (선택).
 `python3 run.py --camera`면 세대 모듈도 부품을 쓰고(`--gpio`), 없는 부품은 건너뛴다.
 센서가 없거나 고장 나면 테스트 패널의 **비상용 센서 값** 버튼으로 대신한다 (발표에서는 실제 센서로 시연).
 
