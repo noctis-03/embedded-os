@@ -27,7 +27,7 @@
   body.scenario .scnpanel { display: flex; }
   .ev { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
   .ev:last-child { border-bottom: 0; }
-  .ev .sq { flex: none; width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--text-3); }
+  .ev .sq { flex: none; width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--text-3); display: flex; align-items: center; justify-content: center; }
   .ev .sq.visitor { background: var(--visitor); } .ev .sq.parcel { background: var(--courier); }
   .ev .grow { flex: 1; min-width: 0; }
   .ev .top { display: flex; justify-content: space-between; gap: 8px; }
@@ -159,7 +159,12 @@ $("joinBtn").addEventListener("click", () => $("join").classList.add("on"));
 $("joinClose").addEventListener("click", () => $("join").classList.remove("on"));
 $("join").addEventListener("click", (e) => { if (e.target.id === "join") $("join").classList.remove("on"); });
 
-// 출입 기록: 역할 색 네모 · 누가 · 결과 태그
+// 출입 기록: 역할 색 네모(아이콘) · 누가 · 결과 태그
+const SQ_ICON = {
+  visitor: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
+  parcel: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
+  unknown: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 20h.01"></path></svg>',
+};
 function addEvents(events, animate) {
   const feed = $("feed");
   if (events.length && feed.querySelector("p")) feed.innerHTML = "";
@@ -168,7 +173,7 @@ function addEvents(events, animate) {
     const who = e.kind === "parcel" ? "택배" : e.kind === "visitor" ? "방문자" : "알 수 없는 QR";
     const div = document.createElement("div");
     div.className = "ev" + (animate ? " new" : "");
-    div.innerHTML = `<span class="sq ${esc(e.kind)}"></span><span class="grow"><span class="top"><b>${esc(who)}${e.unit ? " · " + esc(e.unit.dong) + "동 " + esc(e.unit.ho) + "호" : ""}</b><time>${esc(e.time.slice(0, 5))}</time></span>
+    div.innerHTML = `<span class="sq ${esc(e.kind)}">${SQ_ICON[e.kind] || SQ_ICON.unknown}</span><span class="grow"><span class="top"><b>${esc(who)}${e.unit ? " · " + esc(e.unit.dong) + "동 " + esc(e.unit.ho) + "호" : ""}</b><time>${esc(e.time.slice(0, 5))}</time></span>
       <span class="tag ${t.cls === "ok" ? "ok" : t.cls === "warn" ? "warn" : "no"}">${esc(t.cls === "ok" ? t.short : t.title)}</span> <small class="muted">${esc(e.lobby)}</small></span>`;
     feed.prepend(div);
   });
