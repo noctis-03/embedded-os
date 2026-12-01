@@ -458,8 +458,8 @@ def invite_status(inv, now: dt.datetime) -> tuple[str, str]:
     if now > parse_local(inv["end"]):
         return "expired", "기간 지남"
     if inv["device_pub"]:
-        return "opened", "방문자가 링크를 열었어요"
-    return "sent", "아직 링크를 안 열었어요"
+        return "opened", "링크 열림"
+    return "sent", "아직 안 열림"
 
 
 @app.post("/invites")
@@ -664,7 +664,7 @@ def open_invites():
 
 @app.get("/courier")
 def courier_page():
-    return render_template("courier.html", role="courier", role_detail="CJ 택배 기사")
+    return render_template("courier.html", role="courier", role_detail="CJ 택배 기사", real_dong=cx.REAL_DONG)
 
 
 # ---------------- 쇼핑몰 · 배송 일정 ----------------

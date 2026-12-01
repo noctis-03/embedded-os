@@ -1,21 +1,28 @@
 {% extends "resident_base.html" %}
 {% block title %}초대 보내기{% endblock %}
 {% block body %}
-<a class="back" href="{{ url_for('resident_home', dong=dong, ho=ho) }}">← 보낸 초대</a>
+<style>
+  .share { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 22px 18px; }
+  .share h1 { font-size: 24px; line-height: 1.35; }
+  .share .qrf { width: 240px; height: 240px; border: 2px solid var(--text); border-radius: var(--r-lg); display: flex; align-items: center; justify-content: center; }
+  .share .acts { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .note { width: 100%; box-sizing: border-box; background: var(--sunken); border-radius: var(--r); padding: 12px 14px; font-size: 14px; line-height: 1.55; color: #3F4654; text-align: left; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); font-size: 14px; text-decoration: none; margin: -8px 0 -4px; }
+</style>
+<a class="back" href="{{ url_for('resident_home', dong=dong, ho=ho) }}">보낸 초대로 돌아가기</a>
 
-<div class="done">
-  <div class="mark">✓</div>
-  <h1>{{ (invite.guest ~ "님께 ") if invite.guest else "" }}초대를 보내세요</h1>
-  <div class="muted">{{ status[1] }}</div>
-</div>
-
-<section style="text-align:center">
-  <img src="/qr.png?d={{ link | urlencode }}" alt="방문 링크 QR" width="240" height="240">
-  <p style="margin:8px 0 4px"><b>방문자 폰 카메라로 이 QR을 찍게 하세요</b></p>
-  <p class="muted" style="margin:0 0 14px">{{ invite.start[5:].replace("T", " ").replace("-", "/") }} ~ {{ invite.end[11:] }} 방문 가능</p>
-  <button class="big ghost" id="copy">링크 복사</button>
-  <p class="hint" id="hint"></p>
-  <p class="muted" style="margin:8px 0 0">링크는 <b>처음 연 폰에만</b> 묶여요. 다른 폰으로 전달하면 QR이 나오지 않아요.</p>
+<section class="share">
+  <span class="tag info">초대를 만들었어요 · {{ status[1] }}</span>
+  <h1>{{ (invite.guest ~ "님 폰으로") if invite.guest else "방문자 폰으로" }}<br>이 QR을 찍게 하세요</h1>
+  <div class="muted" style="font-size:15px">{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] }} · {{ dong }}동 {{ ho }}호 방문</div>
+  <div class="qrf"><img src="/qr.png?d={{ link | urlencode }}" alt="방문 링크 QR" width="208" height="208"></div>
+  <div class="acts">
+    <span class="muted">또는 링크를 공유하기</span>
+    <button class="btn block" id="copy" type="button">링크 복사</button>
+    <button class="btn primary block" id="share" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"></path><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path></svg>링크 공유</button>
+    <p class="hint" id="hint" role="status"></p>
+  </div>
+  <div class="note">이 초대는 <b>처음 연 폰 한 대</b>에서만 쓸 수 있어요. 다른 폰으로 넘겨도 출입 QR이 나오지 않아요.</div>
 </section>
 
 <script>
@@ -35,7 +42,17 @@
 
   document.getElementById("copy").addEventListener("click", async () => {
     await copy();
-    hint.textContent = "복사했어요.";
+    hint.textContent = "링크를 복사했어요. 문자나 메신저에 붙여 넣으세요.";
+  });
+  // 링크 공유: 폰의 공유 창. 자체 인증서 등으로 안 되면 복사로 대신한다
+  const SHARE_TEXT = {{ text | tojson }};
+  document.getElementById("share").addEventListener("click", async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "방문 초대", text: SHARE_TEXT }); hint.textContent = ""; return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    await copy();
+    hint.textContent = "이 폰에서는 공유 창을 열 수 없어서 링크를 복사했어요.";
   });
 </script>
 {% endblock %}

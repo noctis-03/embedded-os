@@ -1,14 +1,31 @@
-{% extends "base.html" %}
+{% extends "resident_base.html" %}
 {% block title %}방문 QR{% endblock %}
 {% block body %}
-<section style="text-align:center">
-  <h1 style="margin-bottom:4px">{{ (invite.guest ~ "님, ") if invite.guest else "" }}{{ invite.dong }}동 {{ invite.ho }}호 방문</h1>
-  <p class="muted">{{ invite.start.replace("T", " ") }} ~ {{ invite.end.replace("T", " ") }}</p>
-  <p id="status">준비 중…</p>
-  <img id="qr" alt="방문 QR" width="280" height="280" style="display:none">
-  <p id="timer" class="muted"></p>
-  <p class="muted">로비폰 카메라에 이 화면을 보여 주세요.<br>QR은 {{ slot_seconds }}초마다 바뀌어서 캡처본은 쓸 수 없어요.</p>
-  <details><summary class="muted">테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
+<style>
+  .pass { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; display: flex; flex-direction: column; }
+  .pass .hd { background: var(--text); color: #fff; padding: 16px 18px; display: flex; align-items: center; gap: 12px; }
+  .pass .hd > b { font-size: 40px; font-weight: 700; letter-spacing: -2px; line-height: 1; }
+  .pass .hd div { line-height: 1.35; } .pass .hd div b { font-size: 18px; } .pass .hd small { display: block; font-size: 14px; color: var(--on-navy-2); }
+  .pass .bd { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 18px 20px; text-align: center; }
+  .pass .bd h1 { font-size: 20px; }
+  .left { width: 250px; display: flex; flex-direction: column; gap: 6px; }
+  .left .track { height: 8px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+  .left .track div { height: 100%; background: var(--accent); width: 100%; transition: width 1s linear; }
+  .left span { font-size: 14px; color: var(--text-2); }
+  .left span b { color: var(--accent-ink); }
+  #status.no { color: var(--no); font-weight: 700; }
+  details summary { font-size: 13px; color: var(--text-3); cursor: pointer; }
+</style>
+<section class="pass" style="padding:0">
+  <div class="hd"><b>{{ invite.dong }}</b><div><b>동 {{ invite.ho }}호 방문</b><small>{{ (invite.guest ~ "님 · ") if invite.guest else "" }}{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] if invite.start[:10] == invite.end[:10] else invite.end[5:].replace("T", " ").replace("-", "/") }}</small></div></div>
+  <div class="bd">
+    <h1>로비 카메라에 이 화면을 보여 주세요</h1>
+    <p id="status" class="muted" style="margin:0">준비 중…</p>
+    <img id="qr" alt="방문 QR" width="250" height="250" style="display:none">
+    <div class="left"><div class="track"><div id="bar"></div></div><span id="timer"></span></div>
+    <p class="muted" style="margin:0; font-size:14px; line-height:1.55; color:#3F4654">QR은 {{ slot_seconds }}초마다 바뀌어서 캡처한 사진으로는 문이 열리지 않아요. 이 폰에서만 열 수 있어요.</p>
+    <details><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
+  </div>
 </section>
 
 <script>
@@ -71,7 +88,9 @@ async function syncClock() {
 async function tick(pair) {
   const now = (Date.now() + skew) / 1000;
   const slot = Math.floor(now / SLOT);
-  $("timer").textContent = `${SLOT - Math.floor(now % SLOT)}초 후 새 QR`;
+  const left = SLOT - Math.floor(now % SLOT);
+  $("timer").innerHTML = `<b>${left}초</b> 뒤 새 QR로 바뀌어요`;
+  $("bar").style.width = `${(left / SLOT) * 100}%`;
   if (slot === lastSlot) return;
   lastSlot = slot;
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey,
@@ -87,7 +106,7 @@ async function tick(pair) {
     if (!window.isSecureContext || !crypto.subtle) throw new Error("https:// 주소로 접속해야 해요");
     const pair = await getKeyPair();
     await register(pair);
-    $("status").textContent = "이 기기에 등록됨";
+    $("status").textContent = "이 폰에 등록됐어요";
     try {                                    // 방문자 초대함의 '이 폰에서 연 초대'에 남긴다
       const mine = JSON.parse(localStorage.getItem("myInvites") || "[]").filter((it) => it.id !== INVITE_ID);
       mine.unshift({{ {"id": invite.id, "guest": invite.guest or "방문자", "dong": invite.dong,
@@ -99,7 +118,7 @@ async function tick(pair) {
     await tick(pair);
     setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
   } catch (e) {
-    $("status").textContent = "⚠ " + e.message;
+    $("status").textContent = e.message;
     $("status").className = "no";
   }
 })();

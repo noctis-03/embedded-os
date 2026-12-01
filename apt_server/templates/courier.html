@@ -3,62 +3,77 @@
 {% block head %}
 {{ super() }}
 <style>
-  .epaper { background: #fff; border: 2px solid var(--text); border-radius: 10px; padding: 16px; text-align: center; position: relative; }
-  .epaper .addr { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
-  .epaper .meta { font-size: 14px; color: var(--text-2); margin-top: 2px; }
-  .epaper img { width: 100%; max-width: 280px; image-rendering: pixelated; margin: 10px 0 4px; }
-  .void { position: absolute; inset: 0; background: rgba(255,255,255,.92); border-radius: 8px; display: none; flex-direction: column;
-          align-items: center; justify-content: center; gap: 6px; color: var(--no); font-weight: 800; font-size: 20px; }
-  .void.on { display: flex; }
-  .void small { color: var(--text-2); font-weight: 500; font-size: 14px; }
-  .slot { margin-top: 12px; }
-  .slot:first-child { margin-top: 0; }
-  .slot h3 { margin: 0 0 6px; font-size: 13px; color: var(--text-2); display: flex; gap: 8px; align-items: center; }
-  .slot h3 .now { color: var(--accent); font-weight: 700; }
-  .dl { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; color: var(--text); background: #fff;
-        border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+  .head h1 { font-size: 28px; letter-spacing: -0.5px; }
+  .win { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; }
+  .win h3 { margin: 0; padding: 9px 14px; display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;
+            background: var(--accent-bg); color: var(--accent-ink); }
+  .win.now h3 { background: var(--accent); color: #fff; }
+  .win.past h3 { background: var(--sunken); color: var(--text-2); }
+  .dl { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; color: var(--text); background: transparent;
+        border: 0; border-bottom: 1px solid var(--line-soft); padding: 12px 14px; cursor: pointer; }
+  .dl:last-child { border-bottom: 0; }
+  .dl .dong { flex: none; width: 48px; height: 48px; border-radius: var(--r); background: var(--text); color: #fff; display: flex; align-items: center; justify-content: center;
+              font-size: 17px; font-weight: 700; letter-spacing: -0.5px; box-sizing: border-box; }
+  .dl .dong.virtual { background: transparent; border: 2px dashed #7C8696; color: var(--text-2); }
   .dl .grow { flex: 1; min-width: 0; }
   .dl b { display: block; font-size: 17px; }
   .dl small { display: block; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dl .st { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--accent-bg); color: var(--accent-ink); }
-  .dl.issued .st { background: var(--accent); color: #fff; }
-  .dl.passed { background: #F3FAF6; } .dl.passed .st { background: var(--ok); color: #fff; }
-  .dl.cancelled { opacity: .5; cursor: default; } .dl.cancelled b { text-decoration: line-through; } .dl.cancelled .st { background: var(--sunken); color: var(--text-2); }
-  .error { color: var(--no); font-size: 14px; text-align: center; min-height: 1.2em; margin: 8px 0 0; }
+  .dl .act { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--r); font-size: 14px; font-weight: 700;
+             border: 1.5px solid var(--accent); color: var(--accent-ink); }
+  .dl.issued .act { background: var(--accent); color: #fff; }
+  .dl.passed, .dl.cancelled { cursor: default; color: var(--text-2); }
+  .dl.passed .dong, .dl.cancelled .dong { background: #DDE1E7; color: var(--text-2); border: 0; }
+  .dl.cancelled b { text-decoration: line-through; }
+  .pass { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; position: relative; }
+  .pass .hd { background: var(--text); color: #fff; padding: 16px 18px; display: flex; align-items: center; gap: 12px; }
+  .pass .hd > b { font-size: 40px; font-weight: 700; letter-spacing: -2px; line-height: 1; }
+  .pass .hd div b { font-size: 18px; } .pass .hd small { display: block; font-size: 14px; color: var(--on-navy-2); }
+  .pass .bd { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 18px 20px; text-align: center; }
+  .pass .bd h1 { font-size: 20px; }
+  .pass .frame { padding: 10px; border: 3px solid var(--accent); border-radius: var(--r-lg); }
+  .pass .frame img { display: block; width: 236px; height: 236px; image-rendering: pixelated; }
+  .pass .conds { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .void { position: absolute; inset: 0; background: rgba(255,255,255,.94); display: none; flex-direction: column;
+          align-items: center; justify-content: center; gap: 6px; color: var(--no); font-weight: 700; font-size: 22px; }
+  .void.on { display: flex; }
+  .void small { color: var(--text-2); font-weight: 400; font-size: 15px; }
+  .error { color: var(--no); font-size: 14px; text-align: center; min-height: 1.2em; margin: 0; }
   details summary { cursor: pointer; font-size: 14px; color: var(--text-2); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 </style>
 {% endblock %}
 {% block body %}
-<div class="top"><h1>택배기사 단말</h1><span class="unit">CJ대한통운</span></div>
-
-<section id="qrBox" style="display:none">
-  <div class="epaper">
-    <div class="addr" id="addr"></div>
-    <div class="meta" id="meta"></div>
-    <img id="qr" alt="택배 QR">
-    <div class="meta">로비폰 카메라에 보여 주세요 · 공동현관까지만 열려요</div>
-    <div class="void" id="void">배송이 취소됐어요<small>이 QR로는 문이 열리지 않아요</small></div>
+<section id="qrBox" class="pass" style="display:none; padding:0">
+  <div class="hd"><b id="qDong"></b><div><b id="qHo"></b><small id="qItem"></small></div></div>
+  <div class="bd">
+    <h1>로비 카메라에 이 화면을 보여 주세요</h1>
+    <div class="frame"><img id="qr" alt="택배 QR"></div>
+    <div class="conds"><span class="tag info" id="qWin"></span><span class="tag">한 번 쓰면 끝</span></div>
+    <p class="muted" style="margin:0; font-size:14px; line-height:1.55; color:#3F4654">택배사가 서명한 QR이라 서버가 꺼져 있어도 로비가 스스로 확인해요.</p>
+    <span class="muted num" id="qInv"></span>
+    <button class="btn" id="back" type="button">오늘 배송 목록</button>
+    <details><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
   </div>
-  <button class="big ghost" id="back" style="margin-top:10px">← 오늘 배송 목록</button>
-  <details style="margin-top:12px"><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
+  <div class="void" id="void">배송이 취소됐어요<small>이 QR로는 문이 열리지 않아요</small></div>
 </section>
 
-<section id="listBox">
-  <h2 style="display:flex; justify-content:space-between; align-items:baseline">오늘 배송 <span class="muted" id="count"></span></h2>
-  <div id="list"><p class="empty">불러오는 중…</p></div>
-  <p class="error" id="error"></p>
-</section>
+<div id="listBox" style="display:flex; flex-direction:column; gap:12px">
+  <div class="head"><h1>오늘 배송</h1><span class="muted" id="count" style="font-size:14px"></span></div>
+  <div id="list" style="display:flex; flex-direction:column; gap:12px"><p class="empty">불러오는 중…</p></div>
+  <p class="error" id="error" role="status"></p>
+  <p class="muted" style="text-align:center; margin:0">배송 시간 안에만 QR을 받을 수 있어요</p>
+</div>
 
 <section id="manualBox">
   <details>
     <summary>일정 없이 직접 QR 받기 (테스트용)</summary>
-    <form id="form" style="margin-top:12px">
+    <form id="form" style="margin-top:12px; display:flex; flex-direction:column; gap:10px">
       <div class="grid2">
-        <label class="field"><span>동</span><input name="dong" value="101" inputmode="numeric" maxlength="4" required></label>
-        <label class="field"><span>호</span><input name="ho" value="1203" inputmode="numeric" maxlength="5" required></label>
+        <label class="field">동<input name="dong" value="101" inputmode="numeric" maxlength="4" required></label>
+        <label class="field">호<input name="ho" value="1203" inputmode="numeric" maxlength="5" required></label>
       </div>
-      <button class="big ghost" type="submit">QR 받기</button>
+      <button class="btn block" type="submit">QR 받기</button>
     </form>
   </details>
 </section>
@@ -68,11 +83,16 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let showing = null;            // 지금 QR을 보여 주는 운송장번호
+  let TODAY = "";
+  const REAL = {{ real_dong | tojson }};
 
   function showQr(d) {
     showing = d.invoice;
-    $("addr").textContent = `${d.dong}동 ${d.ho}호`;
-    $("meta").textContent = `${d.item ? d.item + " · " : ""}운송장 ${d.invoice} · ${d.date.slice(5).replace("-", "/")} ${d.window}`;
+    $("qDong").textContent = d.dong;
+    $("qHo").textContent = `동 ${d.ho}호`;
+    $("qItem").textContent = d.item ? `${d.item}${d.shop ? " · " + d.shop : ""}` : "직접 받은 QR";
+    $("qWin").textContent = `${d.date === TODAY ? "오늘" : d.date.slice(5).replace("-", "/")} ${d.window.replace("-", "–")}에만 열려요`;
+    $("qInv").textContent = `운송장 ${d.invoice}`;
     $("qr").src = "/qr.png?d=" + encodeURIComponent(d.token);
     $("token").textContent = d.token;
     $("void").classList.remove("on");
@@ -84,7 +104,7 @@
   function showList() {
     showing = null;
     $("qrBox").style.display = "none";
-    $("listBox").style.display = "";
+    $("listBox").style.display = "flex";
     $("manualBox").style.display = "";
   }
   $("back").addEventListener("click", showList);
@@ -105,16 +125,21 @@
       const body = await (await fetch("/api/courier/schedule?date=today", { cache: "no-store" })).json();
       if (!body.ok) throw new Error(body.error);
       const items = body.items;
-      $("count").textContent = `${items.filter((d) => d.state !== "cancelled").length}건`;
+      TODAY = body.today;
+      const [, mm, dd] = body.today.split("-");
+      $("count").textContent = `${+mm}월 ${+dd}일 · ${items.filter((d) => d.state !== "cancelled").length}건`;
       const slots = body.windows.filter((w) => items.some((d) => d.window === w));
       $("list").innerHTML = slots.length ? slots.map((w) => {
         const [s, e] = w.split("-");
-        const now = s <= body.now && body.now <= e;
-        return `<div class="slot"><h3>${s}–${e}${now ? '<span class="now">지금</span>' : ""}</h3>` +
-          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" data-inv="${esc(d.invoice)}" ${d.state === "cancelled" ? "disabled" : ""}>
-            <div class="grow"><b>${esc(d.dong)}동 ${esc(d.ho)}호</b><small>${esc(d.item)} · ${esc(d.invoice)}</small></div>
-            <span class="st">${d.state === "scheduled" ? "QR 받기" : esc(d.label)}</span></button>`).join("") + "</div>";
-      }).join("") : '<p class="empty">오늘 배송이 없어요. 입주민 폰의 ‘쇼핑’에서 오늘 배송으로 주문해 보세요.</p>';
+        const now = s <= body.now && body.now <= e, past = e < body.now;
+        const act = (d) => d.state === "passed" ? `<span class="tag ok">${esc(d.passed_at)} 통과</span>`
+          : d.state === "cancelled" ? '<span class="tag no">취소</span>'
+          : `<span class="act">${d.state === "issued" ? "QR 보기" : "QR 받기"}</span>`;
+        return `<section class="win ${now ? "now" : past ? "past" : ""}" style="padding:0"><h3><span>${s}–${e}</span><span>${now ? "지금 배송 중" : past ? "끝남" : ""}</span></h3>` +
+          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" ${d.state === "scheduled" || d.state === "issued" ? `data-inv="${esc(d.invoice)}"` : "disabled"}>
+            <span class="dong ${d.dong === REAL ? "" : "virtual"}">${esc(d.dong)}</span>
+            <span class="grow"><b>${esc(d.ho)}호</b><small>${esc(d.item)} · ${esc(d.invoice)}</small></span>${act(d)}</button>`).join("") + "</section>";
+      }).join("") : '<section><p class="empty">오늘 배송이 없어요. 입주민 폰의 ‘쇼핑’에서 오늘 배송으로 주문해 보세요.</p></section>';
       document.querySelectorAll(".dl[data-inv]").forEach((b) => b.addEventListener("click", () => open(b.dataset.inv)));
       if (showing) {
         const d = items.find((x) => x.invoice === showing);

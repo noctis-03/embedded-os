@@ -1,20 +1,17 @@
 {% extends "resident_base.html" %}
 {% block title %}우리집 · 방문자 초대{% endblock %}
 {% block body %}
-<div class="top">
-  <h1>방문자 초대</h1>
-  <span class="unit">{{ dong }}동 {{ ho }}호</span>
-</div>
 {% include "_resident_tabs.html" %}
 
 <section>
-  <form method="post" action="{{ url_for('resident_create', dong=dong, ho=ho) }}">
-    <label class="field"><span>누가 오나요? (선택)</span>
+  <form method="post" action="{{ url_for('resident_create', dong=dong, ho=ho) }}" style="display:flex; flex-direction:column; gap:14px">
+    <h1>누구를 초대할까요?</h1>
+    <label class="field">이름 (선택)
       <input name="guest" maxlength="20" placeholder="예: 엄마, 김민수" autocomplete="off">
     </label>
-    <div class="field"><span>언제까지 들어올 수 있게 할까요?</span>
+    <div class="field">언제까지 들어올 수 있게 할까요?
       <div class="chips">
-        <input type="radio" name="duration" id="d1" value="1h"><label for="d1">지금부터 1시간</label>
+        <input type="radio" name="duration" id="d1" value="1h"><label for="d1">1시간</label>
         <input type="radio" name="duration" id="d2" value="2h" checked><label for="d2">2시간</label>
         <input type="radio" name="duration" id="d4" value="4h"><label for="d4">4시간</label>
         <input type="radio" name="duration" id="dt" value="today"><label for="dt">오늘 하루</label>
@@ -24,8 +21,9 @@
         <span>시작</span><input type="datetime-local" name="start" value="{{ default_start }}" aria-label="시작">
         <span>끝</span><input type="datetime-local" name="end" value="{{ default_end }}" aria-label="끝">
       </div>
+      <p class="hint" id="range"></p>
     </div>
-    <button class="big primary">초대 링크 만들기</button>
+    <button class="btn primary block">초대 QR 만들기</button>
   </form>
 </section>
 
@@ -33,19 +31,17 @@
   <h2>보낸 초대</h2>
   {% for inv in invites %}
   {% set code, label = inv.status %}
-  <div class="inv {{ 'dim' if code in ('expired', 'revoked') }}" data-id="{{ inv.id }}" data-status="{{ code }}">
+  <div class="inv {{ 'dim' if code in ('expired', 'revoked', 'entered') }}" data-id="{{ inv.id }}" data-status="{{ code }}">
     <div class="grow">
-      <div class="who">{{ inv.guest or "방문자" }}</div>
-      <div class="when">{{ inv.start[5:].replace("T", " ").replace("-", "/") }} ~ {{ inv.end[11:] if inv.start[:10] == inv.end[:10] else inv.end[5:].replace("T", " ").replace("-", "/") }}</div>
-      <span class="pill {{ code }}">{{ label }}</span>
+      <b>{{ inv.guest or "방문자" }}</b>
+      <small>{{ inv.start[5:].replace("T", " ").replace("-", "/") }}–{{ inv.end[11:] if inv.start[:10] == inv.end[:10] else inv.end[5:].replace("T", " ").replace("-", "/") }}</small>
     </div>
+    <span class="tag {{ {'opened': 'info', 'entered': 'ok', 'revoked': 'no'}.get(code, '') }}">{{ label }}</span>
     {% if code in ("sent", "opened") %}
-    <div class="actions">
-      <a href="{{ url_for('resident_share', dong=dong, ho=ho, invite_id=inv.id) }}">다시 보내기</a>
-      <form method="post" action="{{ url_for('resident_cancel', dong=dong, ho=ho, invite_id=inv.id) }}">
-        <button type="button" class="cancel">취소</button>
-      </form>
-    </div>
+    <a class="btn" href="{{ url_for('resident_share', dong=dong, ho=ho, invite_id=inv.id) }}" style="min-height:40px; padding:0 10px; font-size:14px">QR</a>
+    <form method="post" action="{{ url_for('resident_cancel', dong=dong, ho=ho, invite_id=inv.id) }}" style="display:contents">
+      <button type="button" class="btn danger cancel" style="min-height:40px; padding:0 10px; font-size:14px">취소</button>
+    </form>
     {% endif %}
   </div>
   {% else %}
@@ -53,17 +49,37 @@
   {% endfor %}
 </section>
 
+<style>
+  .inv { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  .inv:last-child { border-bottom: 0; padding-bottom: 0; }
+  .inv .grow { flex: 1; min-width: 0; }
+  .inv b { display: block; font-size: 16px; }
+  .inv small { font-size: 13px; color: var(--text-2); }
+  .inv.dim b, .inv.dim small { color: var(--text-3); }
+</style>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
   // 직접 정하기를 고르면 시간 입력 보이기
   const custom = document.getElementById("custom");
-  document.querySelectorAll('input[name="duration"]').forEach((r) =>
-    r.addEventListener("change", () => custom.classList.toggle("on", r.value === "custom" && r.checked)));
+  const BASE = {{ default_start | tojson }};                 // 서버(시연 시계) 기준 지금
+  const hm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  function range() {
+    const v = document.querySelector('input[name="duration"]:checked').value;
+    custom.classList.toggle("on", v === "custom");
+    const start = new Date(BASE);
+    let end;
+    if (v === "custom") { document.getElementById("range").textContent = ""; return; }
+    if (v === "today") { end = new Date(start); end.setHours(23, 59); }
+    else end = new Date(start.getTime() + parseInt(v) * 3600e3);
+    document.getElementById("range").textContent = `${hm(start)}부터 ${end.getDate() !== start.getDate() ? "내일 " : ""}${hm(end)}까지 들어올 수 있어요`;
+  }
+  document.querySelectorAll('input[name="duration"]').forEach((r) => r.addEventListener("change", range));
+  range();
 
   // 취소: 한 번 누르면 "정말 취소?", 한 번 더 누르면 취소
   document.querySelectorAll("button.cancel").forEach((b) => b.addEventListener("click", () => {
-    if (b.classList.contains("sure")) return b.form.submit();
+    if (b.classList.contains("sure")) return b.closest("form").submit();
     b.classList.add("sure"); b.textContent = "정말 취소?";
     setTimeout(() => { b.classList.remove("sure"); b.textContent = "취소"; }, 3000);
   }));
@@ -90,8 +106,8 @@
       for (const it of items) {
         if (shown[it.id] === it.status) continue;
         if (shown[it.id] !== undefined) {
-          if (it.status === "entered") notify(`🚪 ${it.guest}님이 공동현관으로 들어왔어요`);
-          else if (it.status === "opened") notify(`📱 ${it.guest}님이 초대 링크를 열었어요`);
+          if (it.status === "entered") notify(`${it.guest}님이 공동현관으로 들어왔어요`);
+          else if (it.status === "opened") notify(`${it.guest}님이 초대 링크를 열었어요`);
         }
         changed = true;
       }

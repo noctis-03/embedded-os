@@ -1,28 +1,41 @@
 {% extends "resident_base.html" %}
 {% block title %}방문자 · 받은 초대{% endblock %}
 {% block body %}
-<div class="top"><h1>받은 초대</h1></div>
+<style>
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .inv { text-decoration: none; color: var(--text); background: var(--surface); border: 2px solid transparent; border-radius: var(--r-lg);
+         padding: 14px; display: flex; align-items: center; gap: 14px; }
+  .inv.new { border-color: var(--accent); }
+  .inv .dong { flex: none; width: 64px; height: 64px; border-radius: var(--r); background: var(--text); color: #fff;
+               display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .inv .dong b { font-size: 22px; letter-spacing: -1px; } .inv .dong span { font-size: 11px; font-weight: 600; }
+  .inv .grow { flex: 1; min-width: 0; }
+  .inv .grow b { display: block; font-size: 18px; }
+  .inv .grow small { font-size: 14px; color: var(--text-2); }
+  .inv .go { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--r); background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; }
+  .inv .go.ghost { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-ink); }
+  .how { margin-top: auto; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.55; color: #3F4654; }
+  .how b { color: var(--text); }
+  main { min-height: 100dvh; box-sizing: border-box; }
+</style>
+<h1 style="font-size:28px; letter-spacing:-0.5px; margin-top:4px">받은 초대</h1>
 
-<section id="mineBox" style="display:none">
-  <h2>이 폰에서 연 초대</h2>
-  <div id="mine"></div>
-</section>
+<div class="list" id="mineBox" style="display:none"><div class="list" id="mine"></div></div>
+<div class="list" id="open"><p class="empty">불러오는 중…</p></div>
 
-<section>
-  <h2>새 초대</h2>
-  <p class="muted" style="margin:-6px 0 10px">시뮬레이션: 실제로는 입주민이 보낸 링크나 QR로 받아요.
-    입주민 화면의 QR을 이 폰 카메라로 찍어도 돼요.</p>
-  <div id="open"><p class="empty">불러오는 중…</p></div>
+<section class="how">
+  <svg style="flex:none" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"></path><path d="M8 12h8"></path></svg>
+  <div><b>새 초대를 받으려면</b><br>입주민 폰에 뜬 초대 QR을 이 폰 카메라로 찍으세요. 처음 연 이 폰에서만 출입 QR이 나와요.</div>
 </section>
 
 <script>
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const when = (a, b) => `${a.slice(5).replace("T", " ").replace("-", "/")} ~ ${a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b.slice(5).replace("T", " ").replace("-", "/")}`;
-  const row = (it, action) => `
-    <a class="inv" href="/v/${encodeURIComponent(it.id)}" style="text-decoration:none;color:inherit">
-      <div class="grow"><div class="who">${esc(it.dong)}동 ${esc(it.ho)}호 방문 · ${esc(it.guest)}</div>
-        <div class="when">${esc(when(it.start, it.end))}</div></div>
-      <div class="actions"><span class="pill opened" style="margin:0">${action}</span></div>
+  const when = (a, b) => `${a.slice(5).replace("T", " ").replace("-", "/")}–${a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b.slice(5).replace("T", " ").replace("-", "/")}`;
+  const row = (it, action, fresh) => `
+    <a class="inv ${fresh ? "new" : ""}" href="/v/${encodeURIComponent(it.id)}">
+      <span class="dong"><b>${esc(it.dong)}</b><span>동</span></span>
+      <span class="grow"><b>${esc(it.ho)}호 방문</b><small>${esc(when(it.start, it.end))} · ${esc(it.guest)}</small></span>
+      <span class="go ${fresh ? "" : "ghost"}">${action}</span>
     </a>`;
 
   function mine() {
@@ -31,14 +44,14 @@
   function showMine() {
     const list = mine();
     document.getElementById("mineBox").style.display = list.length ? "" : "none";
-    document.getElementById("mine").innerHTML = list.map((it) => row(it, "QR 보기")).join("");
+    document.getElementById("mine").innerHTML = list.map((it) => row(it, "QR 보기", false)).join("");
   }
   async function refresh() {
     try {
       const { items } = await (await fetch("/api/visit/open", { cache: "no-store" })).json();
       document.getElementById("open").innerHTML = items.length
-        ? items.map((it) => row(it, "열기")).join("")
-        : '<p class="empty">아직 받은 초대가 없어요. 입주민 폰에서 초대를 만들어 보세요.</p>';
+        ? items.map((it) => row(it, "QR 열기", true)).join("")
+        : (mine().length ? "" : '<section><p class="empty">아직 받은 초대가 없어요. 입주민 폰에서 초대를 만들어 보세요.</p></section>');
     } catch (e) {}
   }
   showMine(); refresh(); setInterval(refresh, 3000);

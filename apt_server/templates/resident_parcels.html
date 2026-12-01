@@ -3,34 +3,31 @@
 {% block head %}
 {{ super() }}
 <style>
-  .pc { padding: 14px 0; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
-  .pc:last-child { border-bottom: 0; padding-bottom: 0; }
-  .pc .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .pc b { font-size: 15px; }
-  .pc small { display: block; font-size: 13px; color: var(--text-2); margin-top: 2px; }
-  .st { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--courier-bg); color: var(--courier-ink); }
+  #list { display: flex; flex-direction: column; gap: 12px; }
+  .pc { background: var(--surface); border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .pc .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .pc b { font-size: 18px; }
+  .pc small { display: block; font-size: 13px; color: var(--text-2); }
+  .pc.cancelled { background: var(--sunken); color: var(--text-3); }
+  .pc.cancelled b { text-decoration: line-through; }
+  .pc.cancelled small { color: var(--text-3); }
+  .st { flex: none; font-size: 12px; font-weight: 700; border-radius: var(--r-sm); padding: 3px 8px; background: var(--courier-bg); color: var(--courier-ink); }
   .st.issued { background: var(--courier); color: #fff; } .st.passed { background: var(--ok-bg); color: var(--ok-ink); }
-  .st.cancelled { background: var(--sunken); color: #a8a29e; }
-  .steps { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); }
-  .steps i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #a8a29e; box-sizing: border-box; flex: none; }
-  .steps i.on { background: var(--ok); border-color: var(--ok); }
-  .steps span.on { color: var(--ok); font-weight: 700; }
-  .steps em { flex: 1; height: 2px; background: var(--line); }
-  .steps em.on { background: var(--ok); }
-  .cancel { align-self: flex-start; font: inherit; font-size: 13px; border: 1px solid #F3C9C4; background: #fff; color: var(--no); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  .cancel.sure { background: var(--no); color: #fff; border-color: var(--no); }
+  .st.cancelled { background: var(--no-bg); color: var(--no-ink); }
+  .steps { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); --c: var(--courier); --ci: var(--courier-ink); }
+  .steps.fin { --c: var(--ok); --ci: var(--ok-ink); }
+  .steps i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #AAB1BC; box-sizing: border-box; flex: none; }
+  .steps i.on { background: var(--c); border-color: var(--c); }
+  .steps span.on { color: var(--ci); font-weight: 700; }
+  .steps em { flex: 1; height: 3px; background: #DDE1E7; }
+  .steps em.on { background: var(--c); }
+  .cancel { align-self: flex-start; min-height: 40px; font-size: 14px; padding: 0 12px; }
 </style>
 {% endblock %}
 {% block body %}
-<div class="top">
-  <h1>내 택배</h1>
-  <span class="unit">{{ dong }}동 {{ ho }}호</span>
-</div>
 {% include "_resident_tabs.html" %}
 
-<section>
-  <div id="list"><p class="empty">불러오는 중…</p></div>
-</section>
+<div id="list"><p class="empty">불러오는 중…</p></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -43,8 +40,8 @@
   function steps(d) {
     if (d.state === "cancelled") return "";
     const at = ORDER.indexOf(d.state);
-    const names = ["배송 예정", "배송 출발", "공동현관 통과"];
-    return '<div class="steps">' + names.map((n, i) =>
+    const names = ["주문", "배송 출발", "공동현관"];
+    return `<div class="steps ${d.state === "passed" ? "fin" : ""}">` + names.map((n, i) =>
       `${i ? `<em class="${i <= at ? "on" : ""}"></em>` : ""}<i class="${i <= at ? "on" : ""}"></i><span class="${i <= at ? "on" : ""}">${n}</span>`).join("") + "</div>";
   }
   async function load() {
@@ -54,16 +51,17 @@
       const items = body.items;
       if (seen) {
         items.filter((d) => d.state === "passed" && seen[d.invoice] && seen[d.invoice] !== "passed")
-             .forEach((d) => { $("toast").textContent = `📦 ${d.item} 택배가 공동현관을 통과했어요`; $("toast").classList.add("show");
+             .forEach((d) => { $("toast").textContent = `${d.item} 택배가 공동현관을 통과했어요`; $("toast").classList.add("show");
                                setTimeout(() => $("toast").classList.remove("show"), 5000); });
       }
       seen = Object.fromEntries(items.map((d) => [d.invoice, d.state]));
-      $("list").innerHTML = items.length ? items.map((d) => `<div class="pc">
-          <div class="hd"><div><b>${esc(d.item)}</b><small>${esc(d.shop)} · ${esc(d.company)} ${esc(d.invoice)}</small>
-            <small>${esc(d.date.slice(5).replace("-", "/"))} ${esc(d.window.replace("-", " ~ "))}${d.passed_at ? " · " + esc(d.passed_at) + " 통과" : ""}</small></div>
-            <span class="st ${esc(d.state)}">${esc(d.label)}</span></div>${steps(d)}
-          ${d.state === "scheduled" || d.state === "issued" ? `<button type="button" class="cancel" data-inv="${esc(d.invoice)}">주문 취소</button>` : ""}</div>`).join("")
-        : '<p class="empty">주문한 택배가 없어요. ‘쇼핑’에서 주문해 보세요.</p>';
+      $("list").innerHTML = items.length ? items.map((d) => `<div class="pc ${esc(d.state)}">
+          <div class="hd"><div><b>${esc(d.item)}</b>
+            <small>${esc(d.date.slice(5).replace("-", "/"))} ${esc(d.window.replace("-", "–"))} · ${esc(d.company)} ${esc(d.invoice)}</small></div>
+            <span class="st ${esc(d.state)}">${d.passed_at ? esc(d.passed_at) + " 도착" : esc(d.label)}</span></div>${steps(d)}
+          ${d.state === "cancelled" ? "<small>이 택배의 출입 QR은 폐기돼서 더는 문을 열 수 없어요</small>" : ""}
+          ${d.state === "scheduled" || d.state === "issued" ? `<button type="button" class="btn danger cancel" data-inv="${esc(d.invoice)}">주문 취소</button>` : ""}</div>`).join("")
+        : '<section><p class="empty">주문한 택배가 없어요. ‘쇼핑’에서 주문해 보세요.</p></section>';
       bindCancel();
     } catch (e) {
       $("list").innerHTML = `<p class="empty">${esc(e.message || "불러오지 못했어요")}</p>`;
