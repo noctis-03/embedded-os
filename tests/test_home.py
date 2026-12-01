@@ -97,14 +97,22 @@ class HomeScanTest(unittest.TestCase):
         again = self.web.post("/api/scan", json={"text": t}).get_json()
         self.assertFalse(again["ok"])
 
-    def test_doorlock_rejects_other_unit_visitor_and_open_inner_door(self):
-        self.assertIn("다른 세대", self.home.scan(self.token(ho="503"))["reason"])
+    def test_doorlock_takes_the_qr_unit_rejects_visitor_and_open_inner_door(self):
         self.assertIn("공동현관", self.home.scan("V1.abc.1.sig")["reason"])
         self.assertIn("배송 시간", self.home.scan(self.token(window="00:00-00:01", invoice="1"))["reason"])
         self.devices.set(inner_open=True)
         self.assertIn("중문", self.home.scan(self.token(invoice="2"))["reason"])
         self.devices.set(inner_open=False)
         self.assertTrue(self.home.scan(self.token(invoice="2"))["ok"])     # 중문 때문에 거부된 QR은 소진되지 않음
+
+    def test_model_door_becomes_the_unit_of_the_scanned_qr(self):
+        # 시연: 호수를 정해 두지 않고, 찍은 택배 QR의 세대 현관이라고 본다
+        res = self.home.scan(self.token(ho="503", invoice="9"))
+        self.assertTrue(res["ok"], res["reason"])
+        self.assertIn("503호", res["reason"])
+        self.assertEqual(self.web.get("/api/state").get_json()["unit"]["ho"], "503")
+        self.home.reset()
+        self.assertEqual(self.web.get("/api/state").get_json()["unit"]["ho"], "1203")
 
     def test_sensor_override_drives_the_judge(self):
         self.home.scan(self.token())

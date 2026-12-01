@@ -64,7 +64,7 @@
     </div>
     {% endfor %}
     <div class="box">
-      <h2>실내 택배 배달 서비스 · {{ home }} 도어락 QR</h2>
+      <h2>실내 택배 배달 서비스 · 세대 도어락 QR <small style="font-weight:400">(모형 현관 = 찍은 QR의 세대)</small></h2>
       <div class="btns">
         {% for key, (label, expect) in home_scans.items() %}
         <button type="button" data-home="scan/{{ key }}">{{ label }}<small>예상: {{ expect }}</small></button>

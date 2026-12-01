@@ -38,6 +38,7 @@ class Home:
         self.version = 0
         self.scans = []                       # 최근 도어락 스캔 결과
         self.consent_cache = True
+        self.unit = (config.DONG, config.HO)  # 지금 현관의 세대: 도어락에 찍힌 택배 QR의 세대 (처음엔 기본 세대)
         db_path = str(db_path)
         if db_path != ":memory:":
             config.DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -54,7 +55,7 @@ class Home:
 
     def report(self, ev: dict) -> None:
         """판정 사건을 단지 서버로 (입주민 알림 · 관리사무소 · 발표자 화면)."""
-        body = {"dong": config.DONG, "ho": config.HO, **{k: ev[k] for k in ("kind", "level", "text", "company", "invoice")},
+        body = {"dong": self.unit[0], "ho": self.unit[1], **{k: ev[k] for k in ("kind", "level", "text", "company", "invoice")},
                 "ts": clock.now().isoformat(timespec="seconds")}
         threading.Thread(target=self._apt, args=("POST", "/api/home/event"), kwargs={"json": body}, daemon=True).start()
 
@@ -86,16 +87,16 @@ class Home:
         except TokenError as error:
             return {"ok": False, "reason": error.reason}
         info = {"company": payload.get("c", ""), "invoice": payload.get("inv", "")}
-        if (payload.get("d"), payload.get("h")) != (config.DONG, config.HO):
-            return {**info, "ok": False, "reason": f"다른 세대({payload.get('d')}동 {payload.get('h')}호) 택배예요"}
+        # 시연: 모형 현관은 '찍은 택배 QR의 세대' 현관이라고 본다 (호수를 정해 두지 않음)
+        unit = (str(payload.get("d", "")), str(payload.get("h", "")))
         try:
-            check_parcel_rules(payload, clock.now(), config.DONG)
+            check_parcel_rules(payload, clock.now(), unit[0])
         except TokenError as error:
             return {**info, "ok": False, "reason": error.reason}
         key = "door:" + parcel_key(payload)
         if self.db.execute("SELECT 1 FROM used WHERE key = ?", (key,)).fetchone():
             return {**info, "ok": False, "reason": "도어락에서 이미 쓴 QR이에요"}
-        server = self._apt("POST", "/api/home/verify", json={"dong": config.DONG, "ho": config.HO,
+        server = self._apt("POST", "/api/home/verify", json={"dong": unit[0], "ho": unit[1],
                                                             "key": parcel_key(payload)})
         if server is not None:
             self.consent_cache = bool(server.get("consent"))
@@ -110,9 +111,10 @@ class Home:
             return {**info, "ok": False, "reason": "이미 배송 중이에요"}
         self.db.execute("INSERT INTO used (key, at) VALUES (?, ?)", (key, clock.now().isoformat()))
         self.db.commit()
+        self.unit = unit                               # 이번 배송이 끝날 때까지 이 세대의 현관
         self.devices.open_lock()
         self._record(self.judge.unlock(Delivery(company=info["company"], invoice=info["invoice"]), snap, time.monotonic()))
-        return {**info, "ok": True, "reason": f"{config.HO}호 일치 · 처음 사용 · 중문 닫힘", "online": server is not None}
+        return {**info, "ok": True, "reason": f"{unit[1]}호 택배 · 처음 사용 · 중문 닫힘", "online": server is not None}
 
     # ---------- 센서 ----------
     def tick(self) -> None:
@@ -133,6 +135,7 @@ class Home:
     def reset(self) -> None:
         with self.lock:
             self.judge.reset()
+            self.unit = (config.DONG, config.HO)
             self.scans = []
             self.db.execute("DELETE FROM used")
             self.db.commit()
@@ -145,7 +148,7 @@ class Home:
             now = time.monotonic()
             dwell = int(now - d.entered_at) if d and d.entered_at and d.left_at is None else 0
             return {
-                "unit": {"dong": config.DONG, "ho": config.HO}, "version": self.version,
+                "unit": {"dong": self.unit[0], "ho": self.unit[1]}, "version": self.version,
                 "devices": "hardware" if self.devices.real else "virtual", "parts": self.devices.parts,
                 "sensors": self.devices.read().as_dict(), "locked": self.devices.locked, "buzzer": j.alarm,
                 "state": j.state, "dwell": dwell, "dwell_limit": config.DWELL_WARN_SECONDS,

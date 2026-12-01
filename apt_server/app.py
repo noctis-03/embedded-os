@@ -494,9 +494,19 @@ def resident_consent(dong, ho):
 @app.post("/home/<dong>/<ho>/alarm/off")
 def resident_alarm_off(dong, ho):
     dong, ho = unit_or_404(dong, ho)
-    if (dong, ho) != (cx.HOME_DONG, cx.HOME_HO):
+    if (dong, ho) != home_unit():                      # 지금 모형 현관이 이 집일 때만
         return jsonify(ok=False), 404
     return _forward("POST", f"http://127.0.0.1:{cx.HOME_PORT}/api/alarm/off", {})
+
+
+def home_unit() -> tuple[str, str]:
+    """모형 현관이 지금 어느 세대인지 (도어락에 찍힌 택배 QR의 세대). 세대 모듈이 꺼져 있으면 기본 세대."""
+    import requests
+    try:
+        u = requests.get(f"http://127.0.0.1:{cx.HOME_PORT}/api/state", timeout=1.5).json()["unit"]
+        return str(u["dong"]), str(u["ho"])
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return cx.HOME_DONG, cx.HOME_HO
 
 
 @app.get("/present/api/home/state")
@@ -514,13 +524,16 @@ def present_home_state():
         with db() as conn:
             row = conn.execute("SELECT used_at FROM parcels WHERE key = ?", (f"{d['company']}:{d['invoice']}",)).fetchone()
         lobby = row["used_at"][11:19] if row and row["used_at"] else None
+    # 모형 현관은 지금 배송의 세대 (도어락에 찍힌 택배 QR의 세대)
+    unit = state.get("unit") or {}
+    dong, ho = str(unit.get("dong") or cx.HOME_DONG), str(unit.get("ho") or cx.HOME_HO)
     with db() as conn:
         passed = conn.execute("SELECT id, ts, detail FROM access_log WHERE kind = 'parcel' AND allowed = 1 "
-                              "AND lobby LIKE ? ORDER BY id DESC LIMIT 1", (f"{cx.HOME_DONG}동 공동현관%",)).fetchone()
+                              "AND lobby LIKE ? ORDER BY id DESC LIMIT 1", (f"{dong}동 공동현관%",)).fetchone()
     now = clock.now()
-    return jsonify(home=state, lobby_passed_at=lobby,
+    return jsonify(home=state, lobby_passed_at=lobby, unit={"dong": dong, "ho": ho},
                    last_lobby_parcel={"id": passed["id"], "time": passed["ts"][11:19]} if passed else None,
-                   events=home_events_for(cx.HOME_DONG, cx.HOME_HO), consent=home_consent(cx.HOME_DONG, cx.HOME_HO),
+                   events=home_events_for(dong, ho), consent=home_consent(dong, ho),
                    now=now.strftime("%H:%M:%S"), clock_set=clock.is_set())
 
 
@@ -959,8 +972,7 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
             marks = ",".join("?" * len(keys))
             for row in conn.execute(f"SELECT * FROM parcels WHERE key IN ({marks})", keys):
                 used[row["key"]] = row
-    # 실내 배송(세대 도어락) 대상: 실내 배송 세대 + 입주민 동의. 도어락 단계는 세대 모듈 사건으로 안다
-    consent = home_consent(cx.HOME_DONG, cx.HOME_HO)
+    # 실내 배송(세대 도어락) 대상: 입주민이 동의한 세대 (모형 현관은 찍은 QR의 세대). 도어락 단계는 세대 모듈 사건으로 안다
     door = {}
     invoices = [d["invoice"] for d in data["items"]]
     if invoices:
@@ -980,7 +992,7 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
         items.append({**d, "state": state, "label": STATUS_LABELS[state],
                       "passed_at": (row["used_at"] or "")[11:16] if row is not None else "",
                       "passed_by": (row["used_by"] or "") if row is not None else "",
-                      "inner": consent and (d["dong"], d["ho"]) == (cx.HOME_DONG, cx.HOME_HO),
+                      "inner": home_consent(d["dong"], d["ho"]),      # 모든 세대: 입주민이 실내 배송에 동의했으면
                       "door": door.get(d["invoice"], "")})         # "" / unlocked(도어락 열림) / done(배송 완료)
     return items, data.get("windows", [])
 

@@ -73,7 +73,7 @@
   <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
   <span class="sep"></span>
   <span class="ttl-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11v17"></path><path d="M16 4l3 2v15M13 12h.01M3 21h18"></path></svg></span>
-  <span class="ttl"><h1>실내 택배 배달 서비스 시연</h1><small>{{ home.dong }}동 {{ home.ho }}호 · <span id="consent">실내 배송</span></small></span>
+  <span class="ttl"><h1>실내 택배 배달 서비스 시연</h1><small><span id="unitLbl">{{ home.dong }}동 {{ home.ho }}호</span> · <span id="consent">실내 배송</span></small></span>
   <span class="grow"></span>
   <span class="clk"><span class="dot" id="liveDot"></span><span id="clockLbl">연결 중</span><b id="clock"></b></span>
   <span class="sep"></span>
@@ -98,8 +98,8 @@
 
   <div class="mid">
     <div class="strip" id="strip"></div>
-    <section class="plan" id="plan" aria-label="위에서 본 {{ home.ho }}호">
-      <div class="cap">{{ home.ho }}호 현관과 거실 · 카메라 없이 레이더와 문 센서만 써요</div>
+    <section class="plan" id="plan" aria-label="찍은 택배 QR의 세대 현관과 거실">
+      <div class="cap"><span id="capUnit">{{ home.ho }}호</span> 현관과 거실 · 찍은 택배 QR의 세대라고 봐요 · 카메라 없이 레이더와 문 센서만 써요</div>
       <div class="iso" id="iso" role="img" aria-label="비스듬히 위에서 본 현관과 거실 (3D, 끌어서 돌려 볼 수 있어요)"></div>
       <div class="nogl" id="nogl">이 브라우저는 3D(WebGL)를 지원하지 않아요.</div>
       <div class="p here" id="here"></div>
@@ -141,6 +141,7 @@ function draw(d) {
   const h = d.home, s = h.sensors || {}, st = h.state;
   $("offline").classList.toggle("on", !h.ok);
   $("consent").textContent = d.consent ? "실내 배송 동의함" : "실내 배송 꺼짐";
+  if (d.unit) { $("unitLbl").textContent = `${d.unit.dong}동 ${d.unit.ho}호`; $("capUnit").textContent = `${d.unit.ho}호`; }
   $("clockLbl").textContent = d.clock_set ? "시연 시각" : "실시간"; $("clockLbl").className = d.clock_set ? "set" : "";
   $("clock").textContent = d.now;
   $("liveDot").className = "dot " + (h.ok ? "on" : "off");
@@ -165,7 +166,7 @@ function draw(d) {
   const passed = !!d.lobby_passed_at, unlocked = !!del.invoice, done = st === "done";
   const steps = [
     ["공동현관 QR", passed ? `${d.lobby_passed_at.slice(0, 5)} 통과` : "로비 카메라에 택배 QR", passed],
-    ["도어락 QR", unlocked ? `${HOME.ho}호 일치, 처음 사용` : `${HOME.ho}호 도어락에 같은 QR`, unlocked],
+    ["도어락 QR", unlocked ? `${d.unit.ho}호 택배, 처음 사용` : "택배 QR의 세대 도어락에 같은 QR", unlocked],
     ["중문 닫힘 확인", unlocked ? "확인 후 현관문 열림" : "중문이 닫혀야 열려요", unlocked],
     [st === "violation" ? "위반" : "배송 중", st === "violation" ? del.violation : (h.dwell ? `현관에 ${h.dwell}초째` : "현관에만 두고 나가요"), done],
     ["배송 완료", done ? "문 닫힘 + 현관 비움" : "문 닫힘 + 현관 비움", done],
@@ -199,7 +200,7 @@ const newEv = (d, c, kind, test) => d.events.some((e) => e.id > c.base.evId && e
 const SCENARIOS = [
   { name: "정상 배송", done: "현관에만 두고 나갔고, 입주민에게 배송 완료가 갔어요", steps: [
     // 공동현관은 이미 지났다고 보고 세대 도어락 앞에서 시작한다
-    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 배송의 택배 QR을 ${HOME.ho}호 도어락에 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+    { who: "택배기사 폰", role: "courier", what: "택배 QR을 도어락에 찍어 주세요 (모형 현관은 그 QR의 세대라고 봐요)", where: "지금 여기: 세대 현관문", wait: "도어락이 열리면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "unlock") },
     { who: "택배기사 역할", role: "courier", what: "현관 매트 위에 택배를 내려놓으세요", where: "지금 여기: 물건을 매트 위에", wait: "무게 매트가 물건을 감지하면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "placed") },
@@ -208,7 +209,7 @@ const SCENARIOS = [
     { who: "입주민 폰", role: "resident", what: "입주민 폰 ‘내 택배’에 ‘배송 완료’가 떴는지 보여 주세요" },
   ] },
   { name: "거실 진입 경보", done: "누가 들어왔는지는 토큰이, 어디까지 왔는지는 레이더가 알려 줬어요", steps: [
-    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 택배 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+    { who: "택배기사 폰", role: "courier", what: "택배 QR을 도어락에 찍어 주세요", where: "지금 여기: 세대 현관문", wait: "도어락이 열리면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "unlock") },
     { who: "택배기사 역할", role: "courier", what: "현관 안으로 들어와 주세요", wait: "레이더가 현관에서 사람을 감지하면 자동으로 넘어가요",
       check: (d) => d.home.sensors?.zone === "entry" },
@@ -218,13 +219,13 @@ const SCENARIOS = [
     { who: "발표자", role: "presenter", what: "부저를 꺼 주세요", action: { label: "부저 끄기", run: () => fetch("/present/api/home/alarm-off", { method: "POST" }) },
       wait: "부저가 꺼지면 자동으로 넘어가요", check: (d) => !d.home.buzzer },
   ] },
-  { name: "다른 세대 도어락 거부", done: "호수가 다른 택배 QR은 진짜 서명이어도 이 집 문을 못 열어요", steps: [
-    { who: "택배기사 폰", role: "courier", what: "다른 집(예: 102동 503호) 배송의 ‘QR 받기’를 눌러 QR을 띄우세요" },
-    { who: "택배기사 폰", role: "courier", what: `그 QR을 ${HOME.ho}호 도어락에 찍어 보세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 거부하면 자동으로 넘어가요",
-      check: (d, c) => newEv(d, c, "rejected", (e) => e.text.includes("다른 세대")) },
+  { name: "같은 QR 다시 거부", done: "도어락에서 한 번 쓴 택배 QR은 다시 문을 못 열어요 (캡처해 둬도 소용없어요)", steps: [
+    { who: "택배기사 폰", role: "courier", what: "방금 배송을 마친 택배 QR을 띄우세요 (택배기사 폰에 그대로 떠 있는 QR, 또는 미확인 방문자 폰의 캡처)" },
+    { who: "택배기사 폰", role: "courier", what: "그 QR을 도어락에 다시 찍어 보세요", where: "지금 여기: 세대 현관문", wait: "도어락이 거부하면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "rejected", (e) => e.text.includes("이미 쓴")) },
   ] },
   { name: "문 열어 두고 가기", done: "기사가 나갔는데 문이 열려 있으면 입주민에게 바로 알려요", steps: [
-    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 택배 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+    { who: "택배기사 폰", role: "courier", what: "택배 QR을 도어락에 찍어 주세요", where: "지금 여기: 세대 현관문", wait: "도어락이 열리면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "unlock") },
     { who: "택배기사 역할", role: "courier", what: "택배를 두고, 현관문을 연 채로 밖으로 나가 주세요", wait: "10초 동안 문이 열려 있으면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "door_left_open") },

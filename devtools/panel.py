@@ -68,8 +68,8 @@ class FakePhone:
 HOME_URL = f"http://127.0.0.1:{cx.HOME_PORT}"
 # 세대 모듈(실내 택배 배달 서비스): 도어락 QR + 비상용 센서 값 (센서가 없거나 고장 났을 때)
 HOME_SCANS = {
-    "door_ok": ("정상 택배 (이 집)", "도어락 열림"),
-    "door_other": ("다른 세대 택배", "거부"),
+    "door_ok": ("정상 택배 (1203호)", "도어락 열림"),
+    "door_other": ("다른 세대 택배 (503호)", "도어락 열림: 503호 현관으로"),
     "door_reuse": ("같은 QR 다시", "거부: 이미 씀"),
 }
 HOME_SENSORS = {
@@ -166,18 +166,18 @@ class Panel:
                                                clock.today().isoformat(), "00:00-23:59",
                                                "".join(random.choices("0123456789", k=10)))
             token = self.last_door
-        elif name == "door_other":
-            token = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, "503",
+        elif name == "door_other":                   # 모형 현관은 찍은 QR의 세대라서 503호로 열린다
+            self.last_door = token = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, "503",
                                       clock.today().isoformat(), "00:00-23:59", "".join(random.choices("0123456789", k=10)))
         elif name == "door_reuse":
             if not getattr(self, "last_door", None):
-                raise LookupError("먼저 '정상 택배 (이 집)'을 눌러 주세요")
+                raise LookupError("먼저 '정상 택배'를 눌러 주세요")
             token = self.last_door
         else:
             raise KeyError(name)
         res = requests.post(f"{HOME_URL}/api/scan", json={"text": token}, timeout=3).json()
         return {"token": token, "allowed": res.get("ok"), "title": "도어락 열림" if res.get("ok") else "도어락 거부",
-                "reason": res.get("reason", ""), "label": f"{cx.HOME_DONG}동 {cx.HOME_HO}호 도어락"}
+                "reason": res.get("reason", ""), "label": "세대 도어락 (찍은 택배 QR의 세대)"}
 
     def home_sensor(self, name: str) -> dict:
         label, values = HOME_SENSORS[name]
