@@ -418,7 +418,9 @@ class SystemTest(unittest.TestCase):
 
     def test_reset_all_clears_demo_data(self):
         from unittest import mock
-        self.resident_invite("민수")
+        invite_id = self.resident_invite("민수")
+        known = lambda: self.web.post("/api/visit/known", json={"ids": [invite_id, "없는초대"]}).get_json()["ids"]
+        self.assertEqual(known(), [invite_id])
         self.decide(self.parcel("555"))
         self.client.log("visitor", True, "방문자 QR 확인", "101동 1203호 방문")
         outsider = {"REMOTE_ADDR": "10.42.0.9"}
@@ -440,6 +442,7 @@ class SystemTest(unittest.TestCase):
         with session(app.config["DB_PATH"]) as conn:
             for table in ("invites", "parcels", "access_log"):
                 self.assertEqual(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table)
+        self.assertEqual(known(), [])     # 방문자 폰이 기억하던 초대도 지워진 것으로 보인다
 
     def test_lobby_reset_endpoint(self):
         import sqlite3

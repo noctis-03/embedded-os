@@ -764,6 +764,19 @@ def open_invites():
     return jsonify(items=items)
 
 
+@app.post("/api/visit/known")
+def known_invites():
+    """방문자 폰이 기억하는 초대 중 아직 서버에 있는 것만 돌려준다.
+    전체 초기화로 지워진 초대는 폰의 '이 폰에서 연 초대' 목록과 기기 키에서도 지우게 한다."""
+    ids = (request.get_json(silent=True) or {}).get("ids") or []
+    ids = [str(i) for i in ids if isinstance(i, str)][:50]
+    if not ids:
+        return jsonify(ids=[])
+    with db() as conn:
+        rows = conn.execute(f"SELECT id FROM invites WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    return jsonify(ids=[r["id"] for r in rows])
+
+
 # ---------------- 택배기사 단말 ----------------
 # 단말 화면은 이 주소로 열지만, QR 서명은 택배사 서버(별도 프로그램, 개인키 보관)가 한다.
 # 시연에서 기기들이 주소 하나만 알면 되도록 단지 서버가 요청을 그대로 넘겨 준다.

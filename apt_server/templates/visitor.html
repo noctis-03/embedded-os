@@ -116,7 +116,24 @@ async function tick(pair) {
     await syncClock();
     setInterval(syncClock, 20000);
     await tick(pair);
-    setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
+    const ticker = setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
+    // 전체 초기화로 이 초대가 지워지면 QR을 거두고 목록·키에서도 지운다
+    const watch = setInterval(async () => {
+      try {
+        const res = await fetch("/api/visit/known", { method: "POST", cache: "no-store",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [INVITE_ID] }) });
+        if (!res.ok || (await res.json()).ids.includes(INVITE_ID)) return;
+      } catch (e) { return; }
+      clearInterval(ticker); clearInterval(watch);
+      $("qr").style.display = "none"; $("qr").removeAttribute("src");
+      $("token").textContent = ""; $("timer").textContent = ""; $("bar").style.width = "0";
+      $("status").textContent = "초기화된 초대예요. 입주민에게 새 초대를 받아 주세요.";
+      $("status").className = "no";
+      try {
+        localStorage.setItem("myInvites", JSON.stringify(JSON.parse(localStorage.getItem("myInvites") || "[]").filter((it) => it.id !== INVITE_ID)));
+        const db = await openDb(); await idb(db, "readwrite", (s) => s.delete(INVITE_ID));
+      } catch (e) {}
+    }, 3000);
   } catch (e) {
     $("status").textContent = e.message;
     $("status").className = "no";

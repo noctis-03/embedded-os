@@ -46,7 +46,28 @@
     document.getElementById("mineBox").style.display = list.length ? "" : "none";
     document.getElementById("mine").innerHTML = list.map((it) => row(it, "QR 보기", false)).join("");
   }
+  // 전체 초기화로 서버에서 지워진 초대는 이 폰의 목록과 기기 키에서도 지운다
+  async function prune() {
+    const list = mine();
+    if (!list.length) return;
+    try {
+      const res = await fetch("/api/visit/known", { method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: list.map((it) => it.id) }) });
+      if (!res.ok) return;
+      const alive = new Set((await res.json()).ids);
+      const gone = list.filter((it) => !alive.has(it.id));
+      if (!gone.length) return;
+      localStorage.setItem("myInvites", JSON.stringify(list.filter((it) => alive.has(it.id))));
+      try {
+        const req = indexedDB.open("qr-entry", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("keys");
+        req.onsuccess = () => { const s = req.result.transaction("keys", "readwrite").objectStore("keys"); gone.forEach((it) => s.delete(it.id)); };
+      } catch (e) {}
+      showMine();
+    } catch (e) {}
+  }
   async function refresh() {
+    await prune();
     try {
       const { items } = await (await fetch("/api/visit/open", { cache: "no-store" })).json();
       document.getElementById("open").innerHTML = items.length
