@@ -27,7 +27,11 @@
 <body class="role-{{ role or 'none' }} {{ body_class or '' }}"><main>
 {% if role %}
 {% if role != "presenter" %}<nav class="appbar"><a href="/">← 역할 바꾸기</a>
-  <span class="role-chip">{{ role_names[role] }}{% if role == "resident" and role_detail %} · {{ role_detail }}{% elif role == "courier" %} · CJ{% endif %}</span></nav>{% endif %}
+  {% set role_icons = {
+  "resident": '<path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path>',
+  "visitor": '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path>',
+  "courier": '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path>'} %}
+  <span class="role-chip"><span class="ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ role_icons.get(role, "") | safe }}</svg></span>{{ role_names[role] }}{% if role == "resident" and role_detail %} · {{ role_detail }}{% elif role == "courier" %} · CJ{% endif %}</span></nav>{% endif %}
 <script>
   // 역할 선택 화면에 '연결된 기기'로 보이도록 5초마다 신호를 보낸다
   (() => {
