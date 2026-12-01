@@ -81,9 +81,37 @@
   #d-title { font-size: 30px; font-weight: 700; }
   #d-explain { max-width: 640px; font-size: 19px; line-height: 1.5; color: #FEE2E2; }
   .chip { padding: 8px 16px; border-radius: 4px; background: #8F1515; font-size: 14px; color: #FEE2E2; }
+
+  /* 가로로 넓은 화면(Pi 모니터): 왼쪽 = 로비폰, 오른쪽 = 공동현관 주변 3D (가까이서) */
+  #near { position: absolute; top: 0; right: 0; width: 50%; height: 100%; display: none; overflow: hidden; background: #E6E8EB;
+          border-left: 2px solid #2A3550; box-sizing: border-box; color: #172033; }
+  body.split #near { display: block; }
+  #near .cap { position: absolute; left: 16px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 8px; background: rgba(23,32,51,.88); color: #fff;
+               padding: 8px 14px; border-radius: 6px; font-size: 16px; font-weight: 700; }
+  #near .cap .live { width: 9px; height: 9px; border-radius: 50%; background: #22C55E; }
+  .offline #near .cap .live { background: #F59E0B; }
+  #near .nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #5B6474; font-size: 16px; }
+  #near .nogl.on { display: flex; }
+  /* 3D 이름표 (단지 서버 ui.css에서 3D 부분만 가져옴 — 로비폰 화면 스타일과 섞이지 않게 #near 안에서만) */
+  #near .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; background: #15803D; }
+  #near .dot.off { background: #AAB1BC; }
+  #near .tag3d { background: #fff; color: #172033; border-radius: 6px; padding: 5px 10px; box-shadow: 0 3px 12px rgba(23,32,51,.16); font-size: 14px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  #near .tag3d small { font-weight: 500; color: #5B6474; font-size: 12px; }
+  #near .tag3d.real { background: #172033; color: #fff; } #near .tag3d.real small { color: #C5CCD8; }
+  #near .who3d { font-size: 13px; font-weight: 700; color: #fff; border-radius: 4px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(23,32,51,.22); }
+  #near .who3d.who-courier { background: #6D3FD1; } #near .who3d.who-visitor { background: #C2410C; }
+  #near .who3d.who-stranger { background: #475467; } #near .who3d.who-bad { background: #B42318; }
+  #near .bubble3d { background: #fff; color: #172033; border-radius: 6px; padding: 8px 14px; font-size: 17px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(23,32,51,.18); transition: opacity .4s; }
+  #near .bubble3d.ok { color: #166534; border: 2px solid #15803D; }
+  #near .bubble3d.no { color: #B42318; border: 2px solid #B42318; }
+  #near .bubble3d.warn { color: #8A5100; border: 2px solid #F5C77E; }
 </style>
 </head>
 <body>
+<div id="near" aria-label="공동현관 주변 3D">
+  <div class="cap"><span class="live"></span>{{ dong }}동 공동현관 주변 · 실시간</div>
+  <div class="nogl" id="nogl">이 화면은 3D(WebGL)를 지원하지 않아요</div>
+</div>
 <div id="stage">
   <header>
     {% set parts = lobby.split("동", 1) %}
@@ -217,6 +245,7 @@
     try {
       const st = await (await fetch("/api/presenter", { cache: "no-store" })).json();
       if (!st.claimed) location.replace("https://localhost:5000/setup");
+      else if (st.stage === "inner") location.replace("/door");   // 발표자가 실내 배송 시연을 열면 도어락 화면으로
     } catch (e) {}
   }, 3000);
 })();
@@ -226,7 +255,12 @@ let st = { status: "idle", online: false, blocked: false };
 let skew = 0;   // 서버 시각 - 이 브라우저 시각 (ms)
 
 function fit() {
-  const s = Math.min(innerWidth / 1024, innerHeight / 600);
+  // 가로로 넓은 화면(Pi 모니터 16:9 등)이면 반으로 나눠 오른쪽에 공동현관 주변 3D
+  const split = innerWidth / innerHeight >= 1.4;
+  document.body.classList.toggle("split", split);
+  const w = split ? innerWidth / 2 : innerWidth;
+  const s = Math.min(w / 1024, innerHeight / 600);
+  $("stage").style.left = split ? "25%" : "50%";
   $("stage").style.transform = `translate(-50%, -50%) scale(${s})`;
 }
 
@@ -254,6 +288,7 @@ function render() {
   $("d-title").textContent = st.title || "";
   $("d-explain").textContent = st.explain || "";
   $("d-reason").textContent = st.reason ? "사유: " + st.reason : "";
+  window.dispatchEvent(new CustomEvent("lobbystate", { detail: st }));   // 오른쪽 3D가 받는다
 }
 
 function tick() {
@@ -289,6 +324,31 @@ render();
 tick();
 setInterval(tick, 100);
 connect();
+</script>
+<script type="module">
+// 오른쪽: 단지 3D를 이 동 공동현관 앞에서 가까이 본다. 출입 결과는 이 로비폰 자신의 상태로 재생하니 오프라인에서도 움직인다
+import { createScene } from "/static/scene3d.js";
+const CX = {{ complex | tojson }}, DONG = {{ dong | tojson }};
+const near = document.getElementById("near");
+const scene = createScene(near, CX, null, { near: DONG });
+if (!scene) document.getElementById("nogl").classList.add("on");
+let shown = null;
+window.addEventListener("lobbystate", (e) => {
+  const s = e.detail;
+  if (!scene || (s.status !== "allowed" && s.status !== "denied") || shown === s.until) return;
+  shown = s.until;                                 // 결과마다 한 번만
+  const m = /(\d+)동 (\d+)호/.exec(s.label || "");
+  scene.playEvent({ dong: DONG, kind: s.kind || "unknown", allowed: s.status === "allowed", reason: s.reason || "",
+                    unit: m ? { dong: m[1], ho: m[2] } : null, door: false, out: false, time: "", lobby: "" });
+});
+// 세대 창문(초대·입장)·로비폰 연결 표시는 단지 서버 현황으로 (끊겨 있으면 그대로 둔다)
+async function live() {
+  try {
+    const res = await fetch("/api/live", { cache: "no-store" });
+    if (res.ok) { const d = await res.json(); scene?.applyLobbies(d.lobbies); scene?.applyUnits(d.units); }
+  } catch (e) {}
+}
+live(); setInterval(live, 2000);
 </script>
 </body>
 </html>

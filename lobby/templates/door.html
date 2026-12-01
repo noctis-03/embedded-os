@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세대 도어락 · 실내 택배 배달 서비스</title>
+<link rel="stylesheet" href="/fonts/plex/plex.css">
+<style>
+  /* Pi 모니터: 발표자가 실내 배송 시연을 열면 로비폰 화면 대신 이 화면. 로비폰과 같은 '현관 사인' 모양 */
+  html, body { margin: 0; height: 100%; background: #172033; overflow: hidden; }
+  body { font-family: "IBM Plex Sans KR", "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; color: #FFFFFF; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1024px; height: 600px; display: flex; flex-direction: column; background: #172033; }
+  header { height: 64px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #2A3550; flex: none; }
+  .unit { display: flex; align-items: baseline; gap: 8px; }
+  .unit b { font-size: 34px; font-weight: 700; letter-spacing: -1.5px; }
+  .unit span { font-size: 18px; font-weight: 600; }
+  .right { display: flex; align-items: center; gap: 16px; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; font-size: 15px; font-weight: 600; background: #222C42; color: #C5CCD8; }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #7C8696; }
+  .pill.open { background: #123524; color: #86EFAC; } .pill.open .dot { background: #22C55E; }
+  #clock { font-size: 22px; font-weight: 600; min-width: 60px; font-variant-numeric: tabular-nums; }
+  main { flex: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; padding: 28px 40px; }
+  h1 { margin: 0; font-weight: 700; font-size: 50px; line-height: 1.2; letter-spacing: -1.5px; }
+  p { margin: 0; }
+  .sub { font-size: 21px; color: #C5CCD8; line-height: 1.5; }
+  .icon { width: 120px; height: 120px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #222C42; }
+  .checks { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .checks span { padding: 10px 16px; border-radius: 6px; background: #222C42; font-size: 17px; }
+  .note { font-size: 15px; color: #8F9AAE; }
+  .chip { padding: 8px 16px; border-radius: 4px; font-size: 16px; }
+  .bar { width: 420px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.2); overflow: hidden; }
+  .bar div { height: 100%; background: #fff; width: 0; transition: width .5s; }
+  /* 상태별 바탕: 열림 초록 · 거부/위반 빨강 · 배송 중 실내 배송 갈색 · 완료 초록 */
+  body.ok main { background: #15803D; } body.ok .icon { background: #fff; }
+  body.no main { background: #B42318; } body.no .icon { background: #fff; } body.no .chip { background: #8F1515; color: #FEE2E2; }
+  body.busy main { background: #6E4826; } body.busy .icon { background: #8B5E34; }
+  body.ok .sub, body.no .sub, body.busy .sub { color: #fff; }
+
+  /* 오른쪽: 세대 현관 3D (가로로 넓은 화면에서만) */
+  #near { position: absolute; top: 0; right: 0; width: 50%; height: 100%; display: none; overflow: hidden; background: #E6E8EB;
+          border-left: 2px solid #2A3550; box-sizing: border-box; color: #172033; }
+  body.split #near { display: block; }
+  #near .cap { position: absolute; left: 16px; top: 14px; z-index: 3; background: rgba(23,32,51,.88); color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 16px; font-weight: 700; }
+  #near .nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #5B6474; }
+  #near .nogl.on { display: flex; }
+  /* 3D 이름표 (단지 서버 ui.css의 3D 부분만, #near 안에서만) */
+  #near .who3d { font-size: 13px; font-weight: 700; color: #fff; border-radius: 4px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(23,32,51,.22); }
+  #near .who3d.who-courier { background: #6D3FD1; } #near .who3d.who-bad { background: #B42318; }
+  #near .h3tag { background: #fff; border: 2px solid #172033; color: #172033; border-radius: 6px; padding: 4px 9px; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 10px rgba(23,32,51,.14); }
+  #near .h3tag.muted { border-color: #AAB1BC; color: #5B6474; }
+  #near .h3tag.office { border-color: #0F766E; color: #0B5F58; }
+  #near .h3tag.inner { border-color: #8B5E34; color: #6E4826; }
+  #near .h3tag.fill.no { background: #B42318; border-color: #B42318; color: #fff; }
+  #near .h3tag.fill.inner { background: #8B5E34; border-color: #8B5E34; color: #fff; }
+  #near .h3zone { text-align: center; line-height: 1.15; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 8px #fff; }
+  #near .h3zone b { display: block; font-size: 30px; color: #5B6474; } #near .h3zone small { font-size: 17px; font-weight: 700; color: #B42318; }
+  #near .h3zone.ok b, #near .h3zone.ok small { color: #15803D; } #near .h3zone.no b { color: #B42318; }
+  #near .h3floor { font-size: 18px; font-weight: 600; color: #7C8696; text-shadow: 0 0 4px #fff, 0 0 4px #fff; }
+</style>
+</head>
+<body>
+<div id="near" aria-label="세대 현관 3D">
+  <div class="cap" id="nearCap">세대 현관 · 실내 택배 배달 서비스</div>
+  <div class="nogl" id="nogl">이 화면은 3D(WebGL)를 지원하지 않아요</div>
+</div>
+<div id="stage">
+  <header>
+    <div class="unit"><b id="uDong">101</b><span id="uHo">동 1203호 현관 · 도어락</span></div>
+    <div class="right">
+      <div class="pill" id="lockPill"><span class="dot"></span><span id="lockTxt">잠김</span></div>
+      <div id="clock"></div>
+    </div>
+  </header>
+  <main>
+    <div class="icon" id="icon"></div>
+    <h1 id="title">택배 QR을 도어락에 찍어 주세요</h1>
+    <p class="sub" id="sub"></p>
+    <div class="checks" id="checks"></div>
+    <div class="bar" id="bar" hidden><div id="barIn"></div></div>
+    <span class="chip" id="chip" hidden></span>
+    <p class="note" id="note">모형 현관은 찍은 택배 QR의 세대 현관이라고 봐요</p>
+  </main>
+</div>
+
+<script>
+// 시연 중 화면이 꺼지지 않게 (로비폰 화면과 같음)
+(() => {
+  if (!("wakeLock" in navigator)) return;
+  let lock = null;
+  const keep = async () => { if (lock || document.visibilityState !== "visible") return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch (e) {} };
+  keep(); document.addEventListener("visibilitychange", keep);
+})();
+</script>
+<script type="module">
+import { createHome3D } from "/static/home3d.js";
+const $ = (id) => document.getElementById(id);
+const ICON = {
+  door: '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11v17"></path><path d="M16 4l3 2v15M13 12h.01M3 21h18"></path></svg>',
+  ok: '<svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>',
+  no: '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#B42318" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>',
+  box: '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
+};
+
+function fit() {
+  const split = innerWidth / innerHeight >= 1.4;
+  document.body.classList.toggle("split", split);
+  const w = split ? innerWidth / 2 : innerWidth;
+  const s = Math.min(w / 1024, innerHeight / 600);
+  $("stage").style.left = split ? "25%" : "50%";
+  $("stage").style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+const home3d = createHome3D($("near"));
+if (!home3d) $("nogl").classList.add("on");
+
+let lastScanKey = null, flash = null;            // flash: 방금 찍은 도어락 결과 (몇 초 동안 크게)
+function show({ cls, icon, title, sub = "", checks = [], chip = "", bar = null }) {
+  document.body.classList.remove("ok", "no", "busy");
+  if (cls) document.body.classList.add(cls);
+  $("icon").innerHTML = ICON[icon];
+  $("title").textContent = title;
+  $("sub").textContent = sub;
+  $("checks").innerHTML = checks.map((c) => `<span>${c}</span>`).join("");
+  $("chip").hidden = !chip; $("chip").textContent = chip;
+  $("bar").hidden = bar === null; if (bar !== null) $("barIn").style.width = `${bar}%`;
+}
+
+function draw(h) {
+  const s = h.sensors || {}, st = h.state, del = h.delivery || {};
+  $("uDong").textContent = h.unit.dong; $("uHo").textContent = `동 ${h.unit.ho}호 현관 · 도어락`;
+  $("nearCap").textContent = `${h.unit.dong}동 ${h.unit.ho}호 현관 · 실내 택배 배달 서비스`;
+  $("lockPill").classList.toggle("open", h.locked === false);
+  $("lockTxt").textContent = h.locked === false ? "도어락 열림" : "잠김";
+  home3d?.update(s, st, del, h);
+
+  // 새 도어락 스캔 → 결과를 크게 + 3D 장면 (처음 열 때 지난 스캔은 재생하지 않음)
+  const scan = (h.scans || []).slice(-1)[0];
+  const key = scan ? JSON.stringify(scan) : "";
+  if (lastScanKey !== null && key && key !== lastScanKey) {
+    flash = { scan, until: Date.now() + 5000 };
+    if (scan.ok) home3d?.playEnter(scan.company); else home3d?.playReject(scan.reason.replace(/이에요$|예요$/, ""), scan.company);
+  }
+  lastScanKey = key;
+
+  if (flash && Date.now() < flash.until) {
+    const sc = flash.scan;
+    return sc.ok
+      ? show({ cls: "ok", icon: "ok", title: "문이 열렸어요", sub: "현관 안 매트 위에만 두고 나가 주세요", chip: "", checks: [sc.reason] })
+      : show({ cls: "no", icon: "no", title: "열 수 없어요", sub: sc.reason, chip: `${sc.company || ""} ${sc.invoice || ""}`.trim() });
+  }
+  if (st === "violation") return show({ cls: "no", icon: "no", title: "위반 · 거실 쪽으로 들어왔어요",
+    sub: `${h.buzzer ? "부저가 울리고 " : ""}입주민에게 알렸어요`, chip: `토큰 ${del.company || ""} ${del.invoice || ""}에 위반 기록` });
+  if (st === "delivering") return show({ cls: "busy", icon: "box", title: "배송 중",
+    sub: "현관 안 매트 위에만 두세요 · 거실 쪽은 들어가면 안 돼요", bar: h.dwell ? Math.min(100, h.dwell / h.dwell_limit * 100) : 0,
+    checks: [`현관 체류 ${h.dwell || 0}초 / ${h.dwell_limit}초`, s.weight_g >= 200 ? `택배 ${(s.weight_g / 1000).toFixed(1)}kg 놓임` : "매트 비어 있음"] });
+  if (st === "done") return show({ cls: "ok", icon: "ok", title: "배송 완료", sub: "문이 닫히고 현관이 비었어요 · 입주민에게 알렸어요" });
+  show({ icon: "door", title: "택배 QR을 도어락에 찍어 주세요", sub: "택배기사 폰의 QR을 이 현관 도어락에 보여 주세요",
+         checks: ["택배사 서명", "도어락에서 처음 사용", "중문 닫힘", "입주민 동의"] });
+}
+
+async function poll() {
+  try {
+    const res = await fetch("/api/door/state", { cache: "no-store" });
+    if (res.ok) draw(await res.json());
+  } catch (e) {}
+}
+poll(); setInterval(poll, 700);
+setInterval(() => { const d = new Date(); $("clock").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }, 1000);
+
+// Pi 모니터에서만: 발표자가 실내 배송 시연을 떠나면 로비폰 화면으로, 발표자가 해제되면 시연 준비 화면으로
+if (["localhost", "127.0.0.1"].includes(location.hostname) && window.top === window) {
+  setInterval(async () => {
+    try {
+      const p = await (await fetch("/api/presenter", { cache: "no-store" })).json();
+      if (!p.claimed) location.replace("https://localhost:5000/setup");
+      else if (p.stage && p.stage !== "inner") location.replace("/");
+    } catch (e) {}
+  }, 3000);
+}
+</script>
+</body>
+</html>

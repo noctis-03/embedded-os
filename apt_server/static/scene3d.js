@@ -25,7 +25,8 @@ export function eventText(e) {
 
 /** stage 안에 단지 3D 장면을 만든다. viewsBox가 있으면 시점 버튼을 넣는다.
  *  돌려주는 함수로 서버 상태(applyLobbies, applyUnits)와 사건(playEvent)을 반영한다. */
-export function createScene(stage, CX, viewsBox) {
+/** opts.near: 그 동 공동현관을 가까이서 보는 고정 시점 (Pi 로비폰 화면 오른쪽) */
+export function createScene(stage, CX, viewsBox, opts = {}) {
 
 // ---------- 기본 장면 ----------
 let renderer;
@@ -233,6 +234,15 @@ Object.keys(VIEWS).forEach((name) => {
   viewsBox.appendChild(b);
 });
 goView("전체", true);
+if (opts.near && buildings[opts.near]) {
+  // 공동현관 앞 근접 시점: 로비 문·사람 모형·말풍선이 크게 보이게
+  const p = buildings[opts.near].g.position;
+  EXTRA_VIEWS["근접"] = { pos: [p.x + 15, 9, p.z + D / 2 + 24], target: [p.x - 1, 3.5, p.z + D / 2 + 1] };
+  controls.minDistance = 10;
+  goView("근접", true);
+  // 가까이서 보면 로비폰↔서버 선과 움직이는 점이 화면을 가로질러 떠 보인다 → 근접 시점에서는 감춘다
+  Object.values(buildings).forEach((b) => { b.link.visible = false; b.packet.visible = false; });
+}
 
 // ---------- 자동 따라가기 (관리사무소 시연 본 화면) ----------
 // 사건이 생기면 그 동으로 확대하고, 8초 동안 조용하면 전체로 돌아온다.
@@ -382,7 +392,7 @@ function applyLobbies(lobbies) {
     b.link.material.color.set(l.online ? LINK_ON : 0xC3C9D2);
     b.link.material.dashSize = l.online ? 0.8 : 0.25;
     b.link.material.gapSize = l.online ? 0.5 : 0.9;
-    b.packet.visible = l.online;
+    b.packet.visible = l.online && !opts.near;
     const dot = b.tag.element.querySelector("[data-dot]");
     dot.className = "dot " + (l.online ? "on" : "off");
   });
@@ -396,7 +406,8 @@ function resize() {
   camera.aspect = w / h;
   // 좁은 화면(iPad 세로·옆 패널이 있을 때)에서도 세 동이 다 들어오게 가로 시야를 유지한다
   const H_FOV = 2 * Math.atan(Math.tan(MathUtils.degToRad(BASE_FOV) / 2) * 1.6);
-  camera.fov = camera.aspect >= 1.6 ? BASE_FOV
+  camera.fov = opts.near ? (camera.aspect < 1 ? 46 : 36)       // 공동현관 근접: 세 동을 다 넣지 않는다
+    : camera.aspect >= 1.6 ? BASE_FOV
     : Math.min(70, MathUtils.radToDeg(2 * Math.atan(Math.tan(H_FOV / 2) / camera.aspect)));
   camera.updateProjectionMatrix();
 }

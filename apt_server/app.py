@@ -301,8 +301,16 @@ def presenter_claim_api():
 def presenter_state():
     me = request.args.get("me", "")
     with _presenter_lock:
+        device = _presenter["device"]
+    # 발표자 iPad가 지금 연 시연 화면 (Pi 모니터가 따라 바꾼다: 실내 배송 시연이면 도어락 화면)
+    with _presence_lock:
+        info = _presence.get(device) if device else None
+        detail = info["detail"] if info and time.monotonic() - info["seen"] <= PRESENCE_SECONDS else ""
+    stage = "inner" if "실내 택배" in detail else "office" if "관리사무소" in detail else \
+            "courier" if "택배사" in detail else "home" if detail else ""
+    with _presenter_lock:
         return jsonify(claimed=bool(_presenter["device"]), kind=_presenter["kind"], at=_presenter["at"],
-                       mine=bool(me) and me == _presenter["device"])
+                       mine=bool(me) and me == _presenter["device"], stage=stage)
 
 
 @app.post("/api/presenter/reset")

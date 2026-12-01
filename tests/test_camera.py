@@ -94,3 +94,36 @@ class DecodeTest(unittest.TestCase):
         inbox.put(qr_jpeg("P1.test-token"))
         worker.join(5)
         self.assertEqual(got, ["P1.test-token"])
+
+
+class PiScreenTest(unittest.TestCase):
+    """Pi 모니터: 로비폰 화면 오른쪽 3D, 발표자가 실내 배송 시연을 열면 도어락 화면."""
+
+    def test_presenter_stage_follows_open_demo_screen(self):
+        from apt_server import app as app_module
+        import time as _t
+        tmp = tempfile.TemporaryDirectory()
+        apt_app.config["DB_PATH"] = Path(tmp.name) / "apt.db"
+        web = apt_app.test_client()
+        saved = dict(app_module._presenter)
+        try:
+            app_module._presenter["device"] = "ipadX"
+            for detail, stage in (("실내 택배 배달 서비스 시연", "inner"), ("관리사무소 시연", "office"),
+                                  ("택배사 시연", "courier"), ("발표자 홈", "home")):
+                app_module._presence["ipadX"] = {"role": "presenter", "seen": _t.monotonic(), "kind": "iPad", "detail": detail}
+                self.assertEqual(web.get("/api/presenter").get_json()["stage"], stage, detail)
+        finally:
+            app_module._presenter.update(saved)
+            app_module._presence.pop("ipadX", None)
+            tmp.cleanup()
+
+    def test_lobby_serves_3d_files_and_door_screen(self):
+        web = create_app(UIState("101동 공동현관")).test_client()
+        self.assertEqual(web.get("/static/scene3d.js").status_code, 200)
+        self.assertEqual(web.get("/static/home3d.js").status_code, 200)
+        self.assertEqual(web.get("/static/vendor/three-bundle.js").status_code, 200)
+        self.assertEqual(web.get("/static/ipadcam.js").status_code, 404)        # 3D에 필요한 것만
+        page = web.get("/").get_data(as_text=True)
+        self.assertIn('id="near"', page)
+        self.assertIn('"/door"', page)
+        self.assertIn("세대 도어락", web.get("/door").get_data(as_text=True))

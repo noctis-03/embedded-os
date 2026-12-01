@@ -20,7 +20,7 @@ from lobby.ui_state import UIState
 def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None, inbox=None) -> Flask:
     """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서).
     inbox가 있으면 /api/frame 으로 다른 기기(발표자 iPad)의 카메라 프레임을 받는다."""
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=None)          # /static/... 은 아래에서 단지 서버 파일을 직접 내준다
     fonts_dir = Path(__file__).resolve().parent.parent / "apt_server" / "static" / "fonts"
 
     @app.get("/fonts/<path:name>")
@@ -28,10 +28,53 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         """단지 서버와 같은 글꼴 (인터넷 없는 핫스팟에서도 보이도록 저장소에 내장)."""
         return send_from_directory(fonts_dir, name, max_age=86400)
 
+    static_dir = Path(__file__).resolve().parent.parent / "apt_server" / "static"
+
+    @app.get("/static/<path:name>")
+    def static_files(name):
+        """화면 오른쪽 3D(공동현관 근접)에 쓰는 Three.js·장면 코드. 단지 서버와 같은 파일 (인터넷 없이)."""
+        if not (name.startswith("vendor/") or name in ("scene3d.js", "home3d.js")):
+            return jsonify(ok=False), 404
+        return send_from_directory(static_dir, name, max_age=3600)
+
+    @app.get("/api/live")
+    def live():
+        """3D가 쓰는 단지 현황(세대 창문·로비폰 연결)을 단지 서버에서 받아 넘긴다. 끊겼으면 503."""
+        import requests
+        from lobby import config
+        if AptClient.blocked:
+            return jsonify(ok=False), 503
+        try:
+            res = requests.get(f"{config.APT_SERVER_URL}/api/live", params={"since": request.args.get("since", 0)},
+                               timeout=1.5, verify=False)
+            return res.content, res.status_code, {"Content-Type": "application/json"}
+        except requests.RequestException:
+            return jsonify(ok=False), 503
+
+    @app.get("/door")
+    def door():
+        """Pi 모니터: 발표자가 실내 배송 시연을 열면 이 화면 (왼쪽 도어락 · 오른쪽 세대 현관 3D)."""
+        from common import complex as cx
+        return render_template("door.html", home_port=cx.HOME_PORT)
+
+    @app.get("/api/door/state")
+    def door_state():
+        """세대 모듈(도어락·센서·판정) 상태. 같은 Pi 안이라 네트워크 차단 중에도 보인다."""
+        import requests
+        from common import complex as cx
+        try:
+            res = requests.get(f"http://127.0.0.1:{cx.HOME_PORT}/api/state", timeout=1.5)
+            return res.content, res.status_code, {"Content-Type": "application/json"}
+        except requests.RequestException:
+            return jsonify(ok=False), 503
+
     @app.get("/")
     def kiosk():
+        from common import complex as cx
         from lobby import config
-        return render_template("kiosk.html", lobby=state.data["lobby"], real=not config.VIRTUAL)
+        return render_template("kiosk.html", lobby=state.data["lobby"], real=not config.VIRTUAL,
+                               dong=config.LOBBY_DONG, complex={"dongs": cx.DONGS, "real": cx.REAL_DONG,
+                                                               "floors": cx.FLOORS, "units": cx.UNITS_PER_FLOOR})
 
     @app.get("/api/presenter")
     def presenter():
@@ -39,12 +82,13 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         import requests
         from lobby import config
         if AptClient.blocked:
-            return jsonify(claimed=True)              # 네트워크 차단 시연 중에는 화면을 바꾸지 않음
+            return jsonify(claimed=True, stage=None)  # 네트워크 차단 시연 중에는 화면을 바꾸지 않음
         try:
-            res = requests.get(f"{config.APT_SERVER_URL}/api/presenter", timeout=1.5, verify=False)
-            return jsonify(claimed=bool(res.json().get("claimed", True)))
+            res = requests.get(f"{config.APT_SERVER_URL}/api/presenter", timeout=1.5, verify=False).json()
+            # stage: 발표자 iPad가 연 시연 화면. 'inner'(실내 배송)이면 Pi 모니터가 도어락 화면으로 바뀐다
+            return jsonify(claimed=bool(res.get("claimed", True)), stage=res.get("stage"))
         except (requests.RequestException, ValueError):
-            return jsonify(claimed=True)              # 서버가 꺼졌으면 그대로 로비폰 화면
+            return jsonify(claimed=True, stage=None)  # 서버가 꺼졌으면 그대로
 
     @app.get("/api/state")
     def get_state():
