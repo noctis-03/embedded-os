@@ -4,109 +4,186 @@
 {% block head %}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  main { max-width: none; padding: 10px 18px 20px; }
-  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-  .dates { display: flex; gap: 4px; background: #ECE9E3; border-radius: 12px; padding: 4px; }
-  .dates button { font: inherit; font-size: 14px; border: 0; border-radius: 9px; padding: 8px 14px; background: transparent; color: var(--text-2); min-height: 40px; cursor: pointer; }
-  .dates button.on { background: #fff; color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-  .counts { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-  .counts span { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+  html, body { height: 100%; overflow: hidden; }
+  main { max-width: none; height: 100dvh; box-sizing: border-box; padding: 18px 24px 22px; display: flex; flex-direction: column; }
+  .body { flex: 1; min-height: 0; display: flex; gap: 14px; }
+  .left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .dates { display: flex; gap: 4px; background: #fff; border-radius: var(--r); padding: 4px; }
+  .dates button { font: inherit; font-size: 15px; border: 0; border-radius: var(--r-sm); padding: 0 16px; background: transparent; color: var(--text); min-height: 40px; cursor: pointer; }
+  .dates button.on { background: var(--accent); color: #fff; font-weight: 700; }
+  .counts { display: flex; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+  .counts span { background: #fff; border-radius: var(--r); padding: 9px 12px; }
   .counts b { margin-left: 4px; }
-  .board { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-  .slot { display: flex; border-bottom: 1px solid var(--line-soft); min-height: 58px; }
-  .slot.busy { min-height: 92px; }
+  .board { flex: 1; min-height: 0; overflow-y: auto; background: #fff; border-radius: var(--r-lg); }
+  .slot { display: flex; border-bottom: 1px solid var(--line-soft); min-height: 50px; }
   .slot:last-child { border-bottom: 0; }
-  .slot .time { flex: none; width: 128px; padding: 10px 16px; border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 4px; }
-  .slot .time b { font-size: 16px; font-variant-numeric: tabular-nums; }
-  .slot .time small { font-size: 12px; color: var(--text-2); }
+  .slot .time { flex: none; width: 150px; padding: 12px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; }
+  .slot .time b { font-variant-numeric: tabular-nums; }
+  .slot .time small { font-size: 13px; color: var(--text-2); }
   .slot.now { background: var(--accent-bg); }
-  .slot.now .time small { color: var(--accent); font-weight: 700; }
-  .slot.past .time b { color: #a8a29e; }
-  .cards { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; align-content: flex-start; }
-  .card { width: 200px; border-radius: 14px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; box-sizing: border-box; }
-  .card .unit { font-size: 17px; font-weight: 800; }
-  .card .what { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card .inv { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-  .card .st { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: #fff; color: var(--accent-ink); border: 1px solid color-mix(in srgb, var(--accent) 25%, white); }
-  .card.issued { background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 25%, white); } .card.issued .st { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .card.passed { background: #ECF7F1; border-color: #CDEBDD; } .card.passed .st { background: var(--ok); color: #fff; border-color: var(--ok); }
-  .card.cancelled { opacity: .55; } .card.cancelled .unit { text-decoration: line-through; } .card.cancelled .st { color: var(--text-2); border-color: var(--line); }
+  .slot.now .time small { color: var(--accent-ink); font-weight: 700; }
+  .slot.past .time b, .slot.past .time small { color: #9AA1AC; }
+  .cards { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 14px; align-content: flex-start; }
+  .card { width: 210px; border-radius: var(--r); padding: 10px 12px; background: #fff; border: 1px solid #DDD2F7; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; transition: opacity .3s; }
+  .card .unit { font-size: 17px; font-weight: 700; }
+  .card .what { font-size: 13px; color: #3F4654; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .st { align-self: flex-start; margin-top: 6px; font-size: 12px; font-weight: 700; border-radius: var(--r-sm); padding: 2px 8px; background: var(--accent-bg); color: var(--accent-ink); }
+  .card.issued { border: 2px solid var(--accent); } .card.issued .st { background: var(--accent); color: #fff; }
+  .card.passed { background: var(--ok-bg); border-color: var(--ok-bg); } .card.passed .st { background: var(--ok); color: #fff; }
+  .card.cancelled { background: var(--sunken); border-color: var(--sunken); color: var(--text-3); } .card.cancelled .unit { text-decoration: line-through; }
+  .card.cancelled .st { background: var(--no-bg); color: var(--no-ink); }
   .card.new { animation: pop 2s ease-out; }
-  @keyframes pop { 0% { box-shadow: 0 0 0 4px #F5C77E; } 100% { box-shadow: 0 0 0 0 transparent; } }
-  .none { color: #a8a29e; font-size: 13px; align-self: center; padding: 0 4px; }
+  .card.focus { box-shadow: 0 0 0 4px #DDD2F7; border: 3px solid var(--accent); }
+  body.scenario.has-focus .card:not(.focus) { opacity: .45; }
+  @keyframes pop { 0% { box-shadow: 0 0 0 5px #F5C77E; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .none { color: #9AA1AC; font-size: 14px; align-self: center; padding: 0 4px; }
   .msg { padding: 40px; text-align: center; color: var(--text-2); }
+  .scnpanel { flex: none; width: 400px; box-sizing: border-box; background: #fff; border-radius: var(--r-lg); padding: 18px; overflow-y: auto; display: none; }
+  body.scenario .scnpanel { display: flex; }
 </style>
 {% endblock %}
 {% block body %}
 <div class="subhead">
-  <a class="btn" href="/present">← 발표자 홈</a>
+  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
   <h1>택배사 시연</h1>
-  <span class="pill"><span class="dot" id="liveDot"></span><span id="clock">연결 중…</span></span>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="clockLbl" style="color:var(--warn-ink)">연결 중</span><span class="num" id="clock"></span></span>
+  <span class="note"><b>배송 일정표</b> · 주문하면 택배사가 배송 시간을 정해요</span>
   <span class="grow"></span>
-  <span class="note"><b>배송 일정표</b> · 입주민이 쇼핑몰에서 주문하면 택배사가 배송 시간을 정해요</span>
-</div>
-
-<div class="bar">
-  <div class="dates" id="dates">
-    {% for d in dates %}<button type="button" data-date="{{ d.date }}" class="{{ 'on' if loop.first }}">{{ d.label }}</button>{% endfor %}
-    <button type="button" data-date="">전체</button>
+  <div class="modes" role="group" aria-label="시연 방식" id="modes">
+    <button type="button" data-mode="free" aria-pressed="true">자유 시연</button>
+    <button type="button" data-mode="scenario" aria-pressed="false">시나리오 보기</button>
   </div>
-  <div class="counts" id="counts"></div>
 </div>
 
-<div class="board" id="board"><div class="msg">불러오는 중…</div></div>
+<div class="body">
+  <div class="left">
+    <div class="bar">
+      <div class="dates" id="dates">
+        {% for d in dates %}<button type="button" data-date="{{ d.date }}" class="{{ 'on' if loop.first }}">{{ d.label }}</button>{% endfor %}
+        <button type="button" data-date="">전체</button>
+      </div>
+      <div class="counts" id="counts"></div>
+    </div>
+    <div class="board" id="board"><div class="msg">불러오는 중…</div></div>
+  </div>
+  <section class="scnpanel scn" id="scn" aria-label="시나리오"></section>
+</div>
 
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  let date = {{ dates[0].date | tojson }};
-  let known = null;
+<script type="module">
+import { mountScenario, modeSwitch } from "/static/scenario.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const REAL = {{ complex.real | tojson }};
+let date = {{ dates[0].date | tojson }};
+let known = null, focus = null;
+let me = "";
+try { me = localStorage.getItem("deviceId") || ""; } catch (e) {}
 
-  document.querySelectorAll("#dates button").forEach((b) => b.addEventListener("click", () => {
-    date = b.dataset.date; known = null;
-    document.querySelectorAll("#dates button").forEach((x) => x.classList.toggle("on", x === b));
-    load();
-  }));
+document.querySelectorAll("#dates button").forEach((b) => b.addEventListener("click", () => {
+  date = b.dataset.date; known = null;
+  document.querySelectorAll("#dates button").forEach((x) => x.classList.toggle("on", x === b));
+  load();
+}));
 
-  function card(d, fresh) {
-    const when = date ? "" : `${d.date.slice(5).replace("-", "/")} · `;
-    const extra = d.state === "passed" && d.passed_at ? ` ${d.passed_at}` : "";
-    return `<div class="card ${esc(d.state)}${fresh ? " new" : ""}">
-      <span class="unit">${esc(d.dong)}동 ${esc(d.ho)}호</span>
-      <span class="what">${esc(when)}${esc(d.item)} · ${esc(d.shop)}</span>
-      <span class="inv">${esc(d.company)} ${esc(d.invoice)}</span>
-      <span class="st">${esc(d.label)}${esc(extra)}</span></div>`;
+function card(d, fresh) {
+  const when = date ? "" : `${d.date.slice(5).replace("-", "/")} · `;
+  const label = d.state === "passed" && d.passed_at ? `공동현관 통과 ${d.passed_at}` : d.state === "cancelled" ? "주문 취소 · QR 폐기" : d.label;
+  return `<div class="card ${esc(d.state)}${fresh ? " new" : ""}${d.invoice === focus ? " focus" : ""}">
+    <span class="unit">${esc(d.dong)}동 ${esc(d.ho)}호</span>
+    <span class="what">${esc(when)}${esc(d.item)} · ${esc(d.shop)}</span>
+    <span class="what muted">${esc(d.company)} ${esc(d.invoice)}</span>
+    <span class="st">${esc(label)}</span></div>`;
+}
+
+async function load() {
+  try {
+    const body = await (await fetch(`/api/courier/schedule?date=${encodeURIComponent(date)}`, { cache: "no-store" })).json();
+    if (!body.ok) throw new Error(body.error);
+    const items = body.items;
+    const fresh = new Set(known ? items.filter((d) => !known.has(d.invoice + d.state)).map((d) => d.invoice) : []);
+    known = new Set(items.map((d) => d.invoice + d.state));
+    const n = (s) => items.filter((d) => d.state === s).length;
+    $("counts").innerHTML = `<span>배송 예정<b>${n("scheduled")}</b></span><span>배송 출발<b>${n("issued")}</b></span>
+      <span>공동현관 통과<b>${n("passed")}</b></span><span>취소<b>${n("cancelled")}</b></span>`;
+    const isToday = date === body.today;
+    $("board").innerHTML = body.windows.map((w) => {
+      const [s, e] = w.split("-");
+      const here = items.filter((d) => d.window === w);
+      const now = isToday && s <= body.now && body.now <= e;
+      const past = isToday && e < body.now;
+      return `<div class="slot ${now ? "now" : ""} ${past ? "past" : ""}">
+        <div class="time"><b>${s}–${e}</b><small>${now ? "지금 배송 중" : past ? "지난 시간" : here.length ? here.length + "건" : ""}</small></div>
+        <div class="cards">${here.length ? here.map((d) => card(d, fresh.has(d.invoice))).join("") : '<span class="none">배송 없음</span>'}</div></div>`;
+    }).join("");
+    $("clockLbl").textContent = body.clock_set ? "시연 시각" : "실시간";
+    $("clock").textContent = body.now;
+    $("liveDot").className = "dot on";
+  } catch (e) {
+    $("liveDot").className = "dot off";
+    $("clockLbl").textContent = "택배사 서버 연결 끊김"; $("clock").textContent = "";
   }
+}
+load(); setInterval(load, 2000);
 
-  async function load() {
-    try {
-      const body = await (await fetch(`/api/courier/schedule?date=${encodeURIComponent(date)}`, { cache: "no-store" })).json();
-      if (!body.ok) throw new Error(body.error);
-      const items = body.items;
-      const fresh = new Set(known ? items.filter((d) => !known.has(d.invoice + d.state)).map((d) => d.invoice) : []);
-      known = new Set(items.map((d) => d.invoice + d.state));
-      const n = (s) => items.filter((d) => d.state === s).length;
-      $("counts").innerHTML = `<span>전체<b>${items.length}</b></span><span>배송 예정<b>${n("scheduled")}</b></span>
-        <span>배송 출발<b>${n("issued")}</b></span><span>공동현관 통과<b>${n("passed")}</b></span><span>취소<b>${n("cancelled")}</b></span>`;
-      const isToday = date === body.today;
-      $("board").innerHTML = body.windows.map((w) => {
-        const [s, e] = w.split("-");
-        const here = items.filter((d) => d.window === w);
-        const now = isToday && s <= body.now && body.now <= e;
-        const past = isToday && e < body.now;
-        return `<div class="slot ${now ? "now" : ""} ${past ? "past" : ""} ${here.length ? "busy" : ""}">
-          <div class="time"><b>${s}–${e}</b><small>${now ? "지금 배송 중" : past ? "지남" : here.length + "건"}</small></div>
-          <div class="cards">${here.length ? here.map((d) => card(d, fresh.has(d.invoice))).join("") : '<span class="none">배송 없음</span>'}</div></div>`;
-      }).join("");
-      $("clock").textContent = `${body.clock_set ? "시연 시각" : "실시간"} · ${body.now}`;
-      $("liveDot").className = "dot on";
-    } catch (e) {
-      $("liveDot").className = "dot off";
-      $("clock").textContent = "택배사 서버 연결 끊김";
-    }
-  }
-  load(); setInterval(load, 2000);
-})();
+// ---------- 시나리오 보기 ----------
+const setClock = (body) => fetch("/api/clock", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ device: me, ...body }) }).catch(() => {});
+const newItem = (d, c) => { const n = d.items.find((i) => !c.base.invoices.includes(i.invoice)); if (n) c.focus.invoice = n.invoice; return !!n; };
+const focused = (d, c) => d.items.find((i) => i.invoice === c.focus.invoice) || d.items.find((i) => !c.start.invoices.includes(i.invoice));
+const lobbyEvent = (d, c, ok) => d.events.some((e) => e.id > c.base.lastId && e.kind === "parcel" && e.allowed === ok);
+const SCENARIOS = [
+  { name: "주문부터 공동현관까지", done: "주문한 물건의 택배 QR로 공동현관을 지났어요", steps: [
+    { who: "입주민 폰", role: "resident", what: "‘쇼핑’에서 물건을 골라 오늘 받기로 주문해 주세요", wait: "일정표에 새 배송이 생기면 자동으로 넘어가요", check: newItem },
+    { who: "택배기사 폰", role: "courier", what: "‘오늘 배송’에서 그 집의 ‘QR 받기’를 눌러 주세요", wait: "택배사가 QR을 발급하면 자동으로 넘어가요",
+      check: (d, c) => ["issued", "passed"].includes(focused(d, c)?.state) },
+    { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${REAL}동 로비 카메라에 보여 주세요`, wait: "로비가 QR을 읽으면 자동으로 넘어가요",
+      check: (d, c) => focused(d, c)?.state === "passed" },
+    { who: "입주민 폰", role: "resident", what: "‘내 택배’에서 ‘공동현관’까지 체크됐는지 보여 주세요" },
+  ] },
+  { name: "주문 취소하면 QR 폐기", done: "취소된 주문의 택배 QR은 바로 쓸 수 없게 됐어요", steps: [
+    { who: "입주민 폰", role: "resident", what: "‘쇼핑’에서 오늘 받기로 주문해 주세요", wait: "일정표에 새 배송이 생기면 자동으로 넘어가요", check: newItem },
+    { who: "택배기사 폰", role: "courier", what: "그 집의 ‘QR 받기’를 눌러 QR을 띄워 두세요", wait: "택배사가 QR을 발급하면 자동으로 넘어가요",
+      check: (d, c) => focused(d, c)?.state === "issued" },
+    { who: "입주민 폰", role: "resident", what: "‘내 택배’에서 그 주문을 취소해 주세요", wait: "주문이 취소되면 자동으로 넘어가요",
+      check: (d, c) => focused(d, c)?.state === "cancelled" },
+    { who: "택배기사 폰", role: "courier", what: `‘배송이 취소됐어요’가 뜬 QR을 ${REAL}동 로비 카메라에 보여 주세요`, wait: "로비가 거부하면 자동으로 넘어가요",
+      check: (d, c) => lobbyEvent(d, c, false) },
+  ] },
+  { name: "배송 시간 밖 QR 거부", done: "배송 시간이 지난 QR은 진짜 서명이어도 문이 안 열려요", steps: [
+    { who: "택배기사 폰", role: "courier", what: "지금 시간대 배송의 ‘QR 받기’를 눌러 QR을 띄워 두세요", wait: "QR이 발급되면 자동으로 넘어가요",
+      check: (d, c) => { const n = d.items.find((i) => i.state === "issued"); if (n) c.focus.invoice = n.invoice; return !!n; } },
+    { who: "발표자", role: "presenter", what: "시연 시각을 저녁 7시로 옮겨 배송 시간이 지나게 해 주세요",
+      action: { label: "시연 시각 19:00으로", run: () => setClock({ time: "19:00" }) }, wait: "시각이 배송 시간을 넘으면 자동으로 넘어가요",
+      check: (d, c) => { const f = focused(d, c); return !!f && d.now > f.window.split("-")[1]; } },
+    { who: "택배기사 폰", role: "courier", what: `그 QR을 ${REAL}동 로비 카메라에 보여 주세요`, wait: "로비가 거부하면 자동으로 넘어가요",
+      check: (d, c) => lobbyEvent(d, c, false) },
+    { who: "발표자", role: "presenter", what: "시연 시각을 원래대로 돌려 주세요", action: { label: "실제 시간으로", run: () => setClock({ real: true }) } },
+  ] },
+];
+const scn = mountScenario({
+  root: $("scn"), scenarios: SCENARIOS, storeKey: "scenario:courier",
+  snapshot: (d) => ({ lastId: d.last_id, invoices: d.items.map((i) => i.invoice) }),
+  timeOf: (d) => d.now.slice(0, 5),
+  onChange: ({ ctx }) => { focus = ctx?.focus?.invoice || null; document.body.classList.toggle("has-focus", !!focus); },
+});
+modeSwitch($("modes"), "mode:courier", (m) => document.body.classList.toggle("scenario", m === "scenario"));
+
+let lastId = null, events = [];
+async function poll() {
+  try {
+    const [sch, live] = await Promise.all([
+      fetch("/api/courier/schedule?date=today", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/live" + (lastId === null ? "" : `?since=${lastId}`), { cache: "no-store" }).then((r) => r.json()),
+    ]);
+    events = (lastId === null ? live.events : events.concat(live.events)).slice(-80);
+    lastId = live.last_id;
+    if (!sch.ok) return;
+    scn.update({ items: sch.items, now: sch.now, events, last_id: live.last_id });
+    const f = scn.current().ctx?.focus?.invoice || null;
+    if (f !== focus) { focus = f; document.body.classList.toggle("has-focus", !!focus); load(); }
+  } catch (e) {}
+}
+poll(); setInterval(poll, 1500);
 </script>
 {% endblock %}

@@ -416,7 +416,7 @@ def office_overview():
         start, end = inv["start"].replace("T", " ")[5:], inv["end"]
         return f"{start} ~ {end[11:] if end[:10] == inv['start'][:10] else end.replace('T', ' ')[5:]}"
     return jsonify(
-        invites=[{"dong": i["dong"], "ho": i["ho"], "guest": i["guest"] or "방문자", "window": window(i),
+        invites=[{"id": i["id"], "dong": i["dong"], "ho": i["ho"], "guest": i["guest"] or "방문자", "window": window(i),
                   "status": invite_status(i, now)[0], "label": invite_status(i, now)[1]} for i in invites],
         parcels=[{"key": p["key"], "used_at": p["used_at"], "used_by": p["used_by"],
                   "revoked": bool(p["revoked"])} for p in parcels])

@@ -5,88 +5,91 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   html, body { height: 100%; overflow: hidden; }
-  main { max-width: none; height: 100dvh; box-sizing: border-box; padding: 10px 14px 14px; display: flex; flex-direction: column; }
-  .body { flex: 1; min-height: 0; display: flex; gap: 12px; }
-  .stage { flex: 1; min-width: 0; position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(#D9E4F1, #EEF1F4 65%); }
+  main { max-width: none; height: 100dvh; box-sizing: border-box; padding: 18px 24px 22px; display: flex; flex-direction: column; }
+  .body { flex: 1; min-height: 0; display: flex; gap: 14px; }
+  .stage { flex: 1; min-width: 0; position: relative; border-radius: var(--r-lg); overflow: hidden; background: linear-gradient(#D5DAE1, #E6E8EB 65%); }
   .stage canvas { display: block; }
-  .views { position: absolute; left: 10px; top: 10px; display: flex; gap: 4px; background: rgba(255,255,255,.92); border-radius: 12px; padding: 4px; z-index: 2; }
-  .views button { font: inherit; font-size: 14px; border: 0; border-radius: 9px; padding: 9px 13px; background: transparent; color: var(--text-2); min-height: 40px; }
+  .views { position: absolute; left: 14px; top: 14px; display: flex; gap: 4px; background: #fff; border-radius: var(--r); padding: 4px; z-index: 2; }
+  .views button { font: inherit; font-size: 14px; border: 0; border-radius: var(--r-sm); padding: 0 14px; background: transparent; color: var(--text); min-height: 40px; cursor: pointer; }
   .views button.on { background: var(--text); color: #fff; font-weight: 700; }
   .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--text-2); }
-  .panel { flex: none; width: 380px; display: flex; flex-direction: column; min-height: 0; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
-  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 10px; background: var(--sunken); border-radius: 12px; padding: 4px; }
-  .tabs button { font: inherit; font-size: 15px; border: 0; border-radius: 9px; padding: 8px 0; background: transparent; color: var(--text-2); min-height: 40px; }
-  .tabs button.on { background: #fff; color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-  .pane { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; display: none; flex-direction: column; gap: 10px; }
+  .here { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 2; display: none; background: var(--accent); color: #fff;
+          border-radius: var(--r); padding: 10px 14px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .here.on { display: block; }
+  .panel { flex: none; width: 380px; display: flex; flex-direction: column; min-height: 0; background: #fff; border-radius: var(--r-lg); }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 12px; background: var(--line-soft); border-radius: var(--r); padding: 4px; }
+  .tabs button { font: inherit; font-size: 15px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); min-height: 40px; cursor: pointer; }
+  .tabs button.on { background: #fff; color: var(--accent-ink); font-weight: 700; }
+  .pane { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 16px; display: none; flex-direction: column; }
   .pane.on { display: flex; }
-  .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--sunken); border-radius: 10px; padding: 3px; }
-  .seg button { font: inherit; font-size: 13px; border: 0; border-radius: 8px; padding: 6px 0; background: transparent; color: var(--text-2); min-height: 34px; }
-  .seg button.on { background: #fff; color: var(--text); font-weight: 700; }
-  .step { border: 1px solid #ECEAE5; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .step.done { background: #F3FAF6; border-color: #CDEBDD; }
-  .step .hd { display: flex; gap: 10px; align-items: center; }
-  .num { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #a8a29e; color: var(--text-2); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-  .step.done .num { background: var(--ok); border-color: var(--ok); color: #fff; }
-  .step b { font-size: 15px; }
-  .step p { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.45; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .row .btn { font-size: 13px; padding: 7px 11px; min-height: 38px; }
-  .result { font-size: 13px; min-height: 1em; }
-  .result.ok { color: #0B6B4C; font-weight: 700; } .result.no { color: var(--no); font-weight: 700; }
-  .btn.net-on { background: var(--no); color: #fff; border-color: var(--no); }
-  #feed { display: flex; flex-direction: column; gap: 10px; }
-  .ev { display: flex; gap: 10px; align-items: flex-start; }
-  .ev .dot { margin-top: 6px; }
-  .ev b { display: block; font-size: 14px; }
-  .ev small { font-size: 12px; color: var(--text-2); }
-  .ev.new { animation: flash 1.6s ease-out; border-radius: 8px; }
+  .scnpanel { flex: none; width: 400px; box-sizing: border-box; background: #fff; border-radius: var(--r-lg); padding: 18px; overflow-y: auto; display: none; }
+  body.scenario .panel { display: none; }
+  body.scenario .scnpanel { display: flex; }
+  .ev { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+  .ev:last-child { border-bottom: 0; }
+  .ev .sq { flex: none; width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--text-3); }
+  .ev .sq.visitor { background: var(--visitor); } .ev .sq.parcel { background: var(--courier); }
+  .ev .grow { flex: 1; min-width: 0; }
+  .ev .top { display: flex; justify-content: space-between; gap: 8px; }
+  .ev b { font-size: 16px; }
+  .ev time { font-size: 13px; color: var(--text-2); }
+  .ev.new { animation: flash 1.6s ease-out; }
   @keyframes flash { from { background: #FFF4C2; } to { background: transparent; } }
-  .dev { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
-  .dev:last-child { border-bottom: 0; }
-  .dev .role { font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--sunken); }
-  .dev small { margin-left: auto; color: var(--text-3); font-size: 12px; }
-  h3 { margin: 6px 0 2px; font-size: 14px; color: var(--text-2); }
-  .item { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
   .item:last-child { border-bottom: 0; }
   .item .grow { flex: 1; min-width: 0; }
-  .item b { display: block; }
-  .item small { color: var(--text-2); font-size: 12px; }
-  .tag { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; background: var(--sunken); color: var(--text-2); }
-  .tag.sent { background: var(--sunken); color: var(--text-2); } .tag.opened { background: var(--resident-bg); color: var(--resident-ink); }
-  .tag.entered, .tag.used { background: var(--ok-bg); color: var(--ok-ink); }
-  .tag.revoked { background: #FDECEA; color: var(--no); } .tag.expired { color: #a8a29e; }
-  .revoke { margin-top: 8px; font-size: 14px; }
+  .item b { display: block; font-size: 15px; }
+  .item small { color: var(--text-2); font-size: 13px; }
+  h3 { margin: 8px 0 2px; font-size: 14px; color: var(--text-2); }
+  .lob { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .lob .no { flex: none; width: 44px; height: 32px; border-radius: var(--r-sm); background: var(--text); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .lob .no.virtual { background: transparent; border: 2px dashed #7C8696; color: var(--text-2); box-sizing: border-box; }
+  .lob .grow { flex: 1; font-size: 14px; }
+  .lob .btn { min-height: 36px; font-size: 13px; padding: 0 10px; }
+  .lob .btn.on { background: var(--no); border-color: var(--no); color: #fff; }
+  .dev { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  .dev .sq { flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+  .dev small { margin-left: auto; color: var(--text-3); font-size: 12px; }
+  .revoke { margin-top: 10px; font-size: 14px; }
   .revoke summary { cursor: pointer; color: var(--text-2); }
-  .revoke input { font: inherit; font-size: 14px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
-  .tag3d { background: #fff; border-radius: 10px; padding: 5px 10px; box-shadow: 0 3px 12px rgba(24,24,27,.16); font-size: 13px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .revoke form { display: flex; gap: 6px; margin-top: 8px; }
+  .revoke input { font: inherit; font-size: 14px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--r); min-width: 0; }
+  .result { font-size: 13px; min-height: 1em; }
+  .result.ok { color: var(--ok-ink); font-weight: 700; } .result.no { color: var(--no); font-weight: 700; }
+  /* 3D 이름표 (scene3d.js가 만든다) */
+  .tag3d { background: #fff; border-radius: var(--r); padding: 5px 10px; box-shadow: 0 3px 12px rgba(23,32,51,.16); font-size: 13px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
   .tag3d small { font-weight: 500; color: var(--text-2); font-size: 11px; }
-  .tag3d.real { outline: 2px solid var(--accent); }
-  .unit3d { background: var(--text); color: #fff; border-radius: 8px; padding: 3px 8px; font-size: 11px; white-space: nowrap; }
-  .bubble3d { background: #fff; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(24,24,27,.18); transition: opacity .4s; }
-  .bubble3d.ok { color: #0B6B4C; border: 1.5px solid #34D399; }
-  .bubble3d.no { color: var(--no); border: 1.5px solid #F19B91; }
-  .bubble3d.warn { color: #8A5100; border: 1.5px solid #F5C77E; }
-  .join { position: fixed; inset: 0; background: rgba(24,24,27,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .tag3d.real { background: var(--text); color: #fff; } .tag3d.real small { color: var(--on-navy-2); }
+  .unit3d { background: var(--resident); color: #fff; border-radius: var(--r-sm); padding: 3px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .bubble3d { background: #fff; border-radius: var(--r); padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(23,32,51,.18); transition: opacity .4s; }
+  .bubble3d.ok { color: var(--ok-ink); border: 2px solid var(--ok); }
+  .bubble3d.no { color: var(--no); border: 2px solid var(--no); }
+  .bubble3d.warn { color: var(--warn-ink); border: 2px solid #F5C77E; }
+  .join { position: fixed; inset: 0; background: rgba(23,32,51,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
   .join.on { display: flex; }
-  .join .card { background: #fff; border-radius: 24px; padding: 28px 32px; display: flex; gap: 28px; align-items: center; max-width: 760px; }
+  .join .card { background: #fff; border-radius: var(--r-lg); padding: 28px 32px; display: flex; gap: 28px; align-items: center; max-width: 760px; }
   .join h2 { margin: 0 0 12px; font-size: 26px; }
   .join ol { margin: 0; padding-left: 20px; font-size: 18px; line-height: 1.8; }
-  .join code { font-size: 16px; }
-  @media (max-width: 900px) { .body { flex-direction: column; } .panel { width: auto; flex: 1; } .stage { min-height: 50vh; } }
+  @media (max-width: 900px) { .body { flex-direction: column; } .panel, .scnpanel { width: auto; flex: 1; } .stage { min-height: 50vh; } }
 </style>
 {% endblock %}
 {% block body %}
 <div class="subhead">
-  <a class="btn" href="/present">← 발표자 홈</a>
+  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
   <h1>관리사무소 시연</h1>
-  <span class="pill"><span class="dot" id="liveDot"></span><span id="clock">연결 중…</span></span>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="clockLbl" style="color:var(--warn-ink)">연결 중</span><span class="num" id="clock"></span></span>
   <span class="grow"></span>
-  <button class="btn dark" type="button" id="joinBtn">참여 QR</button>
+  <div class="modes" role="group" aria-label="시연 방식" id="modes">
+    <button type="button" data-mode="free" aria-pressed="true">자유 시연</button>
+    <button type="button" data-mode="scenario" aria-pressed="false">시나리오 보기</button>
+  </div>
+  <button class="btn dark" type="button" id="joinBtn" style="height:48px">참여 QR 보이기</button>
 </div>
 
 <div class="body">
   <div class="stage" id="stage">
     <div class="views" id="views"></div>
+    <div class="here" id="here"></div>
     <div class="fallback">이 기기에서는 3D를 표시할 수 없어요.</div>
   </div>
 
@@ -97,35 +100,29 @@
       <button type="button" data-tab="parcels">택배</button>
       <button type="button" data-tab="devices">기기</button>
     </div>
-
-    <div class="pane on" id="pane-log">
-      <div id="feed"><p class="muted" style="margin:0">아직 출입 기록이 없어요.</p></div>
-    </div>
-
-    <div class="pane" id="pane-invites">
-      <div id="invites"><p class="muted" style="margin:0">방문 초대가 없어요.</p></div>
-    </div>
-
+    <div class="pane on" id="pane-log"><div id="feed"><p class="muted" style="margin:0">아직 출입 기록이 없어요.</p></div></div>
+    <div class="pane" id="pane-invites"><div id="invites"><p class="muted" style="margin:0">방문 초대가 없어요.</p></div></div>
     <div class="pane" id="pane-parcels">
       <div id="parcels"><p class="muted" style="margin:0">택배 기록이 없어요.</p></div>
       <details class="revoke">
         <summary>택배 QR 폐기 (배송 취소)</summary>
-        <form id="revokeForm" class="row" style="margin-top:8px">
+        <form id="revokeForm">
           <input name="company" value="CJ" size="3" aria-label="택배사" style="width:56px">
-          <input name="invoice" placeholder="운송장번호" aria-label="운송장번호" style="flex:1; min-width:0">
+          <input name="invoice" placeholder="운송장번호" aria-label="운송장번호" style="flex:1">
           <button class="btn" type="submit">폐기</button>
         </form>
-        <div class="result" id="revokeResult"></div>
+        <div class="result" id="revokeResult" role="status"></div>
       </details>
     </div>
-
     <div class="pane" id="pane-devices">
-      <h3>로비폰</h3>
+      <h3>로비</h3>
       <div id="lobbies"></div>
       <h3>참여한 기기</h3>
-      <div id="devices"><p class="muted" style="margin:0">아직 없어요. ‘참여 QR’을 보여 주세요.</p></div>
+      <div id="devices"><p class="muted" style="margin:0">아직 없어요. ‘참여 QR 보이기’를 눌러 주세요.</p></div>
     </div>
   </div>
+
+  <section class="scnpanel scn" id="scn" aria-label="시나리오"></section>
 </div>
 
 <div class="join" id="join" role="dialog" aria-label="참여 방법">
@@ -134,11 +131,11 @@
     <div>
       <h2>폰으로 참여하기</h2>
       <ol>
-        {% if wifi %}<li>와이파이 <b>{{ wifi.ssid }}</b> (비밀번호 {{ wifi.password }})</li>{% else %}<li>Pi와 같은 와이파이에 연결</li>{% endif %}
+        <li>Pi와 같은 와이파이에 연결</li>
         <li>카메라로 QR 찍기 → 보안 경고는 ‘계속’</li>
         <li>입주민 · 방문자 · 택배기사 중 고르기</li>
       </ol>
-      <p style="margin:14px 0 0"><code>{{ hub_url }}</code></p>
+      <p class="muted" style="margin:14px 0 0; font-size:15px">{{ hub_url }}</p>
       <button class="btn" type="button" id="joinClose" style="margin-top:16px">닫기</button>
     </div>
   </div>
@@ -146,10 +143,12 @@
 
 <script>window.CX = {{ complex | tojson }};</script>
 <script type="module">
-import { createScene, esc } from "/static/scene3d.js";
+import { createScene, esc, eventText } from "/static/scene3d.js";
 import { startLive } from "/static/live3d.js";
+import { mountScenario, modeSwitch } from "/static/scenario.js";
 const $ = (id) => document.getElementById(id);
 const scene = createScene($("stage"), window.CX, $("views"));
+const REAL = window.CX.real;
 
 // 탭
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
@@ -157,18 +156,38 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + b.dataset.tab));
 }));
 $("joinBtn").addEventListener("click", () => $("join").classList.add("on"));
+$("joinClose").addEventListener("click", () => $("join").classList.remove("on"));
+$("join").addEventListener("click", (e) => { if (e.target.id === "join") $("join").classList.remove("on"); });
 
-// 초대·택배 목록 (관리사무소 기능)
+// 출입 기록: 역할 색 네모 · 누가 · 결과 태그
+function addEvents(events, animate) {
+  const feed = $("feed");
+  if (events.length && feed.querySelector("p")) feed.innerHTML = "";
+  events.forEach((e) => {
+    const t = eventText(e);
+    const who = e.kind === "parcel" ? "택배" : e.kind === "visitor" ? "방문자" : "알 수 없는 QR";
+    const div = document.createElement("div");
+    div.className = "ev" + (animate ? " new" : "");
+    div.innerHTML = `<span class="sq ${esc(e.kind)}"></span><span class="grow"><span class="top"><b>${esc(who)}${e.unit ? " · " + esc(e.unit.dong) + "동 " + esc(e.unit.ho) + "호" : ""}</b><time>${esc(e.time.slice(0, 5))}</time></span>
+      <span class="tag ${t.cls === "ok" ? "ok" : t.cls === "warn" ? "warn" : "no"}">${esc(t.cls === "ok" ? t.short : t.title)}</span> <small class="muted">${esc(e.lobby)}</small></span>`;
+    feed.prepend(div);
+  });
+  while (feed.children.length > 40) feed.lastChild.remove();
+}
+
+// 초대·택배 목록
+let overview = { invites: [], parcels: [] };
 async function refreshOffice() {
   try {
-    const d = await (await fetch("/api/office/overview", { cache: "no-store" })).json();
-    $("invites").innerHTML = d.invites.length ? d.invites.map((i) => `<div class="item"><div class="grow">
+    overview = await (await fetch("/api/office/overview", { cache: "no-store" })).json();
+    const tagOf = { opened: "info", entered: "ok", revoked: "no" };
+    $("invites").innerHTML = overview.invites.length ? overview.invites.map((i) => `<div class="item"><div class="grow">
         <b>${esc(i.dong)}동 ${esc(i.ho)}호 · ${esc(i.guest)}</b><small>${esc(i.window)}</small></div>
-        <span class="tag ${esc(i.status)}">${esc(i.label)}</span></div>`).join("")
+        <span class="tag ${tagOf[i.status] || ""}" style="${i.status === "opened" ? "background:var(--resident-bg);color:var(--resident-ink)" : ""}">${esc(i.label)}</span></div>`).join("")
       : '<p class="muted" style="margin:0">방문 초대가 없어요.</p>';
-    $("parcels").innerHTML = d.parcels.length ? d.parcels.map((p) => `<div class="item"><div class="grow">
+    $("parcels").innerHTML = overview.parcels.length ? overview.parcels.map((p) => `<div class="item"><div class="grow">
         <b>${esc(p.key)}</b><small>${esc(p.used_at ? p.used_at.slice(11, 16) + " · " + p.used_by : "아직 안 씀")}</small></div>
-        <span class="tag ${p.revoked ? "revoked" : (p.used_at ? "used" : "")}">${p.revoked ? "폐기" : (p.used_at ? "사용됨" : "-")}</span></div>`).join("")
+        <span class="tag ${p.revoked ? "no" : (p.used_at ? "ok" : "")}">${p.revoked ? "폐기" : (p.used_at ? "통과" : "대기")}</span></div>`).join("")
       : '<p class="muted" style="margin:0">택배 기록이 없어요.</p>';
   } catch (e) {}
 }
@@ -179,36 +198,106 @@ $("revokeForm").addEventListener("submit", async (e) => {
   const r = await (await fetch("/api/parcels/revoke", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ company: f.get("company"), invoice: f.get("invoice") }) })).json().catch(() => ({}));
   $("revokeResult").className = "result " + (r.ok ? "ok" : "no");
-  $("revokeResult").textContent = r.ok ? `${r.key} 폐기됨 — 이 QR로는 문이 안 열려요` : (r.error || "실패");
+  $("revokeResult").textContent = r.ok ? `${r.key} 폐기됨 · 이 QR로는 문이 안 열려요` : (r.error || "실패");
   refreshOffice();
 });
-$("joinClose").addEventListener("click", () => $("join").classList.remove("on"));
-$("join").addEventListener("click", (e) => { if (e.target.id === "join") $("join").classList.remove("on"); });
 
-startLive(scene, {
-  feed: $("feed"),
-  onData(data) {
-    $("lobbies").innerHTML = data.lobbies.map((l) => `<div class="dev"><span class="dot ${l.online ? "on" : "off"}"></span>${l.dong}동
-      <span class="role">${l.real ? "실제 기기" : "가상"}</span><small>${l.online ? "온라인" : "연결 끊김"}</small></div>`).join("");
-    $("clock").textContent = `${data.clock_set ? "시연 시각" : "실시간"} · ${data.now}`;
-    $("liveDot").className = "dot on";
-  },
-  onFail() {
-    $("clock").textContent = "단지 서버 연결 끊김";
-    $("liveDot").className = "dot off";
-  },
-});
-
+// 로비 (네트워크 차단 스위치 포함)
+let blocked = {};
+async function setNetwork(dong, on) {
+  await fetch(`/present/api/network/${dong}`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                               body: JSON.stringify({ blocked: on }) }).catch(() => {});
+  blocked[dong] = on;
+}
+async function refreshNetwork() {
+  try { blocked = (await (await fetch("/present/api/network", { cache: "no-store" })).json()).blocked; } catch (e) {}
+}
+refreshNetwork(); setInterval(refreshNetwork, 4000);
+function drawLobbies(lobbies) {
+  $("lobbies").innerHTML = lobbies.map((l) => `<div class="lob"><span class="no ${l.real ? "" : "virtual"}">${l.dong}</span>
+    <span class="grow">${l.real ? "실제 로비 · Pi" : "가상 로비"} · <b style="color:${l.online ? "var(--ok-ink)" : "var(--no)"}">${l.online ? "온라인" : "연결 끊김"}</b></span>
+    <button type="button" class="btn ${blocked[l.dong] ? "on" : ""}" data-net="${l.dong}">${blocked[l.dong] ? "차단 풀기" : "네트워크 차단"}</button></div>`).join("");
+  document.querySelectorAll("[data-net]").forEach((b) => b.addEventListener("click", async () => {
+    await setNetwork(b.dataset.net, !blocked[b.dataset.net]); drawLobbies(lobbies);
+  }));
+}
 async function refreshDevices() {
   try {
     const { devices } = await (await fetch("/api/hub/devices", { cache: "no-store" })).json();
     const others = devices.filter((d) => d.role !== "presenter");
-    $("devices").innerHTML = others.length ? others.map((d) => `<div class="dev"><span class="role">${esc(d.role_name)}</span>
-      ${esc(d.detail || d.kind)}<small>${esc(d.detail ? d.kind + " · " : "")}${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
-      : '<p class="muted" style="margin:0">아직 없어요. ‘참여 QR’을 보여 주세요.</p>';
+    $("devices").innerHTML = others.length ? others.map((d) => `<div class="dev role-${esc(d.role)}"><span class="sq"></span>
+      <b>${esc(d.role_name)}</b> ${esc(d.detail || "")}<small>${esc(d.kind)} · ${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
+      : '<p class="muted" style="margin:0">아직 없어요. ‘참여 QR 보이기’를 눌러 주세요.</p>';
   } catch (e) {}
 }
-refreshDevices();
-setInterval(refreshDevices, 3000);
+refreshDevices(); setInterval(refreshDevices, 3000);
+
+// ---------- 시나리오 보기 ----------
+const newEvents = (d, base) => d.events.filter((e) => e.id > base.lastId);
+const SCENARIOS = [
+  { name: "방문자 초대부터 입장까지", done: "방문자가 비밀번호 없이 QR 하나로 들어왔어요", steps: [
+    { who: "입주민 폰", role: "resident", what: "‘방문자 초대’에서 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
+      check: (d, c) => { const n = d.invites.find((i) => !c.base.inviteIds.includes(i.id)); if (n) c.focus.invite = n.id; return !!n; } },
+    { who: "방문자 폰", role: "visitor", what: "입주민 폰에 뜬 초대 QR을 방문자 폰 카메라로 찍어 주세요", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
+      check: (d, c) => d.invites.some((i) => (!c.focus.invite || i.id === c.focus.invite) && (i.status === "opened" || i.status === "entered")) },
+    { who: "방문자 폰", role: "visitor", what: `방문자 폰의 출입 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+      wait: "로비가 QR을 읽으면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && e.allowed) },
+    { who: "입주민 폰", role: "resident", what: "입주민 폰에 ‘들어왔어요’ 알림이 떴는지 보여 주세요" },
+  ] },
+  { name: "캡처한 QR 막기", done: "사진으로 찍어 둔 QR은 30초가 지나 쓸모없어졌어요", steps: [
+    { who: "방문자 폰", role: "visitor", what: "방문자 폰의 출입 QR 화면을 다른 폰으로 사진 찍어 두세요" },
+    { who: "발표자", role: "presenter", what: "30초만 기다려 주세요. 그동안 방문자 폰의 QR은 새로 바뀌어요", wait: "30초가 지나면 자동으로 넘어가요",
+      check: (d, c) => Date.now() - c.since >= 31000 },
+    { who: "다른 폰", role: "visitor", what: `찍어 둔 사진 속 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
+      wait: "로비가 거부하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && !e.allowed) },
+  ] },
+  { name: "링크 넘겨주기 막기", done: "초대는 처음 연 폰 한 대에만 묶여서 넘겨줘도 못 써요", steps: [
+    { who: "입주민 폰", role: "resident", what: "새 초대 QR을 만들어 주세요", wait: "새 초대가 생기면 자동으로 넘어가요",
+      check: (d, c) => { const n = d.invites.find((i) => !c.base.inviteIds.includes(i.id)); if (n) c.focus.invite = n.id; return !!n; } },
+    { who: "방문자 폰", role: "visitor", what: "방문자 폰으로 초대 QR을 찍어 먼저 열어 주세요", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
+      check: (d, c) => d.invites.some((i) => (!c.focus.invite || i.id === c.focus.invite) && i.status === "opened") },
+    { who: "택배기사 폰", role: "courier", what: "다른 폰(택배기사 폰)으로 같은 초대 QR을 찍어 보세요. ‘이미 다른 기기에서 열렸어요’가 떠요" },
+  ] },
+  { name: "인터넷 끊겨도 택배는 열림", done: "서버 없이도 택배사 서명을 로비가 직접 확인했고, 다시 연결되자 기록이 올라왔어요", steps: [
+    { who: "발표자", role: "presenter", what: `${REAL}동 로비의 네트워크를 끊어 주세요`, action: { label: `${REAL}동 네트워크 차단`, run: () => setNetwork(REAL, true) },
+      wait: "로비가 오프라인이 되면 자동으로 넘어가요", check: (d) => d.lobbies.some((l) => l.dong === REAL && !l.online) },
+    { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${REAL}동 로비 카메라에 보여 주세요. 오프라인인데도 문이 열려요`, where: `지금 여기: ${REAL}동 로비 카메라` },
+    { who: "발표자", role: "presenter", what: "네트워크 차단을 풀어 주세요", action: { label: `${REAL}동 차단 풀기`, run: () => setNetwork(REAL, false) },
+      wait: "로비가 다시 연결되면 자동으로 넘어가요", check: (d) => d.lobbies.some((l) => l.dong === REAL && l.online) },
+    { who: "관리사무소", role: "office", what: "오프라인 동안의 택배 기록이 출입 기록에 올라오는지 보여 주세요", wait: "‘오프라인’ 택배 기록이 올라오면 자동으로 넘어가요",
+      check: (d, c) => d.events.some((e) => e.kind === "parcel" && e.allowed && e.reason.includes("오프라인") && e.id > c.start.lastId) },
+  ] },
+];
+let live = null;
+const scn = mountScenario({
+  root: $("scn"), scenarios: SCENARIOS, storeKey: "scenario:office",
+  snapshot: (d) => ({ lastId: d.last_id, inviteIds: d.invites.map((i) => i.id) }),
+  timeOf: (d) => d.now.slice(0, 5),
+  onChange: ({ step }) => { $("here").textContent = step?.where || ""; $("here").classList.toggle("on", !!step?.where && document.body.classList.contains("scenario")); },
+});
+modeSwitch($("modes"), "mode:office", (m) => {
+  document.body.classList.toggle("scenario", m === "scenario");
+  $("here").classList.toggle("on", m === "scenario" && !!$("here").textContent);
+  window.dispatchEvent(new Event("resize"));              // 3D 화면 크기 다시 맞추기
+});
+
+let events = [];
+startLive(scene, {
+  feed: null,
+  onData(data) {
+    addEvents(data.events, live !== null);
+    events = (live === null ? data.events : events.concat(data.events)).slice(-80);
+    live = data;
+    drawLobbies(data.lobbies);
+    $("clockLbl").textContent = data.clock_set ? "시연 시각" : "실시간";
+    $("clock").textContent = data.now;
+    $("liveDot").className = "dot on";
+    scn.update({ ...data, events, invites: overview.invites });
+  },
+  onFail() {
+    $("clockLbl").textContent = "단지 서버 연결 끊김"; $("clock").textContent = "";
+    $("liveDot").className = "dot off";
+  },
+});
 </script>
 {% endblock %}
