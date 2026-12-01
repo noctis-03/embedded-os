@@ -142,7 +142,7 @@ CX.dongs.forEach((dong, i) => {
 
   const tag = label(`<span class="dot" data-dot></span>${dong}동 <small>${real ? "실제 기기 · Pi" : "가상 로비폰"}</small>`,
                     "tag3d" + (real ? " real" : ""), g, 0, H + 3, 0);
-  const bubble = label("", "bubble3d", g, 2.3, 4.2, D / 2 + 1.8);
+  const bubble = label("", "bubble3d", g, 2.3, 6.2, D / 2 + 1.8);   // 사람 모형 이름표(높이 2.5)와 겹치지 않게
   bubble.element.style.opacity = "0";
 
   buildings[dong] = { g, real, doorL, doorR, screen, tag, bubble, kioskWorld: new Vector3(gx + 2.3, 1.6, gz + D / 2 + 1.8),
@@ -205,10 +205,13 @@ CX.dongs.forEach((dong) => {
   const p = buildings[dong].g.position;
   VIEWS[`${dong}동`] = { pos: [p.x + 60, 26, p.z + 78], target: [p.x, 10, p.z] };
 });
+// 시점 버튼에는 없지만 자동 따라가기가 쓰는 시점 (관리사무소 경고)
+const EXTRA_VIEWS = { "관리사무소": { pos: [office.position.x + 34, 24, office.position.z + 52], target: [office.position.x, 3, office.position.z] } };
 let tween = null;
 function goView(name, instant) {
-  const v = VIEWS[name];
-  viewsBox?.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === name));
+  const v = VIEWS[name] || EXTRA_VIEWS[name];
+  if (!v) return;
+  viewsBox?.querySelectorAll("button[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === name));
   if (instant) {
     camera.position.set(...v.pos);
     controls.target.set(...v.target);
@@ -222,31 +225,69 @@ Object.keys(VIEWS).forEach((name) => {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = name;
-  b.addEventListener("click", () => goView(name));
+  b.dataset.view = name;
+  b.addEventListener("click", () => { handsOff(); goView(name); });
   viewsBox.appendChild(b);
 });
 goView("전체", true);
 
+// ---------- 자동 따라가기 (관리사무소 시연 본 화면) ----------
+// 사건이 생기면 그 동으로 확대하고, 8초 동안 조용하면 전체로 돌아온다.
+// 발표자가 화면을 끌거나 시점 버튼을 누르면 20초 동안은 카메라를 건드리지 않는다.
+const FOLLOW_BACK_MS = 8000, HANDS_OFF_MS = 20000;
+let follow = !!viewsBox, handsOffUntil = 0, backTimer = null;
+function handsOff() { handsOffUntil = performance.now() + HANDS_OFF_MS; clearTimeout(backTimer); }
+controls.addEventListener("start", handsOff);
+if (viewsBox) {
+  try { follow = localStorage.getItem("office:follow") !== "0"; } catch (e) {}
+  const fb = document.createElement("button");
+  fb.type = "button";
+  fb.className = "follow";
+  fb.innerHTML = '<i aria-hidden="true"></i>자동 따라가기';
+  const draw = () => fb.setAttribute("aria-pressed", String(follow));
+  fb.addEventListener("click", () => {
+    follow = !follow; draw();
+    try { localStorage.setItem("office:follow", follow ? "1" : "0"); } catch (e) {}
+    if (!follow) clearTimeout(backTimer);
+  });
+  draw();
+  viewsBox.appendChild(fb);
+}
+/** 자동 따라가기가 켜져 있으면 view로 날아가고 true (애니메이션은 도착할 즈음 시작) */
+function followTo(view) {
+  if (!follow || performance.now() < handsOffUntil) return false;
+  goView(view);
+  clearTimeout(backTimer);
+  backTimer = setTimeout(() => { if (follow && performance.now() >= handsOffUntil) goView("전체"); }, FOLLOW_BACK_MS);
+  return true;
+}
+
 // ---------- 사건 애니메이션 ----------
 const walkers = [];
 const rings = [];
-function spawnWalker(b, kind) {
+// 사람 모형: 허용된 택배 = 택배기사(보라), 허용된 방문자 = 방문자(주황),
+// 거부된 QR = 시스템이 누군지 확인하지 못한 사람 = 미확인 방문자(회색). 문 앞까지 왔다가 돌아간다.
+const WHO = { courier: ["택배기사", 0x6D3FD1], visitor: ["방문자", 0xC2410C], stranger: ["미확인 방문자", 0x475467] };
+function spawnWalker(b, kind, allowed = true) {
   const g = new Group();
-  const color = kind === "parcel" ? 0x6D3FD1 : 0xC2410C;
+  const who = !allowed ? "stranger" : kind === "parcel" ? "courier" : "visitor";
+  const [name, color] = WHO[who];
   const bodyM = new Mesh(new CapsuleGeometry(0.32, 0.8, 4, 10), mat(color));
   bodyM.position.y = 0.75;
   const head = new Mesh(new SphereGeometry(0.26, 14, 10), mat(0xF2C9A0));
   head.position.y = 1.55;
   g.add(bodyM, head);
-  if (kind === "parcel") box(0.6, 0.45, 0.45, 0xD9A55B, 0, 0.9, 0.42, g);
+  if (who === "courier") box(0.6, 0.45, 0.45, 0xD9A55B, 0, 0.9, 0.42, g);
   g.children.forEach((c) => (c.castShadow = true));
+  const tag = label(esc(name), `who3d who-${who}`, g, 0, 2.5, 0);
   const base = b.g.position;
   const from = new Vector3(base.x + 1.4, 0, base.z + D / 2 + 6.5);
-  const to = new Vector3(base.x, 0, base.z + D / 2 - 0.4);
+  // 거부되면 문 앞(카메라 앞)에서 멈췄다가 돌아간다
+  const to = allowed ? new Vector3(base.x, 0, base.z + D / 2 - 0.4) : new Vector3(base.x + 0.4, 0, base.z + D / 2 + 2.2);
   g.position.copy(from);
   g.lookAt(to.x, 0, to.z);
   scene.add(g);
-  walkers.push({ g, from, to, t: 0 });
+  walkers.push({ g, tag, from, to, t: 0, back: !allowed });
 }
 function spawnRing(pos, color) {
   const m = new Mesh(new RingGeometry(0.6, 1, 48), new MeshBasicMaterial({ color, transparent: true, side: DoubleSide }));
@@ -258,8 +299,13 @@ function spawnRing(pos, color) {
 const unitPulse = {};                   // "101-1203" → 끝나는 시각
 
 function playEvent(e) {
-  const b = buildings[e.dong];
   const text = eventText(e);
+  const view = text.cls === "warn" ? "관리사무소" : buildings[e.dong] ? `${e.dong}동` : null;
+  if (view && followTo(view)) setTimeout(() => showEvent(e, text), 450);   // 카메라가 도착할 즈음
+  else showEvent(e, text);
+}
+function showEvent(e, text) {
+  const b = buildings[e.dong];
   if (text.cls === "warn") {
     officeWarnUntil = performance.now() + 6000;
     spawnRing(office.position, 0xB45309);
@@ -279,6 +325,7 @@ function playEvent(e) {
     if (e.unit) unitPulse[`${e.unit.dong}-${e.unit.ho}`] = now + 9000;
   } else {
     spawnRing(b.g.position.clone().add(new Vector3(0, 0, D / 2 + 2.5)), 0xB42318);
+    spawnWalker(b, e.kind, false);
   }
 }
 
@@ -393,9 +440,20 @@ renderer.setAnimationLoop(() => {
   for (let i = walkers.length - 1; i >= 0; i--) {
     const w = walkers[i];
     w.t += dt / 2.6;
-    w.g.position.lerpVectors(w.from, w.to, Math.min(w.t, 1));
-    w.g.position.y = Math.abs(Math.sin(w.t * 18)) * 0.08;
-    if (w.t > 1.15) {
+    if (!w.back) {                                  // 허용: 문 안으로 들어간다
+      w.g.position.lerpVectors(w.from, w.to, Math.min(w.t, 1));
+    } else if (w.t < 1) {                           // 거부: 문 앞까지 와서
+      w.g.position.lerpVectors(w.from, w.to, w.t);
+    } else if (w.t < 1.7) {                         // 멈춰 서 있다가
+      w.g.position.copy(w.to);
+    } else {                                        // 돌아서 나간다
+      if (!w.turned) { w.g.lookAt(w.from.x, 0, w.from.z); w.turned = true; }
+      w.g.position.lerpVectors(w.to, w.from, Math.min((w.t - 1.7) / 0.9, 1));
+    }
+    const moving = w.back ? (w.t < 1 || w.t >= 1.7) : w.t < 1;
+    w.g.position.y = moving ? Math.abs(Math.sin(w.t * 18)) * 0.08 : 0;
+    if (w.t > (w.back ? 2.7 : 1.15)) {
+      w.g.remove(w.tag);                            // 이름표(DOM)도 함께 지운다
       scene.remove(w.g);
       walkers.splice(i, 1);
     }

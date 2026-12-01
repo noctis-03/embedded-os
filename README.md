@@ -95,7 +95,8 @@ python3 run.py --kiosk       # Pi: 로비폰 화면을 전체 화면으로 (시�
 가상 로비폰이 필요 없으면 `python3 run.py --one-lobby`. 동 목록·층수는 `common/complex.py`.
 
 **3D 현황** (관리사무소 시연 `/present/office`): 3개 동과 관리사무소를 Three.js로 그린다. 문 열림·거부·입장한 세대·로비폰 연결 상태가
-1초마다 실시간으로 반영된다. Three.js는 인터넷 없이 돌도록 `apt_server/static/vendor/`에 넣어 두었다 (`tools/README.md`).
+1초마다 실시간으로 반영된다. 사건이 생기면 카메라가 그 동으로 확대됐다가 8초 뒤 전체로 돌아온다 (**자동 따라가기**, 화면을 끌면 20초 멈춤).
+사람 모형에는 택배기사·방문자·미확인 방문자(거부된 QR) 이름표가 붙는다. Three.js는 인터넷 없이 돌도록 `apt_server/static/vendor/`에 넣어 두었다 (`tools/README.md`).
 
 로비폰 화면 위쪽 **네트워크 차단** 버튼을 누르면 로비폰이 서버와 끊긴 것처럼 동작한다 (오프라인 시연).
 

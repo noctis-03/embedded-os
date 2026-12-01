@@ -192,6 +192,9 @@ body.phone { --bg: #EEF0F2; --r-lg: 12px; --r: 8px; }
 .tag3d.real { background: var(--text); color: #fff; } .tag3d.real small { color: var(--on-navy-2); }
 .tag3d .dot.off { background: #AAB1BC; }   /* 3D 이름표: 연결 끊김은 회색 (빨강은 거부·위반에만) */
 .unit3d { background: var(--resident); color: #fff; border-radius: var(--r-sm); padding: 3px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* 3D 사람 모형 이름표: 역할 색 (거부된 QR = 미확인 방문자, 회색) */
+.who3d { font-size: 11px; font-weight: 700; color: #fff; border-radius: var(--r-sm); padding: 2px 6px; white-space: nowrap; box-shadow: 0 2px 6px rgba(23,32,51,.22); }
+.who3d.who-courier { background: var(--courier); } .who3d.who-visitor { background: var(--visitor); } .who3d.who-stranger { background: var(--stranger); }
 .bubble3d { background: #fff; border-radius: var(--r); padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(23,32,51,.18); transition: opacity .4s; }
 .bubble3d.ok { color: var(--ok-ink); border: 2px solid var(--ok); }
 .bubble3d.no { color: var(--no); border: 2px solid var(--no); }
@@ -208,5 +211,6 @@ body.phone { --bg: #EEF0F2; --r-lg: 12px; --r: 8px; }
 .popscene-stage canvas { display: block; }
 .popscene-stage .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 13px; color: var(--text-2); }
 .popscene .tag3d { font-size: 10px; padding: 2px 6px; } .popscene .tag3d small { display: none; }
+.popscene .who3d { font-size: 9px; padding: 1px 4px; }
 .popscene .bubble3d { font-size: 12px; padding: 4px 8px; }
 .popscene .unit3d { display: none; }

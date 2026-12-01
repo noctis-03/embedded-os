@@ -12,6 +12,13 @@
   .views { position: absolute; left: 14px; top: 14px; display: flex; gap: 4px; background: #fff; border-radius: var(--r); padding: 4px; z-index: 2; }
   .views button { font: inherit; font-size: 14px; border: 0; border-radius: var(--r-sm); padding: 0 14px; background: transparent; color: var(--text); min-height: 40px; cursor: pointer; }
   .views button.on { background: var(--bg); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--text); }
+  /* 자동 따라가기: 시점 버튼과 구분되는 켜기/끄기 (켜지면 관리사무소 색 체크) */
+  .views .follow { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; position: relative; color: var(--text-2); }
+  .views .follow::before { content: ""; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+  .views .follow i { width: 16px; height: 16px; border-radius: var(--r-sm); border: 2px solid #AAB1BC; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+  .views .follow[aria-pressed="true"] { color: var(--accent-ink); font-weight: 700; }
+  .views .follow[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); }
+  .views .follow[aria-pressed="true"] i::after { content: ""; width: 7px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg); }
   .fallback { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--text-2); }
   .here { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 2; display: none; background: var(--accent); color: #fff;
           border-radius: var(--r); padding: 10px 14px; font-size: 16px; font-weight: 700; white-space: nowrap; }
