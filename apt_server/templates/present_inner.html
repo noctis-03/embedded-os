@@ -305,9 +305,8 @@ function draw(d) {
 const newEv = (d, c, kind, test) => d.events.some((e) => e.id > c.base.evId && e.kind === kind && (!test || test(e)));
 const SCENARIOS = [
   { name: "정상 배송", done: "현관에만 두고 나갔고, 입주민에게 배송 완료가 갔어요", steps: [
-    { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${HOME.dong}동 로비 카메라에 보여 주세요`, wait: "공동현관을 통과하면 자동으로 넘어가요",
-      check: (d, c) => (d.last_lobby_parcel?.id || 0) > c.base.lobbyId },
-    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 같은 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+    // 공동현관은 이미 지났다고 보고 세대 도어락 앞에서 시작한다
+    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 배송의 택배 QR을 ${HOME.ho}호 도어락에 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "unlock") },
     { who: "택배기사 역할", role: "courier", what: "현관 매트 위에 택배를 내려놓으세요", where: "지금 여기: 물건을 매트 위에", wait: "무게 매트가 물건을 감지하면 자동으로 넘어가요",
       check: (d, c) => newEv(d, c, "placed") },

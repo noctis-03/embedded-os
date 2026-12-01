@@ -959,6 +959,16 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
             marks = ",".join("?" * len(keys))
             for row in conn.execute(f"SELECT * FROM parcels WHERE key IN ({marks})", keys):
                 used[row["key"]] = row
+    # 실내 배송(세대 도어락) 대상: 실내 배송 세대 + 입주민 동의. 도어락 단계는 세대 모듈 사건으로 안다
+    consent = home_consent(cx.HOME_DONG, cx.HOME_HO)
+    door = {}
+    invoices = [d["invoice"] for d in data["items"]]
+    if invoices:
+        with db() as conn:
+            marks = ",".join("?" * len(invoices))
+            for ev in conn.execute(f"SELECT kind, invoice FROM home_events WHERE invoice IN ({marks}) "
+                                   "AND kind IN ('unlock', 'done') ORDER BY id", invoices):
+                door[ev["invoice"]] = "done" if ev["kind"] == "done" else door.get(ev["invoice"], "unlocked")
     items = []
     for d in data["items"]:
         row = used.get(f"{d['company']}:{d['invoice']}")
@@ -969,7 +979,9 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
             state = "passed"
         items.append({**d, "state": state, "label": STATUS_LABELS[state],
                       "passed_at": (row["used_at"] or "")[11:16] if row is not None else "",
-                      "passed_by": (row["used_by"] or "") if row is not None else ""})
+                      "passed_by": (row["used_by"] or "") if row is not None else "",
+                      "inner": consent and (d["dong"], d["ho"]) == (cx.HOME_DONG, cx.HOME_HO),
+                      "door": door.get(d["invoice"], "")})         # "" / unlocked(도어락 열림) / done(배송 완료)
     return items, data.get("windows", [])
 
 

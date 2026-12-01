@@ -23,6 +23,7 @@
              border: 1.5px solid var(--accent); color: var(--accent-ink); }
   .dl.issued .act { background: var(--accent); color: #fff; }
   .dl.passed, .dl.cancelled { cursor: default; color: var(--text-2); }
+  .dl.passed[data-inv] { cursor: pointer; color: var(--text); }
   .dl.passed .dong, .dl.cancelled .dong { background: #DDE1E7; color: var(--text-2); border: 0; }
   .dl.cancelled b { text-decoration: line-through; }
   .pass { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; position: relative; }
@@ -41,15 +42,28 @@
   .error { color: var(--no); font-size: 14px; text-align: center; min-height: 1.2em; margin: 0; }
   details summary { cursor: pointer; font-size: 14px; color: var(--text-2); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* 배송 단계: 공동현관 → (실내 배송이면) 세대 도어락 → 배송 완료 */
+  .stages { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: center; flex-wrap: wrap; }
+  .stages span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-3);
+                 border: 1.5px solid var(--line); border-radius: var(--r); padding: 5px 9px; }
+  .stages span.now { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-bg); }
+  .stages span.done { color: var(--ok-ink); border-color: var(--ok-bg); background: var(--ok-bg); }
+  .stages i { font-style: normal; color: var(--text-3); }
+  .passnote { width: 100%; box-sizing: border-box; border-radius: var(--r); background: var(--ok-bg); color: var(--ok-ink); font-weight: 700; font-size: 15px; padding: 10px 12px; }
+  .passnote[hidden] { display: none; }
+  .pass .frame.used { opacity: .35; border-color: var(--line); }
+  .dl .act.door { background: var(--accent); color: #fff; }
 </style>
 {% endblock %}
 {% block body %}
 <section id="qrBox" class="pass" style="display:none; padding:0">
   <div class="hd"><b id="qDong"></b><div><b id="qHo"></b><small id="qItem"></small></div></div>
   <div class="bd">
-    <h1>로비 카메라에 이 화면을 보여 주세요</h1>
-    <div class="frame"><img id="qr" alt="택배 QR"></div>
-    <div class="conds"><span class="tag info" id="qWin"></span><span class="tag">한 번 쓰면 끝</span></div>
+    <div class="stages" id="qStages"></div>
+    <p class="passnote" id="qPassed" hidden></p>
+    <h1 id="qStep">로비 카메라에 이 화면을 보여 주세요</h1>
+    <div class="frame" id="qFrame"><img id="qr" alt="택배 QR"></div>
+    <div class="conds"><span class="tag info" id="qWin"></span><span class="tag" id="qOnce">한 번 쓰면 끝</span></div>
     <p class="muted" style="margin:0; font-size:14px; line-height:1.55; color:#3F4654">택배사가 서명한 QR이라 서버가 꺼져 있어도 로비가 스스로 확인해요.</p>
     <span class="muted num" id="qInv"></span>
     <button class="btn" id="back" type="button">오늘 배송 목록</button>
@@ -96,8 +110,32 @@
   }
   setInterval(announce, 5000);
 
+  // 지금 띄운 배송이 어느 단계인지: 로비 → (실내 배송이면) 세대 도어락 → 완료. 일정표(3초마다)로 안다
+  function stage(d) {
+    const inner = !!d.inner, passed = d.state === "passed";
+    const now = !passed ? "lobby" : inner && !d.door ? "door" : inner && d.door === "unlocked" ? "inside" : "done";
+    const names = inner ? [["lobby", "공동현관"], ["door", `${d.ho}호 도어락`], ["done", "배송 완료"]] : [["lobby", "공동현관"], ["done", "문 앞 배송"]];
+    const order = ["lobby", "door", "inside", "done"];
+    $("qStages").innerHTML = names.map(([k, n], i) => {
+      const cls = now === "done" || order.indexOf(k) < order.indexOf(now) ? "done" : k === now || (k === "door" && now === "inside") ? "now" : "";
+      return `${i ? "<i>→</i>" : ""}<span class="${cls}">${i + 1} ${esc(n)}</span>`;
+    }).join("");
+    $("qPassed").hidden = !passed;
+    $("qPassed").textContent = passed ? `공동현관 통과 ✓ ${d.passed_at || ""}` : "";
+    $("qStep").textContent = {
+      lobby: "로비 카메라에 이 화면을 보여 주세요",
+      door: `${d.ho}호 도어락에 같은 QR을 찍어 주세요`,
+      inside: "문이 열렸어요 · 현관 매트 위에 두고 나가 주세요",
+      done: inner ? "배송 완료 · 입주민에게 알렸어요" : "문 앞에 두고 배송을 마쳐 주세요",
+    }[now];
+    $("qFrame").classList.toggle("used", now === "inside" || now === "done");
+    $("qOnce").textContent = inner ? "공동현관·도어락 각각 한 번" : "한 번 쓰면 끝";
+  }
+
+  let lastItems = [];
   function showQr(d) {
     showing = d.invoice; showingQr = d; announce();
+    stage({ ...d, ...(lastItems.find((x) => x.invoice === d.invoice) || {}) });
     $("qDong").textContent = d.dong;
     $("qHo").textContent = `동 ${d.ho}호`;
     $("qItem").textContent = d.item ? `${d.item}${d.shop ? " · " + d.shop : ""}` : "직접 받은 QR";
@@ -135,6 +173,7 @@
       const body = await (await fetch("/api/courier/schedule?date=today", { cache: "no-store" })).json();
       if (!body.ok) throw new Error(body.error);
       const items = body.items;
+      lastItems = items;
       TODAY = body.today;
       const [, mm, dd] = body.today.split("-");
       $("count").textContent = `${+mm}월 ${+dd}일 · ${items.filter((d) => d.state !== "cancelled").length}건`;
@@ -142,11 +181,14 @@
       $("list").innerHTML = slots.length ? slots.map((w) => {
         const [s, e] = w.split("-");
         const now = s <= body.now && body.now <= e, past = e < body.now;
-        const act = (d) => d.state === "passed" ? `<span class="tag ok">${esc(d.passed_at)} 통과</span>`
+        // 공동현관을 지났어도 실내 배송이면 도어락 단계가 남는다 → 다시 눌러 같은 QR
+        const doorNext = (d) => d.state === "passed" && d.inner && d.door !== "done";
+        const act = (d) => doorNext(d) ? `<span class="act door">${d.door === "unlocked" ? "배송 중" : "도어락 QR"}</span>`
+          : d.state === "passed" ? `<span class="tag ok">${esc(d.passed_at)} ${d.door === "done" ? "실내 배송 완료" : "통과"}</span>`
           : d.state === "cancelled" ? '<span class="tag no">취소</span>'
           : `<span class="act">${d.state === "issued" ? "QR 보기" : "QR 받기"}</span>`;
         return `<section class="win ${now ? "now" : past ? "past" : ""}" style="padding:0"><h3><span>${s}–${e}</span><span>${now ? "지금 배송 중" : past ? "끝남" : ""}</span></h3>` +
-          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" ${d.state === "scheduled" || d.state === "issued" ? `data-inv="${esc(d.invoice)}"` : "disabled"}>
+          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" ${d.state === "scheduled" || d.state === "issued" || doorNext(d) ? `data-inv="${esc(d.invoice)}"` : "disabled"}>
             <span class="dong ${d.dong === REAL ? "" : "virtual"}">${esc(d.dong)}</span>
             <span class="grow"><b>${esc(d.ho)}호</b><small>${esc(d.item)} · ${esc(d.invoice)}</small></span>${act(d)}</button>`).join("") + "</section>";
       }).join("") : '<section><p class="empty">오늘 배송이 없어요. 입주민 폰의 ‘쇼핑’에서 오늘 배송으로 주문해 보세요.</p></section>';
@@ -154,6 +196,7 @@
       if (showing) {
         const d = items.find((x) => x.invoice === showing);
         $("void").classList.toggle("on", !!d && d.state === "cancelled");
+        if (d) stage(d);
       }
       $("error").textContent = "";
     } catch (e) { $("error").textContent = "택배사 서버에 연결할 수 없어요"; }
