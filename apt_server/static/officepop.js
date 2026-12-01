@@ -10,7 +10,8 @@ const ICON = {
 };
 const MAX = 3;
 
-export function startOfficePop({ pollMs = 1200, cx = null } = {}) {
+/** skipDoor: 세대 도어락(실내 배송) 사건은 카드로 띄우지 않는다 (실내 배송 시연 화면이 이미 크게 보여 준다) */
+export function startOfficePop({ pollMs = 1200, cx = null, skipDoor = false } = {}) {
   const box = document.createElement("div");
   box.className = "pops";
   box.setAttribute("aria-live", "polite");
@@ -92,7 +93,7 @@ export function startOfficePop({ pollMs = 1200, cx = null } = {}) {
       const data = await (await fetch("/api/live" + (lastId === null ? "" : `?since=${lastId}`), { cache: "no-store" })).json();
       live = data;
       if (scene) { scene.applyLobbies(data.lobbies); scene.applyUnits(data.units); }
-      if (lastId !== null) data.events.forEach((e) => { show(e); showScene(e); });   // 처음 열 때 지난 기록은 띄우지 않는다
+      if (lastId !== null) data.events.filter((e) => !(skipDoor && e.door)).forEach((e) => { show(e); showScene(e); });   // 처음 열 때 지난 기록은 띄우지 않는다
       lastId = data.last_id;
     } catch (e) {}
   }

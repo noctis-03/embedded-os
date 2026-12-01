@@ -178,6 +178,7 @@ def hub_status():
 
 _DONG_RE = re.compile(r"(\d+)동")
 _UNIT_RE = re.compile(r"(\d+)동 (\d+)호")
+_DOOR_RE = re.compile(r"\d+동 \d+호 현관")
 
 
 def _event(row) -> dict:
@@ -187,6 +188,7 @@ def _event(row) -> dict:
             "dong": lobby.group(1) if lobby else None, "kind": row["kind"],
             "allowed": bool(row["allowed"]), "reason": row["reason"],
             "out": (row["reason"] or "").startswith("방문 끝"),            # 방문자가 '나가기'를 누름 (입장 아님)
+            "door": bool(_DOOR_RE.search(row["lobby"] or "")),            # 세대 도어락(실내 배송) 사건: 공동현관이 아님
             "unit": {"dong": unit.group(1), "ho": unit.group(2)} if unit else None}
 
 

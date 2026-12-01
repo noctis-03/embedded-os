@@ -140,6 +140,11 @@ class AptHomeTest(unittest.TestCase):
               "company": "CJ", "invoice": "5368025335"}
         self.assertTrue(self.web.post("/api/home/event", json=ev).get_json()["ok"])
         self.assertEqual(self.web.post("/api/home/event", json=ev, environ_base={"REMOTE_ADDR": "10.42.0.9"}).status_code, 403)
+        # 도어락 열림은 출입 기록에도 남지만, 공동현관 사건이 아니라 세대 도어락 사건(door)으로 구분된다
+        self.web.post("/api/home/event", json={**ev, "dong": "102", "ho": "503", "kind": "unlock", "level": "ok", "text": "도어락 QR 통과"})
+        door = [e for e in self.web.get("/api/live").get_json()["events"] if e["door"]]
+        self.assertEqual(len(door), 1)
+        self.assertEqual((door[0]["dong"], door[0]["unit"]), ("102", {"dong": "102", "ho": "503"}))
         inner = self.web.get("/home/101/1203/inner.json").get_json()
         self.assertTrue(inner["consent"])
         self.assertEqual(inner["events"][0]["invoice"], "5368025335")

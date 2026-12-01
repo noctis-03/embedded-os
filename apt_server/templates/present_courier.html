@@ -135,7 +135,7 @@ const setClock = (body) => fetch("/api/clock", { method: "POST", headers: { "Con
                                                   body: JSON.stringify({ device: me, ...body }) }).catch(() => {});
 const newItem = (d, c) => { const n = d.items.find((i) => !c.base.invoices.includes(i.invoice)); if (n) c.focus.invoice = n.invoice; return !!n; };
 const focused = (d, c) => d.items.find((i) => i.invoice === c.focus.invoice) || d.items.find((i) => !c.start.invoices.includes(i.invoice));
-const lobbyEvent = (d, c, ok) => d.events.some((e) => e.id > c.base.lastId && e.kind === "parcel" && e.allowed === ok);
+const lobbyEvent = (d, c, ok) => d.events.some((e) => e.id > c.base.lastId && e.kind === "parcel" && !e.door && e.allowed === ok);   // 공동현관만 (세대 도어락 사건 제외)
 const SCENARIOS = [
   { name: "주문부터 공동현관까지", done: "주문한 물건의 택배 QR로 공동현관을 지났어요", steps: [
     { who: "입주민 폰", role: "resident", what: "‘쇼핑’에서 물건을 골라 오늘 받기로 주문해 주세요", wait: "일정표에 새 배송이 생기면 자동으로 넘어가요", check: newItem },

@@ -278,7 +278,7 @@ const SCENARIOS = [
     { who: "택배기사 폰", role: "courier", what: "오늘 배송 하나를 눌러 택배 QR을 띄워 주세요" },
     { who: "미확인 방문자 폰", role: "stranger", what: "‘다른 폰의 QR 캡처하기’에서 택배기사 폰의 QR을 캡처해 주세요" },
     { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${REAL}동 로비 카메라에 보여 주세요. 문이 열려요`, where: `지금 여기: ${REAL}동 로비 카메라`,
-      wait: "로비가 허용하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "parcel" && e.allowed) },
+      wait: "로비가 허용하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "parcel" && e.allowed && !e.door) },
     { who: "미확인 방문자 폰", role: "stranger", what: `캡처한 택배 QR을 ${REAL}동 로비 카메라에 보여 주세요. ‘이미 사용됨’으로 거부돼요`, where: `지금 여기: ${REAL}동 로비 카메라`,
       wait: "로비가 거부하면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "parcel" && !e.allowed) },
   ] },

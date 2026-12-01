@@ -126,7 +126,7 @@
 import { mountScenario, modeSwitch } from "/static/scenario.js";
 import { startOfficePop } from "/static/officepop.js";
 import { createHome3D } from "/static/home3d.js";
-startOfficePop({ cx: {{ complex | tojson }} });
+startOfficePop({ cx: {{ complex | tojson }}, skipDoor: true });
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const HOME = {{ home | tojson }};

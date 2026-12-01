@@ -11,6 +11,8 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 export function eventText(e) {
   const unit = e.unit ? `${e.unit.ho}호` : "";
   if (e.reason.startsWith("중복 사용")) return { cls: "warn", title: "중복 사용 경고", short: "중복 사용 경고" };
+  if (e.door) return e.allowed ? { cls: "ok", door: true, title: `도어락 열림 · ${unit} 현관`, short: `도어락 열림 · ${unit}` }
+                           : { cls: "no", door: true, title: `도어락 거부 · ${unit}`, short: `도어락 거부 · ${unit}` };
   if (e.reason.startsWith("방문 끝")) return { cls: "ok", out: true, title: `방문자 나감${unit ? " · " + unit : ""}`, short: `나감${unit ? " · " + unit : ""}` };
   if (e.allowed) {
     const what = e.kind === "parcel" ? "택배" : "방문자";
@@ -323,6 +325,10 @@ function showEvent(e, text) {
   b.bubble.element.style.opacity = "1";
   b.bubbleUntil = now + 4500;
   if (text.cls === "warn") return;
+  if (text.door) {                                 // 세대 도어락(실내 배송): 로비 문은 그대로, 그 세대 창문만 깜빡인다
+    if (e.unit) unitPulse[`${e.unit.dong}-${e.unit.ho}`] = now + 9000;
+    return;
+  }
   if (text.out) {                                  // 방문자가 '나가기': 문이 열리고 방문자가 걸어 나온다
     b.doorOpenUntil = now + 3200;
     spawnWalker(b, "visitor", true, true);

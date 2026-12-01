@@ -224,7 +224,9 @@ export function createHome3D(stage) {
     doorPivot.rotation.y = MathUtils.lerp(doorPivot.rotation.y, doorOpen ? -1.15 : 0, 0.12);
     innerPivot.rotation.y = MathUtils.lerp(innerPivot.rotation.y, innerOpen ? 1.2 : 0, 0.12);
     if (personTo) {
-      person.position.lerp(personTo, 0.08);
+      const dx = personTo.x - person.position.x, dz = personTo.z - person.position.z;
+      if (Math.hypot(dx, dz) > 0.5) person.rotation.y = Math.atan2(dx, dz);   // 걷는 쪽을 본다
+      person.position.lerp(personTo, 0.035);
       const moving = person.position.distanceTo(personTo) > 0.3;
       pBody.position.y = 3.8 + (moving ? Math.abs(Math.sin(now / 90)) * 0.35 : 0);
     }
@@ -266,16 +268,21 @@ export function createHome3D(stage) {
 
     // 기사 인형: 레이더 거리값에 맞춰 선다. 사람이 없는데 문이 열려 있고 배송 중이면 복도에
     const who = del.company ? `${del.company} 기사` : "사람";
-    let at = null, where = "";
+    let at = null, where = "", from = null;
+    const delivering = st === "delivering" || st === "violation";
     if (s.zone !== "none") {
       const x = radarX(s);
       at = P(x, x < R.E ? 175 : 220, 0); where = x < R.E ? "현관" : "거실";
-    } else if (s.door_open && (st === "delivering" || st === "violation")) {
+    } else if (delivering && !placed && !del.placed_g) {
+      // 도어락이 열렸는데 아직 안에 아무도 없음: 택배를 든 기사가 복도에서 걸어와 현관문 앞에서 기다린다
+      // (그다음은 실제 센서: 문이 열리고 레이더가 감지하면 안으로 걸어 들어간다)
+      at = P(120, R.D + 45, 0); where = "문 앞"; from = P(370, R.D + 110, 0);
+    } else if (s.door_open && delivering) {
       at = P(220, R.D + 80, 0); where = "복도";
     }
     person.visible = !!at;
     if (at) {
-      if (!personTo) person.position.copy(at);
+      if (!personTo) person.position.copy(from || at);
       personTo = at;
       bodyMat.color.set(bad ? COLORS.bad : COLORS.courier);
       pBox.visible = !placed;                       // 택배를 내려놓으면 손이 빈다
