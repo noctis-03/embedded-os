@@ -329,9 +329,13 @@ def reset_all():
     if not _may_configure(str(data.get("device", ""))):
         return jsonify(ok=False, error="발표자 기기나 Pi에서만 초기화할 수 있어요"), 403
     with db() as conn:
-        for table in ("invites", "parcels", "access_log"):
+        for table in ("invites", "parcels", "access_log", "home_events"):
             conn.execute(f"DELETE FROM {table}")
     done = {"단지 서버": True}
+    try:
+        done["세대 모듈"] = requests.post(f"http://127.0.0.1:{cx.HOME_PORT}/api/reset", timeout=3).ok
+    except requests.RequestException:
+        done["세대 모듈"] = False
     try:
         done["택배사 서버"] = requests.post(f"{app.config['COURIER_URL']}/api/reset", timeout=3).ok
     except requests.RequestException:
@@ -361,7 +365,109 @@ def presenter_stage(mode):
     if mode == "courier":
         return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
                                dates=delivery_dates(clock.now()), **_present_context())
+    if mode == "inner":
+        return render_template("present_inner.html", role="presenter", role_detail="내부 택배 배달 시연",
+                               home={"dong": cx.HOME_DONG, "ho": cx.HOME_HO}, **_present_context())
     abort(404)
+
+
+# ---------------- 내부 택배 배달 (세대 모듈 :8200 과 주고받는다) ----------------
+
+def home_consent(dong: str, ho: str) -> bool:
+    with db() as conn:
+        row = conn.execute("SELECT inner_delivery FROM home_settings WHERE dong = ? AND ho = ?", (dong, ho)).fetchone()
+    return True if row is None else bool(row["inner_delivery"])
+
+
+@app.post("/api/home/verify")
+def home_verify():
+    """세대 도어락이 묻는다: 이 택배가 취소됐는지, 이 집이 실내 배송에 동의했는지."""
+    data = request.get_json(silent=True) or {}
+    with db() as conn:
+        row = conn.execute("SELECT * FROM parcels WHERE key = ?", (str(data.get("key", "")),)).fetchone()
+    return jsonify(revoked=bool(row and row["revoked"]), lobby_passed=bool(row and row["used_at"]),
+                   consent=home_consent(str(data.get("dong", "")), str(data.get("ho", ""))))
+
+
+@app.post("/api/home/event")
+def home_event():
+    """세대 모듈의 판정 사건 기록 (입주민 알림 · 발표자 화면)."""
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return jsonify(ok=False), 403
+    d = request.get_json(silent=True) or {}
+    with db() as conn:
+        conn.execute("INSERT INTO home_events (ts, dong, ho, kind, level, text, company, invoice) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                     (str(d.get("ts") or now_text()), str(d.get("dong", "")), str(d.get("ho", "")),
+                      str(d.get("kind", ""))[:20], str(d.get("level", "info"))[:8], str(d.get("text", ""))[:200],
+                      str(d.get("company", ""))[:10], str(d.get("invoice", ""))[:20]))
+        if d.get("kind") == "unlock":                  # 관리사무소 출입 기록에도 남긴다
+            conn.execute("INSERT INTO access_log (ts, lobby, kind, allowed, reason, detail) VALUES (?, ?, 'parcel', 1, ?, ?)",
+                         (now_text(), f"{d.get('dong')}동 {d.get('ho')}호 현관", "실내 배송 · 도어락 QR 확인",
+                          f"{d.get('dong')}동 {d.get('ho')}호 {d.get('company')}:{d.get('invoice')}"))
+    return jsonify(ok=True)
+
+
+def home_events_for(dong: str, ho: str, since: int = 0, limit: int = 30) -> list[dict]:
+    with db() as conn:
+        rows = conn.execute("SELECT * FROM home_events WHERE dong = ? AND ho = ? AND id > ? ORDER BY id DESC LIMIT ?",
+                            (dong, ho, since, limit)).fetchall()
+    return [{"id": r["id"], "time": r["ts"][11:19], "kind": r["kind"], "level": r["level"], "text": r["text"],
+             "company": r["company"], "invoice": r["invoice"]} for r in rows]
+
+
+@app.get("/home/<dong>/<ho>/inner.json")
+def resident_inner(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    return jsonify(consent=home_consent(dong, ho), events=home_events_for(dong, ho, limit=15))
+
+
+@app.post("/home/<dong>/<ho>/consent")
+def resident_consent(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    on = bool((request.get_json(silent=True) or {}).get("on"))
+    with db() as conn:
+        conn.execute("INSERT INTO home_settings (dong, ho, inner_delivery) VALUES (?, ?, ?) "
+                     "ON CONFLICT(dong, ho) DO UPDATE SET inner_delivery = excluded.inner_delivery", (dong, ho, int(on)))
+    return jsonify(ok=True, consent=on)
+
+
+@app.post("/home/<dong>/<ho>/alarm/off")
+def resident_alarm_off(dong, ho):
+    dong, ho = unit_or_404(dong, ho)
+    if (dong, ho) != (cx.HOME_DONG, cx.HOME_HO):
+        return jsonify(ok=False), 404
+    return _forward("POST", f"http://127.0.0.1:{cx.HOME_PORT}/api/alarm/off", {})
+
+
+@app.get("/present/api/home/state")
+def present_home_state():
+    """발표자 화면: 세대 모듈 상태 + 단지 서버가 아는 것(공동현관 통과, 사건 기록)."""
+    import requests
+    try:
+        state = requests.get(f"http://127.0.0.1:{cx.HOME_PORT}/api/state", timeout=1.5).json()
+        state["ok"] = True
+    except (requests.RequestException, ValueError):
+        state = {"ok": False}
+    d = state.get("delivery") or {}
+    lobby = None
+    if d.get("invoice"):
+        with db() as conn:
+            row = conn.execute("SELECT used_at FROM parcels WHERE key = ?", (f"{d['company']}:{d['invoice']}",)).fetchone()
+        lobby = row["used_at"][11:19] if row and row["used_at"] else None
+    with db() as conn:
+        passed = conn.execute("SELECT id, ts, detail FROM access_log WHERE kind = 'parcel' AND allowed = 1 "
+                              "AND lobby LIKE ? ORDER BY id DESC LIMIT 1", (f"{cx.HOME_DONG}동 공동현관%",)).fetchone()
+    now = clock.now()
+    return jsonify(home=state, lobby_passed_at=lobby,
+                   last_lobby_parcel={"id": passed["id"], "time": passed["ts"][11:19]} if passed else None,
+                   events=home_events_for(cx.HOME_DONG, cx.HOME_HO), consent=home_consent(cx.HOME_DONG, cx.HOME_HO),
+                   now=now.strftime("%H:%M:%S"), clock_set=clock.is_set())
+
+
+@app.post("/present/api/home/alarm-off")
+def present_home_alarm_off():
+    return _forward("POST", f"http://127.0.0.1:{cx.HOME_PORT}/api/alarm/off", {})
 
 
 def _forward(method: str, url: str, body=None):

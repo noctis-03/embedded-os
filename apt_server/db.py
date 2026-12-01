@@ -29,6 +29,23 @@ CREATE TABLE IF NOT EXISTS parcels (
     used_by TEXT,
     revoked INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS home_events (    -- 세대 모듈(현관 한정 실내 배송)의 판정 사건
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    dong TEXT NOT NULL,
+    ho TEXT NOT NULL,
+    kind TEXT NOT NULL,           -- unlock · placed · dwell · violation · door_left_open · done · left · rejected · ...
+    level TEXT NOT NULL,          -- ok · info · warn · no
+    text TEXT NOT NULL,
+    company TEXT,
+    invoice TEXT
+);
+CREATE TABLE IF NOT EXISTS home_settings (  -- 세대별 실내 배송 동의
+    dong TEXT NOT NULL,
+    ho TEXT NOT NULL,
+    inner_delivery INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (dong, ho)
+);
 CREATE TABLE IF NOT EXISTS access_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ts TEXT NOT NULL,

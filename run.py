@@ -158,12 +158,17 @@ def main() -> None:
                     procs.append(subprocess.Popen([sys.executable, "-m", "lobby.main", "--dong", dong,
                                                    "--input", "web", "--no-gpio"],
                                                   stdout=subprocess.DEVNULL))
+        from common.complex import HOME_PORT
+        home_cmd = [sys.executable, "-m", "home.main"] + (["--gpio"] if args.camera and not args.no_gpio else [])
+        procs.append(subprocess.Popen(home_cmd))      # 세대 모듈: 내부 택배 배달 (도어락·센서·판정)
         lobby_url = f"http://localhost:{LOBBY_PORTS[REAL_DONG]}"
         for dong in ([REAL_DONG] if args.one_lobby else DONGS):
             if not wait_until_up(f"http://127.0.0.1:{LOBBY_PORTS[dong]}/api/state"):
                 sys.exit(f"{dong}동 로비폰이 켜지지 않았어요. 위의 오류를 확인하세요 "
                          f"(포트 {LOBBY_PORTS[dong]} 사용 중?)")
 
+        if not wait_until_up(f"http://127.0.0.1:{HOME_PORT}/api/state"):
+            print(f"세대 모듈이 켜지지 않았어요 (포트 {HOME_PORT}). 내부 택배 배달 시연만 빼고 계속해요")
         if not args.no_panel:
             from devtools import panel
             panel.start(8100)
@@ -177,6 +182,7 @@ def main() -> None:
         print(f"  모든 기기 → {hub_url}   (들어가서 역할 선택)")
         print("     입주민 · 방문자 · 택배기사 · 로비폰 · 관리사무소(3D 현황) · 테스트 패널")
         print("  로비폰: 101동 실제 기기" + ("" if args.one_lobby else " + 102·103동 가상 (포트 8001·8002)"))
+        print(f"  세대 모듈(내부 택배 배달): 101동 1203호 · 포트 {HOME_PORT}" + (" · 부품 사용" if args.camera and not args.no_gpio else " · 부품 없음"))
         print(f"  시연 준비      → https://localhost:5000/setup  (Pi 모니터: iPad로 발표자 QR 찍기)")
         print(f"  발표자(iPad)  → {hub_url}/present")
         print(f"  이 컴퓨터에서는 https://localhost:5000")

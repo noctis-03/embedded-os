@@ -1,0 +1,150 @@
+"""내부 택배 배달(현관 한정 실내 배송): 판정기 · 도어락 QR 확인 · 단지 서버 연동 테스트."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from apt_server.app import app
+from common import clock
+from common.tokens import make_parcel_token
+from home import config
+from home.judge import Delivery, Judge, Snapshot
+from home.main import Home, create_app
+from home.sensors import LD2410C, VirtualDevices
+
+
+class JudgeTest(unittest.TestCase):
+    def setUp(self):
+        self.j = Judge()
+        self.j.unlock(Delivery("CJ", "1111111111"), Snapshot(), 0.0)
+
+    def kinds(self):
+        return [e["kind"] for e in self.j.events]
+
+    def test_normal_delivery_completes(self):
+        j = self.j
+        j.update(Snapshot(door_open=True), 1)
+        j.update(Snapshot(zone="entry", count=1, door_open=True), 2)
+        j.update(Snapshot(zone="entry", count=1, door_open=True, weight_g=2400), 3)
+        j.update(Snapshot(zone="none", door_open=True, weight_g=2400), 4)
+        j.update(Snapshot(zone="none", door_open=False, weight_g=2400), 5)
+        self.assertEqual(j.state, "done")
+        self.assertEqual(self.kinds(), ["unlock", "placed", "done"])
+        self.assertFalse(j.alarm)
+
+    def test_living_room_is_a_violation_with_alarm(self):
+        j = self.j
+        j.update(Snapshot(zone="entry", count=1, door_open=True), 1)
+        j.update(Snapshot(zone="living", count=1, door_open=True), 2)
+        self.assertEqual(j.state, "violation")
+        self.assertTrue(j.alarm)
+        self.assertIn("거실", j.events[-1]["text"])
+        self.assertEqual(j.events[-1]["invoice"], "1111111111")          # 토큰 기록과 묶임
+        j.update(Snapshot(zone="none", door_open=False), 3)              # 나가도 위반 기록은 남는다
+        self.assertEqual(j.state, "violation")
+        self.assertIn("left", self.kinds())
+        j.alarm_off(4)
+        self.assertFalse(j.alarm)
+
+    def test_inner_door_and_two_people_are_violations(self):
+        self.j.update(Snapshot(zone="entry", count=2, door_open=True), 1)
+        self.assertIn("2명", self.j.delivery.violation)
+        j = Judge(); j.unlock(Delivery("CJ", "2"), Snapshot(), 0)
+        j.update(Snapshot(zone="entry", count=1, door_open=True, inner_open=True), 1)
+        self.assertEqual(j.delivery.violation, "중문이 열렸어요")
+
+    def test_dwell_warning_and_door_left_open(self):
+        j = self.j
+        j.update(Snapshot(zone="entry", count=1, door_open=True), 1)
+        j.update(Snapshot(zone="entry", count=1, door_open=True), 1 + config.DWELL_WARN_SECONDS + 1)
+        self.assertIn("dwell", self.kinds())
+        t = 100
+        j.update(Snapshot(zone="none", door_open=True), t)
+        j.update(Snapshot(zone="none", door_open=True), t + config.DOOR_LEFT_OPEN_SECONDS + 1)
+        self.assertIn("door_left_open", self.kinds())
+        self.assertEqual(j.state, "delivering")                           # 문을 닫아야 완료
+        j.update(Snapshot(zone="none", door_open=False), t + 20)
+        self.assertEqual(j.state, "done")
+
+    def test_relocks_when_nobody_opens_the_door(self):
+        self.j.update(Snapshot(), config.UNLOCK_TIMEOUT_SECONDS + 1)
+        self.assertEqual(self.j.state, "away")
+
+    def test_radar_frame_parsing(self):
+        frame = bytes.fromhex("f4f3f2f1 0d00 02aa 01 c800 3c 0000 00 c800 55 00 f8f7f6f5".replace(" ", ""))
+        self.assertEqual(LD2410C.parse(frame), {"present": True, "state": 1, "distance_cm": 200})
+        empty = bytes.fromhex("f4f3f2f1 0d00 02aa 00 0000 00 0000 00 0000 55 00 f8f7f6f5".replace(" ", ""))
+        self.assertFalse(LD2410C.parse(empty)["present"])
+
+
+class HomeScanTest(unittest.TestCase):
+    def setUp(self):
+        self.courier = Ed25519PrivateKey.generate()
+        self.devices = VirtualDevices()
+        self.home = Home(self.devices, {"CJ": self.courier.public_key()}, db_path=":memory:", apt_url="http://127.0.0.1:9")
+        self.web = create_app(self.home).test_client()
+
+    def token(self, ho=config.HO, window="00:00-23:59", invoice="5368025335"):
+        return make_parcel_token(self.courier, "CJ", config.DONG, ho, clock.today().isoformat(), window, invoice)
+
+    def test_doorlock_accepts_this_unit_once(self):
+        t = self.token()
+        ok = self.web.post("/api/scan", json={"text": t}).get_json()
+        self.assertTrue(ok["ok"], ok)
+        self.assertEqual(self.home.judge.state, "delivering")
+        self.assertFalse(self.devices.locked)
+        again = self.web.post("/api/scan", json={"text": t}).get_json()
+        self.assertFalse(again["ok"])
+
+    def test_doorlock_rejects_other_unit_visitor_and_open_inner_door(self):
+        self.assertIn("다른 세대", self.home.scan(self.token(ho="503"))["reason"])
+        self.assertIn("공동현관", self.home.scan("V1.abc.1.sig")["reason"])
+        self.assertIn("배송 시간", self.home.scan(self.token(window="00:00-00:01", invoice="1"))["reason"])
+        self.devices.set(inner_open=True)
+        self.assertIn("중문", self.home.scan(self.token(invoice="2"))["reason"])
+        self.devices.set(inner_open=False)
+        self.assertTrue(self.home.scan(self.token(invoice="2"))["ok"])     # 중문 때문에 거부된 QR은 소진되지 않음
+
+    def test_sensor_override_drives_the_judge(self):
+        self.home.scan(self.token())
+        for values in ({"door_open": True}, {"zone": "entry"}, {"zone": "living"}):
+            self.web.post("/api/sensors", json=values)
+        state = self.web.get("/api/state").get_json()
+        self.assertEqual(state["state"], "violation")
+        self.assertTrue(state["buzzer"])
+        self.assertTrue(self.devices.buzzer)
+        self.web.post("/api/alarm/off")
+        self.assertFalse(self.web.get("/api/state").get_json()["buzzer"])
+
+
+class AptHomeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        app.config["DB_PATH"] = Path(self.tmp.name) / "apt.db"
+        self.web = app.test_client()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_events_consent_and_pages(self):
+        ev = {"dong": "101", "ho": "1203", "kind": "violation", "level": "no", "text": "위반 · 거실 쪽으로 들어왔어요",
+              "company": "CJ", "invoice": "5368025335"}
+        self.assertTrue(self.web.post("/api/home/event", json=ev).get_json()["ok"])
+        self.assertEqual(self.web.post("/api/home/event", json=ev, environ_base={"REMOTE_ADDR": "10.42.0.9"}).status_code, 403)
+        inner = self.web.get("/home/101/1203/inner.json").get_json()
+        self.assertTrue(inner["consent"])
+        self.assertEqual(inner["events"][0]["invoice"], "5368025335")
+        self.web.post("/home/101/1203/consent", json={"on": False})
+        self.assertFalse(self.web.post("/api/home/verify", json={"dong": "101", "ho": "1203", "key": "CJ:1"}).get_json()["consent"])
+        page = self.web.get("/present/inner").get_data(as_text=True)
+        for text in ("내부 택배 배달 시연", "시나리오 보기", "정상 배송", "거실 진입 경보", "/present/api/home/state"):
+            self.assertIn(text, page)
+        state = self.web.get("/present/api/home/state").get_json()          # 세대 모듈이 꺼져 있어도 응답
+        self.assertFalse(state["home"]["ok"])
+        self.assertEqual(state["events"][0]["kind"], "violation")
+        self.assertIn("현관 안으로 받기", self.web.get("/home/101/1203/parcels").get_data(as_text=True))
+
+
+if __name__ == "__main__":
+    unittest.main()

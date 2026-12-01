@@ -24,3 +24,8 @@ def unit_position(ho: str) -> tuple[int, int] | None:
     if 1 <= floor <= FLOORS and 1 <= unit <= UNITS_PER_FLOOR:
         return floor, unit
     return None
+
+# 내부 택배 배달(현관 한정 실내 배송) 시연 세대: 실제 모형 문·센서가 붙는 집
+HOME_DONG = REAL_DONG
+HOME_HO = "1203"
+HOME_PORT = 8200                          # 세대 모듈(도어락·센서·판정) 웹 포트

@@ -22,12 +22,49 @@
   .steps em { flex: 1; height: 3px; background: #DDE1E7; }
   .steps em.on { background: var(--c); }
   .cancel { align-self: flex-start; min-height: 40px; font-size: 14px; padding: 0 12px; }
+  .alert { background: var(--no); color: #fff; border-radius: var(--r-lg); padding: 16px; display: none; flex-direction: column; gap: 8px; }
+  .alert.on { display: flex; }
+  .alert b { font-size: 19px; display: flex; align-items: center; gap: 10px; }
+  .alert p { margin: 0; font-size: 14px; line-height: 1.5; color: #FEE2E2; }
+  .alert .tok { font-size: 13px; background: #8F1515; border-radius: var(--r-sm); padding: 6px 10px; }
+  .alert .acts { display: flex; gap: 8px; margin-top: 4px; }
+  .alert .acts .btn { min-height: 44px; }
+  .alert .acts .white { flex: 1; background: #fff; border-color: #fff; color: var(--no); font-weight: 700; }
+  .alert .acts .line { background: transparent; border-color: #F19B91; color: #fff; }
+  .inner { background: var(--surface); border-radius: var(--r-lg); padding: 16px; display: none; flex-direction: column; gap: 8px; }
+  .inner.on { display: flex; }
+  .inner h2 { margin: 0 0 2px; font-size: 16px; }
+  .inner .ev { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .inner .ev i { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; }
+  .inner .ev.no i { background: var(--no); } .inner .ev.no span { color: var(--no-ink); font-weight: 700; }
+  .inner .ev.warn i { background: var(--warn); } .inner .ev.warn span { color: var(--warn-ink); font-weight: 700; }
+  .inner .ev.info i { background: #AAB1BC; }
+  .inner .ev time { margin-left: auto; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .consent { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--r-lg); padding: 14px 16px; }
+  .consent div { flex: 1; } .consent b { font-size: 16px; } .consent small { display: block; font-size: 13px; color: var(--text-2); }
+  .switch { flex: none; width: 52px; height: 30px; border-radius: 15px; border: 0; padding: 3px; background: #AAB1BC; display: flex; justify-content: flex-start; cursor: pointer; }
+  .switch[aria-checked="true"] { background: var(--accent); justify-content: flex-end; }
+  .switch span { width: 24px; height: 24px; border-radius: 50%; background: #fff; }
 </style>
 {% endblock %}
 {% block body %}
 {% include "_resident_tabs.html" %}
 
+<section class="alert" id="alert" role="alert" style="padding:16px">
+  <b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg><span id="alertTitle"></span></b>
+  <p id="alertText"></p>
+  <span class="tok" id="alertTok"></span>
+  <div class="acts">
+    <button type="button" class="btn white" id="report">관리사무소에 알리기</button>
+    <button type="button" class="btn line" id="buzzerOff">부저 끄기</button>
+  </div>
+</section>
+<section class="inner" id="inner"><h2>현관 안 배송 기록</h2><div id="innerList"></div></section>
 <div id="list"><p class="empty">불러오는 중…</p></div>
+<section class="consent">
+  <div><b>현관 안으로 받기</b><small id="consentSub">택배기사가 도어락 QR로 현관까지만 들어와 두고 가요</small></div>
+  <button type="button" class="switch" role="switch" aria-checked="true" aria-label="현관 안으로 받기" id="consent"><span></span></button>
+</section>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -88,6 +125,49 @@
     });
   }
   load(); setInterval(load, 3000);
+
+  // ---------- 현관 안 배송 (세대 모듈 판정 기록) ----------
+  const base = location.pathname.replace(/\/parcels$/, "");
+  let seenInner = null;
+  const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("show"); setTimeout(() => $("toast").classList.remove("show"), 5000); };
+  async function loadInner() {
+    try {
+      const d = await (await fetch(base + "/inner.json", { cache: "no-store" })).json();
+      $("consent").setAttribute("aria-checked", String(d.consent));
+      $("consentSub").textContent = d.consent ? "택배기사가 도어락 QR로 현관까지만 들어와 두고 가요" : "꺼져 있어요 · 문 앞에 두고 가요";
+      const evs = d.events;                                  // 최신이 먼저
+      const latest = evs[0];
+      const inv = latest?.invoice;
+      const cur = evs.filter((e) => e.invoice === inv).reverse();
+      $("inner").classList.toggle("on", cur.length > 0);
+      $("innerList").innerHTML = cur.map((e) => `<div class="ev ${esc(e.level)}"><i></i><span>${esc(e.text.replace(/ \(.*\)$/, ""))}</span><time>${esc(e.time)}</time></div>`).join("");
+      const viol = cur.slice().reverse().find((e) => e.kind === "violation");
+      const off = cur.some((e) => e.kind === "alarm_off" && (!viol || e.id > viol.id));
+      $("alert").classList.toggle("on", !!viol);
+      if (viol) {
+        $("alertTitle").textContent = viol.text.replace(/^위반 · /, "").replace("거실 쪽으로 들어왔어요", "기사가 거실로 들어왔어요");
+        $("alertText").textContent = `${viol.time} · 현관 밖으로 나간 게 감지됐어요. ${off ? "부저는 꺼졌어요." : "집 안 부저가 울리고 있어요."} 이 배송의 기사 기록이 남았어요.`;
+        $("alertTok").textContent = `${viol.company} · 운송장 ${viol.invoice}`;
+        $("buzzerOff").style.display = off ? "none" : "";
+      }
+      if (seenInner !== null) {
+        evs.filter((e) => e.id > seenInner).reverse().forEach((e) => {
+          if (e.kind === "done") toast("택배가 현관 안에 배송됐어요");
+          else if (e.kind === "violation") { toast("경보: " + e.text); try { navigator.vibrate && navigator.vibrate([300, 100, 300]); } catch (x) {} }
+          else if (e.level === "warn") toast(e.text);
+        });
+      }
+      seenInner = evs[0]?.id || 0;
+    } catch (e) {}
+  }
+  $("consent").addEventListener("click", async () => {
+    const on = $("consent").getAttribute("aria-checked") !== "true";
+    await fetch(base + "/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+    loadInner();
+  });
+  $("buzzerOff").addEventListener("click", async () => { await fetch(base + "/alarm/off", { method: "POST" }); loadInner(); });
+  $("report").addEventListener("click", () => toast("관리사무소에 알렸어요 (시연에서는 기록만 남아요)"));
+  loadInner(); setInterval(loadInner, 2000);
 })();
 </script>
 {% endblock %}

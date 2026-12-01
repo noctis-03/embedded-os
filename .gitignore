@@ -11,3 +11,4 @@ apt_server/data/
 # 각 기기에서 keygen으로 만든 공개키
 lobby/trusted_keys/*.pub
 data/
+home/data/

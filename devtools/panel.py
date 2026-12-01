@@ -65,6 +65,27 @@ class FakePhone:
         return f"V1.{invite_id}.{slot}.{b64u_encode(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
 
 
+HOME_URL = f"http://127.0.0.1:{cx.HOME_PORT}"
+# 세대 모듈(내부 택배 배달): 도어락 QR + 비상용 센서 값 (센서가 없거나 고장 났을 때)
+HOME_SCANS = {
+    "door_ok": ("정상 택배 (이 집)", "도어락 열림"),
+    "door_other": ("다른 세대 택배", "거부"),
+    "door_reuse": ("같은 QR 다시", "거부: 이미 씀"),
+}
+HOME_SENSORS = {
+    "zone_entry": ("현관에 사람", {"zone": "entry", "count": 1}),
+    "zone_living": ("거실 쪽 진입", {"zone": "living", "count": 1}),
+    "zone_none": ("사람 없음", {"zone": "none", "count": 0}),
+    "two": ("2명 감지", {"zone": "entry", "count": 2}),
+    "door_open": ("현관문 열기", {"door_open": True}),
+    "door_close": ("현관문 닫기", {"door_open": False}),
+    "inner_open": ("중문 열기", {"inner_open": True}),
+    "inner_close": ("중문 닫기", {"inner_open": False}),
+    "placed": ("택배 놓기 2.4kg", {"weight_g": 2400}),
+    "taken": ("매트 비우기", {"weight_g": 0}),
+}
+
+
 class Panel:
     def __init__(self, apt_url: str = APT_URL, lobby_url: str = LOBBY_URL):
         self.apt_url = apt_url
@@ -138,6 +159,31 @@ class Panel:
             return phone.token(invite_id)
         raise KeyError(name)
 
+    # ---------- 세대 모듈 ----------
+    def home_scan(self, name: str) -> dict:
+        if name == "door_ok":
+            self.last_door = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, cx.HOME_HO,
+                                               clock.today().isoformat(), "00:00-23:59",
+                                               "".join(random.choices("0123456789", k=10)))
+            token = self.last_door
+        elif name == "door_other":
+            token = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, "503",
+                                      clock.today().isoformat(), "00:00-23:59", "".join(random.choices("0123456789", k=10)))
+        elif name == "door_reuse":
+            if not getattr(self, "last_door", None):
+                raise LookupError("먼저 '정상 택배 (이 집)'을 눌러 주세요")
+            token = self.last_door
+        else:
+            raise KeyError(name)
+        res = requests.post(f"{HOME_URL}/api/scan", json={"text": token}, timeout=3).json()
+        return {"token": token, "allowed": res.get("ok"), "title": "도어락 열림" if res.get("ok") else "도어락 거부",
+                "reason": res.get("reason", ""), "label": f"{cx.HOME_DONG}동 {cx.HOME_HO}호 도어락"}
+
+    def home_sensor(self, name: str) -> dict:
+        label, values = HOME_SENSORS[name]
+        requests.post(f"{HOME_URL}/api/sensors", json=values, timeout=3).raise_for_status()
+        return {"allowed": True, "title": f"센서 값: {label}", "reason": "비상용 (실제 센서 대신)", "label": "세대 모듈"}
+
     # ---------- 로비폰에 보내고 결과 기다리기 ----------
     def send(self, text: str, wait_seconds: float = 6.0) -> dict:
         before = requests.get(f"{self.lobby_url}/api/state", timeout=2).json()["version"]
@@ -170,7 +216,21 @@ def create_app(panel: Panel | None = None) -> Flask:
         for key, (group, label, expect) in SCENARIOS.items():
             groups.setdefault(group, []).append({"key": key, "label": label, "expect": expect})
         return render_template("panel.html", groups=groups, lobby_ports=cx.LOBBY_PORTS,
-                               real=cx.REAL_DONG)
+                               real=cx.REAL_DONG, home_scans=HOME_SCANS, home_sensors=HOME_SENSORS,
+                               home=f"{cx.HOME_DONG}동 {cx.HOME_HO}호")
+
+    @app.post("/api/home/<kind>/<name>")
+    def home(kind, name):
+        try:
+            if kind == "scan" and name in HOME_SCANS:
+                return jsonify(ok=True, name=HOME_SCANS[name][0], **panel.home_scan(name))
+            if kind == "sensor" and name in HOME_SENSORS:
+                return jsonify(ok=True, name=HOME_SENSORS[name][0], **panel.home_sensor(name))
+            return jsonify(ok=False, error="없는 버튼"), 404
+        except LookupError as error:
+            return jsonify(ok=False, error=str(error)), 400
+        except requests.RequestException:
+            return jsonify(ok=False, error="세대 모듈(:8200)에 연결할 수 없어요"), 503
 
     @app.post("/api/run/<name>")
     def run(name):

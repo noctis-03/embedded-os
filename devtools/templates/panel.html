@@ -64,6 +64,23 @@
     </div>
     {% endfor %}
     <div class="box">
+      <h2>내부 택배 배달 · {{ home }} 도어락 QR</h2>
+      <div class="btns">
+        {% for key, (label, expect) in home_scans.items() %}
+        <button type="button" data-home="scan/{{ key }}">{{ label }}<small>예상: {{ expect }}</small></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="box">
+      <h2>내부 택배 배달 · 비상용 센서 값</h2>
+      <p class="muted" style="margin:-4px 0 10px">센서가 없거나 고장 났을 때만 써요. 발표에서는 실제 센서로 시연해요.</p>
+      <div class="btns">
+        {% for key, (label, values) in home_sensors.items() %}
+        <button type="button" data-home="sensor/{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="box">
       <h2>QR 문자열 직접 보내기</h2>
       <label for="text" class="muted">방문자 폰 화면의 "테스트용 QR 문자열" 등을 붙여 넣기</label>
       <textarea id="text"></textarea>
@@ -133,6 +150,17 @@ async function call(url, body, name, button) {
 document.querySelectorAll("[data-run]").forEach((button) => {
   button.addEventListener("click", () =>
     call(`/api/run/${button.dataset.run}`, null, button.firstChild.textContent.trim(), button));
+});
+document.querySelectorAll("[data-home]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const res = await fetch(`/api/home/${button.dataset.home}`, { method: "POST" });
+      const data = await res.json();
+      addLog(`세대 · ${data.name || button.firstChild.textContent.trim()}`, data.ok ? data : { error: data.error || "실패" });
+    } catch (e) { addLog("세대", { error: "테스트 패널에 연결할 수 없어요" }); }
+    button.disabled = false;
+  });
 });
 document.getElementById("send").addEventListener("click", () =>
   call("/api/send", { text: document.getElementById("text").value }, "직접 입력"));

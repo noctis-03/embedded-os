@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% set body_class = "role-inner" %}
+{% block title %}내부 택배 배달 시연 · QR 출입 시스템{% endblock %}
+{% block head %}
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  main { max-width: none; height: 100dvh; box-sizing: border-box; padding: 18px 24px 22px; display: flex; flex-direction: column; }
+  .alarmbar { display: none; align-items: center; gap: 14px; background: var(--no); color: #fff; border-radius: var(--r-lg); padding: 12px 18px; margin-bottom: 14px; }
+  .alarmbar.on { display: flex; }
+  .alarmbar.warn { background: var(--warn); }
+  .alarmbar b { display: block; font-size: 22px; }
+  .alarmbar small { font-size: 14px; opacity: .9; }
+  .alarmbar .btn { margin-left: auto; background: #8F1515; border-color: #8F1515; color: #fff; }
+  .alarmbar.warn .btn { display: none; }
+  .body { flex: 1; min-height: 0; display: flex; gap: 14px; }
+  .flow { flex: none; width: 250px; box-sizing: border-box; background: #fff; border-radius: var(--r-lg); padding: 18px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .flow h2 { margin: 0 0 8px; font-size: 17px; }
+  .stp { display: flex; gap: 12px; padding: 8px 0; color: var(--text-3); }
+  .stp i { flex: none; width: 28px; height: 28px; border-radius: var(--r-sm); border: 2px solid #AAB1BC; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; font-style: normal; }
+  .stp b { display: block; font-size: 15px; }
+  .stp small { font-size: 13px; }
+  .stp.done { color: var(--text); } .stp.done small { color: var(--text-2); }
+  .stp.done i { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .stp.now { background: var(--accent-bg); margin: 0 -10px; padding: 10px; border-radius: var(--r); color: var(--accent-ink); }
+  .stp.now i { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stp.bad { background: var(--no-bg); color: var(--no-ink); } .stp.bad i { background: var(--no); border-color: var(--no); }
+  .token { margin-top: auto; border-top: 1px solid var(--line-soft); padding-top: 12px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+  .token b { color: var(--text); }
+  .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .strip { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .strip div { background: #fff; border-radius: var(--r); padding: 8px 12px; }
+  .strip small { display: block; font-size: 12px; color: var(--text-2); }
+  .strip b { font-size: 15px; }
+  .plan { flex: 1; position: relative; background: #fff; border-radius: var(--r-lg); overflow: hidden; min-height: 320px; }
+  .plan .cap { position: absolute; left: 18px; top: 14px; font-size: 13px; color: var(--text-2); }
+  .plan .p { position: absolute; }
+  .corr { left: 0; top: 60px; bottom: 60px; width: 72px; background: var(--line-soft); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--text-2); writing-mode: vertical-rl; }
+  .door { left: 72px; top: calc(50% - 65px); width: 8px; height: 130px; background: var(--text); transition: background .3s; }
+  .door.open { background: var(--inner); }
+  .doortag { left: 86px; top: calc(50% + 8px); background: #fff; border: 1.5px solid var(--text); border-radius: var(--r-sm); padding: 2px 7px; font-size: 12px; font-weight: 700; }
+  .doortag.open { border-color: var(--inner); color: var(--inner-ink); }
+  .entry { left: 80px; top: 60px; bottom: 60px; width: 32%; background: #E9F7EE; border: 2px dashed var(--ok); box-sizing: border-box; }
+  .entry b { position: absolute; left: 14px; top: 14px; font-size: 15px; color: var(--ok-ink); }
+  .innerdoor { left: calc(80px + 32%); top: 60px; bottom: 60px; width: 8px; background: var(--text); }
+  .innerdoor.open { background: var(--no); }
+  .innertag { left: calc(80px + 32% + 14px); top: 74px; background: var(--text); color: #fff; border-radius: var(--r-sm); padding: 2px 7px; font-size: 12px; font-weight: 700; }
+  .innertag.open { background: var(--no); }
+  .living { left: calc(80px + 32% + 8px); right: 0; top: 60px; bottom: 60px; background: #F7F8FA; transition: background .3s; }
+  .living b { position: absolute; left: 22px; top: 50px; font-size: 15px; color: var(--text-2); }
+  .living.alarm { background: var(--no-bg); outline: 2px solid var(--no); outline-offset: -2px; }
+  .living.alarm b { color: var(--no-ink); }
+  .radar { right: 18px; top: calc(50% - 27px); width: 34px; height: 54px; border-radius: var(--r-sm); background: var(--text); display: flex; align-items: center; justify-content: center; }
+  .radarlbl { right: 60px; top: calc(50% - 17px); font-size: 12px; font-weight: 700; text-align: right; }
+  .gate { left: calc(80px + 32% + 8px); right: 60px; top: calc(50% + 44px); border-top: 2px dotted #AAB1BC; }
+  .gatelbl { left: calc(80px + 32% + 22px); top: calc(50% + 52px); font-size: 12px; color: var(--text-2); }
+  .gatelbl2 { left: 96px; bottom: 76px; font-size: 12px; color: var(--ok-ink); }
+  .cdot { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--courier); border: 4px solid #fff; box-shadow: 0 0 0 3px var(--courier);
+         display: none; align-items: center; justify-content: center; transition: left .5s, top .5s; z-index: 2; }
+  .cdot.on { display: flex; }
+  .cdot.bad { box-shadow: 0 0 0 4px var(--no); }
+  .wholbl { display: none; transform: translate(-50%, 0); background: var(--courier); color: #fff; border-radius: var(--r-sm); padding: 3px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; transition: left .5s, top .5s; z-index: 2; }
+  .wholbl.on { display: block; } .wholbl.bad { background: var(--no); }
+  .box { left: 104px; bottom: 120px; width: 56px; height: 44px; border-radius: var(--r-sm); background: #C9A27A; border: 2px solid var(--inner); display: none; }
+  .box.on { display: block; }
+  .mat { left: 100px; bottom: 112px; width: 130px; height: 64px; border: 3px dashed var(--inner); border-radius: var(--r); box-sizing: border-box; }
+  .matlbl { left: 168px; bottom: 140px; font-size: 12px; font-weight: 600; color: var(--inner-ink); }
+  .here { left: 96px; bottom: 74px; background: var(--inner); color: #fff; border-radius: var(--r); padding: 8px 12px; font-size: 15px; font-weight: 700; white-space: nowrap; display: none; z-index: 3; }
+  body.scenario .here.on { display: block; }
+  .right { flex: none; width: 330px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .card h2 { margin: 0 0 8px; font-size: 17px; }
+  .kv { display: flex; justify-content: space-between; font-size: 15px; padding: 3px 0; }
+  .dwell { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .dwell .track { height: 8px; border-radius: 4px; background: var(--line-soft); overflow: hidden; }
+  .dwell .track div { height: 100%; background: var(--inner); width: 0; transition: width .5s; }
+  .dwell .track div.warn { background: var(--warn); }
+  .log { flex: 1; min-height: 0; overflow-y: auto; }
+  .log .row { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  .log .row:last-child { border-bottom: 0; }
+  .log time { flex: none; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .log .no { color: var(--no-ink); font-weight: 700; } .log .warn { color: var(--warn-ink); font-weight: 700; } .log .ok { color: var(--ok-ink); font-weight: 700; }
+  .scnpanel { flex: none; width: 400px; box-sizing: border-box; background: #fff; border-radius: var(--r-lg); padding: 18px; overflow-y: auto; display: none; }
+  body.scenario .flow, body.scenario .right { display: none; }
+  body.scenario .scnpanel { display: flex; }
+  body.scenario .strip { display: grid; }
+  .offline { display: none; position: absolute; inset: 0; background: rgba(255,255,255,.9); align-items: center; justify-content: center; text-align: center; color: var(--text-2); font-size: 16px; z-index: 5; }
+  .offline.on { display: flex; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="subhead">
+  <a class="home" href="/present" aria-label="발표자 홈" title="발표자 홈"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg></a>
+  <h1>내부 택배 배달 시연</h1>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="clockLbl" style="color:var(--warn-ink)">연결 중</span><span class="num" id="clock"></span></span>
+  <span class="dongplate"><b>{{ home.dong }}</b><span>동 {{ home.ho }}호 · <span id="consent">실내 배송</span></span></span>
+  <span class="grow"></span>
+  <div class="modes" role="group" aria-label="시연 방식" id="modes">
+    <button type="button" data-mode="free" aria-pressed="true">자유 시연</button>
+    <button type="button" data-mode="scenario" aria-pressed="false">시나리오 보기</button>
+  </div>
+</div>
+
+<div class="alarmbar" id="alarm" role="alert">
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg>
+  <div><b id="alarmTitle"></b><small id="alarmSub"></small></div>
+  <button type="button" class="btn" id="alarmOff">부저 끄기</button>
+</div>
+
+<div class="body">
+  <section class="flow" aria-label="배송 단계">
+    <h2>배송 단계</h2>
+    <div id="stepList"></div>
+    <div class="token" id="token">아직 도어락에 쓰인 택배 QR이 없어요</div>
+  </section>
+
+  <div class="mid">
+    <div class="strip" id="strip"></div>
+    <section class="plan" id="plan" aria-label="위에서 본 {{ home.ho }}호">
+      <div class="cap">위에서 본 {{ home.ho }}호 · 카메라 없이 레이더와 문 센서만 써요</div>
+      <div class="p corr">공용 복도</div>
+      <div class="p entry"><b>현관 · 허용 구역</b></div>
+      <div class="p living" id="living"><b>거실 · 들어오면 경보</b></div>
+      <div class="p door" id="door"></div>
+      <div class="p doortag" id="doorTag">현관문 닫힘</div>
+      <div class="p innerdoor" id="inner"></div>
+      <div class="p innertag" id="innerTag">중문 닫힘</div>
+      <div class="p mat"></div><div class="p matlbl" id="matLbl">무게 매트</div>
+      <div class="p box" id="box"></div>
+      <div class="p radar"><span class="dot on" id="radarDot"></span></div>
+      <div class="p radarlbl">레이더<br>LD2410C</div>
+      <div class="p gate"></div>
+      <div class="p gatelbl">가까운 칸 = 거실</div>
+      <div class="p gatelbl2">먼 칸 = 현관</div>
+      <div class="p cdot" id="who"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></div>
+      <div class="p wholbl" id="whoLbl"></div>
+      <div class="p here" id="here"></div>
+      <div class="offline" id="offline">세대 모듈(:8200)에 연결할 수 없어요.<br>run.py로 함께 켜졌는지 확인해 주세요.</div>
+    </section>
+  </div>
+
+  <div class="right">
+    <section class="card" style="margin:0">
+      <h2>센서 <small class="muted" id="devKind"></small></h2>
+      <div id="sensors"></div>
+      <div class="dwell"><div class="kv" style="padding:0"><span>현관 체류</span><span class="num" id="dwellTxt">-</span></div><div class="track"><div id="dwellBar"></div></div></div>
+    </section>
+    <section class="card log" style="margin:0">
+      <h2>실시간 기록</h2>
+      <div id="log"><p class="muted" style="margin:0">아직 기록이 없어요.</p></div>
+    </section>
+  </div>
+
+  <section class="scnpanel scn" id="scn" aria-label="시나리오"></section>
+</div>
+
+<script type="module">
+import { mountScenario, modeSwitch } from "/static/scenario.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const HOME = {{ home | tojson }};
+const ZONE = { none: "사람 없음", entry: "현관", living: "거실 쪽" };
+let last = null;
+
+function place(el, x, y) { el.style.left = x + "px"; el.style.top = y + "px"; }
+
+function draw(d) {
+  const h = d.home, s = h.sensors || {}, st = h.state;
+  $("offline").classList.toggle("on", !h.ok);
+  $("consent").textContent = d.consent ? "실내 배송 동의함" : "실내 배송 꺼짐";
+  $("clockLbl").textContent = d.clock_set ? "시연 시각" : "실시간";
+  $("clock").textContent = d.now;
+  $("liveDot").className = "dot " + (h.ok ? "on" : "off");
+  if (!h.ok) return;
+
+  // 경보 띠
+  const del = h.delivery || {};
+  const warnEv = (h.events || []).slice().reverse().find((e) => e.level === "warn" && e.ago < 20);
+  $("alarm").classList.toggle("on", st === "violation" || !!warnEv);
+  $("alarm").classList.toggle("warn", st !== "violation" && !!warnEv);
+  if (st === "violation") {
+    $("alarmTitle").textContent = `위반 · ${del.violation || "허용 구역 밖"}`;
+    $("alarmSub").textContent = `${h.buzzer ? "부저가 울리고 " : ""}입주민에게 알림을 보냈어요. 토큰 ${del.company} ${del.invoice}에 위반이 기록됐어요.`;
+  } else if (warnEv) {
+    $("alarmTitle").textContent = warnEv.text; $("alarmSub").textContent = "입주민에게 알림을 보냈어요";
+  }
+  $("alarmOff").style.display = h.buzzer ? "" : "none";
+
+  // 평면도
+  const plan = $("plan"), W = plan.clientWidth, H = plan.clientHeight;
+  $("door").classList.toggle("open", s.door_open); $("doorTag").classList.toggle("open", s.door_open);
+  $("doorTag").textContent = s.door_open ? "현관문 열림" : "현관문 닫힘";
+  $("inner").classList.toggle("open", s.inner_open); $("innerTag").classList.toggle("open", s.inner_open);
+  $("innerTag").textContent = s.inner_open ? "중문 열림" : "중문 닫힘";
+  $("living").classList.toggle("alarm", st === "violation");
+  $("box").classList.toggle("on", s.weight_g >= 200);
+  $("matLbl").textContent = s.weight_g >= 200 ? `택배 ${(s.weight_g / 1000).toFixed(1)}kg` : "무게 매트";
+  const entryL = 80, entryR = 80 + W * 0.32, livR = W - 60;
+  let x = null;
+  if (s.zone !== "none") {
+    if (s.y_cm != null) x = livR - Math.min(1, s.y_cm / 400) * (livR - entryL);          // 레이더 거리 → 가로 위치
+    else x = s.zone === "entry" ? (entryL + entryR) / 2 : (entryR + livR) / 2;
+  }
+  const bad = st === "violation";
+  $("who").classList.toggle("on", x !== null); $("whoLbl").classList.toggle("on", x !== null);
+  $("who").classList.toggle("bad", bad); $("whoLbl").classList.toggle("bad", bad);
+  if (x !== null) {
+    place($("who"), x, H / 2 - 20); place($("whoLbl"), x, H / 2 + 12);
+    $("whoLbl").textContent = `${del.company ? del.company + " 기사" : "사람"} · ${ZONE[s.zone]}${s.count > 1 ? ` ${s.count}명` : ""}`;
+  }
+
+  // 단계
+  const passed = !!d.lobby_passed_at, unlocked = !!del.invoice, done = st === "done";
+  const steps = [
+    ["공동현관 QR", passed ? `${d.lobby_passed_at.slice(0, 5)} 통과` : "로비 카메라에 택배 QR", passed],
+    ["도어락 QR", unlocked ? `${HOME.ho}호 일치, 처음 사용` : `${HOME.ho}호 도어락에 같은 QR`, unlocked],
+    ["중문 닫힘 확인", unlocked ? "확인 후 현관문 열림" : "중문이 닫혀야 열려요", unlocked],
+    [st === "violation" ? "위반" : "배송 중", st === "violation" ? del.violation : (h.dwell ? `현관에 ${h.dwell}초째` : "현관에만 두고 나가요"), done],
+    ["배송 완료", done ? "문 닫힘 + 현관 비움" : "문 닫힘 + 현관 비움", done],
+  ];
+  const nowIdx = st === "delivering" || st === "violation" ? 3 : done ? -1 : (unlocked ? 3 : passed ? 1 : 0);
+  $("stepList").innerHTML = steps.map(([t, sub, ok], i) => `<div class="stp ${ok ? "done" : ""} ${i === nowIdx ? (st === "violation" ? "now bad" : "now") : ""}">
+      <i>${i + 1}</i><div><b>${esc(t)}</b><small>${esc(sub)}</small></div></div>`).join("");
+  $("token").innerHTML = del.invoice ? `이 배송의 토큰<br><b>${esc(del.company)} · 운송장 ${esc(del.invoice)}</b>` : "아직 도어락에 쓰인 택배 QR이 없어요";
+
+  // 센서
+  const parts = h.parts || {};
+  $("devKind").textContent = h.devices === "hardware" ? "· 실제 부품" : "· 부품 없음 (테스트 패널 값)";
+  const kv = (k, v, cls) => `<div class="kv"><span>${k}${h.devices === "hardware" && !parts[cls] ? " (가상)" : ""}</span><b>${v}</b></div>`;
+  $("sensors").innerHTML = kv("레이더", `${ZONE[s.zone]}${s.count ? ` · ${s.count}명` : ""}${s.y_cm != null && s.zone !== "none" ? ` · ${(s.y_cm / 100).toFixed(1)}m` : ""}`, "radar")
+    + kv("현관문", s.door_open ? "열림" : "닫힘", "door") + kv("중문", s.inner_open ? "열림" : "닫힘", "inner")
+    + kv("무게 매트", s.weight_g >= 200 ? `${(s.weight_g / 1000).toFixed(1)}kg 놓임` : "비어 있음", "weight")
+    + kv("도어락", h.locked ? "잠김" : "열림", "relay");
+  const pct = Math.min(100, (h.dwell / h.dwell_limit) * 100);
+  $("dwellBar").style.width = pct + "%"; $("dwellBar").className = h.dwell >= h.dwell_limit ? "warn" : "";
+  $("dwellTxt").textContent = h.dwell ? `${h.dwell}초 / ${h.dwell_limit}초` : "-";
+  $("strip").innerHTML = [["레이더", ZONE[s.zone]], ["현관문", s.door_open ? "열림" : "닫힘"], ["중문", s.inner_open ? "열림" : "닫힘"],
+    ["무게 매트", s.weight_g >= 200 ? `${(s.weight_g / 1000).toFixed(1)}kg` : "비어 있음"]].map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("");
+
+  // 실시간 기록 (단지 서버에 남은 판정 사건)
+  $("log").innerHTML = d.events.length ? d.events.map((e) => `<div class="row"><time>${esc(e.time)}</time><span class="${e.level === "info" ? "" : esc(e.level)}">${esc(e.text)}</span></div>`).join("")
+    : '<p class="muted" style="margin:0">아직 기록이 없어요.</p>';
+}
+
+// ---------- 시나리오 보기 ----------
+const newEv = (d, c, kind, test) => d.events.some((e) => e.id > c.base.evId && e.kind === kind && (!test || test(e)));
+const SCENARIOS = [
+  { name: "정상 배송", done: "현관에만 두고 나갔고, 입주민에게 배송 완료가 갔어요", steps: [
+    { who: "택배기사 폰", role: "courier", what: `택배 QR을 ${HOME.dong}동 로비 카메라에 보여 주세요`, wait: "공동현관을 통과하면 자동으로 넘어가요",
+      check: (d, c) => (d.last_lobby_parcel?.id || 0) > c.base.lobbyId },
+    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 같은 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "unlock") },
+    { who: "택배기사 역할", role: "courier", what: "현관 매트 위에 택배를 내려놓으세요", where: "지금 여기: 물건을 매트 위에", wait: "무게 매트가 물건을 감지하면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "placed") },
+    { who: "택배기사 역할", role: "courier", what: "현관문 밖으로 나가서 문을 닫아 주세요", where: "지금 여기: 현관문", wait: "문이 닫히고 현관이 비면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "done") },
+    { who: "입주민 폰", role: "resident", what: "입주민 폰 ‘내 택배’에 ‘배송 완료’가 떴는지 보여 주세요" },
+  ] },
+  { name: "거실 진입 경보", done: "누가 들어왔는지는 토큰이, 어디까지 왔는지는 레이더가 알려 줬어요", steps: [
+    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 택배 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "unlock") },
+    { who: "택배기사 역할", role: "courier", what: "현관 안으로 들어와 주세요", wait: "레이더가 현관에서 사람을 감지하면 자동으로 넘어가요",
+      check: (d) => d.home.sensors?.zone === "entry" },
+    { who: "택배기사 역할", role: "courier", what: "거실 쪽으로 한 발 들어가 보세요", wait: "레이더가 거실 진입을 감지하면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "violation") },
+    { who: "입주민 폰", role: "resident", what: "입주민 폰에 경보 알림과 기사 기록(택배사·운송장)이 떴는지 보여 주세요" },
+    { who: "발표자", role: "presenter", what: "부저를 꺼 주세요", action: { label: "부저 끄기", run: () => fetch("/present/api/home/alarm-off", { method: "POST" }) },
+      wait: "부저가 꺼지면 자동으로 넘어가요", check: (d) => !d.home.buzzer },
+  ] },
+  { name: "다른 세대 도어락 거부", done: "호수가 다른 택배 QR은 진짜 서명이어도 이 집 문을 못 열어요", steps: [
+    { who: "택배기사 폰", role: "courier", what: "다른 집(예: 102동 503호) 배송의 ‘QR 받기’를 눌러 QR을 띄우세요" },
+    { who: "택배기사 폰", role: "courier", what: `그 QR을 ${HOME.ho}호 도어락에 찍어 보세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 거부하면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "rejected", (e) => e.text.includes("다른 세대")) },
+  ] },
+  { name: "문 열어 두고 가기", done: "기사가 나갔는데 문이 열려 있으면 입주민에게 바로 알려요", steps: [
+    { who: "택배기사 폰", role: "courier", what: `${HOME.ho}호 도어락에 택배 QR을 찍어 주세요`, where: `지금 여기: ${HOME.ho}호 현관문`, wait: "도어락이 열리면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "unlock") },
+    { who: "택배기사 역할", role: "courier", what: "택배를 두고, 현관문을 연 채로 밖으로 나가 주세요", wait: "10초 동안 문이 열려 있으면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "door_left_open") },
+    { who: "택배기사 역할", role: "courier", what: "이제 현관문을 닫아 주세요", wait: "문이 닫히면 자동으로 넘어가요",
+      check: (d, c) => newEv(d, c, "done") || newEv(d, c, "left") },
+  ] },
+];
+const scn = mountScenario({
+  root: $("scn"), scenarios: SCENARIOS, storeKey: "scenario:inner",
+  snapshot: (d) => ({ evId: d.events[0]?.id || 0, lobbyId: d.last_lobby_parcel?.id || 0 }),
+  timeOf: (d) => d.now.slice(0, 5),
+  onChange: ({ step }) => { $("here").textContent = step?.where || ""; $("here").classList.toggle("on", !!step?.where); },
+});
+modeSwitch($("modes"), "mode:inner", (m) => { document.body.classList.toggle("scenario", m === "scenario"); if (last) draw(last); });
+$("alarmOff").addEventListener("click", () => fetch("/present/api/home/alarm-off", { method: "POST" }));
+
+async function poll() {
+  try {
+    const d = await (await fetch("/present/api/home/state", { cache: "no-store" })).json();
+    last = d; draw(d); scn.update(d);
+  } catch (e) {
+    $("liveDot").className = "dot off"; $("clockLbl").textContent = "단지 서버 연결 끊김"; $("clock").textContent = "";
+  }
+}
+poll(); setInterval(poll, 700);
+window.addEventListener("resize", () => last && draw(last));
+</script>
+{% endblock %}

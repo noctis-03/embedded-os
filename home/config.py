@@ -1,0 +1,34 @@
+"""세대 모듈 설정. 부품 핀·기준값은 여기서만 바꾼다 (BCM 번호).
+
+시연 집: 101동 1203호 (모형 현관문 + 중문 + 현관 구역 + 거실 경계)
+"""
+from pathlib import Path
+
+from common import complex as cx
+
+DONG, HO = cx.HOME_DONG, cx.HOME_HO
+WEB_PORT = cx.HOME_PORT
+APT_URL = "https://127.0.0.1:5000"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+DB_PATH = DATA_DIR / "home.db"
+TRUSTED_KEYS_DIR = Path(__file__).resolve().parent.parent / "lobby" / "trusted_keys"
+
+# ---- 판정 기준 (기획서 판정 규칙) ----
+DWELL_WARN_SECONDS = 60          # 현관 체류가 이보다 길면 '주의'
+DOOR_LEFT_OPEN_SECONDS = 10      # 기사가 나갔는데 문이 이만큼 열려 있으면 '문 열림 방치'
+UNLOCK_TIMEOUT_SECONDS = 60      # 도어락이 열렸는데 이 시간 안에 문을 안 열면 다시 잠금
+PLACED_MIN_GRAMS = 200           # 무게 매트가 이 이상 늘면 '택배 놓임'
+RELAY_OPEN_SECONDS = 3           # 도어락 릴레이를 당기는 시간
+
+# ---- 레이더 HLK-LD2410C (거실 벽에 현관을 바라보게 설치) ----
+RADAR_PORT = "/dev/serial0"      # Pi UART (TX=GPIO14, RX=GPIO15), 115200bps
+RADAR_ENTRY_MIN_CM = 180         # 레이더에서 이보다 멀면 현관, 가까우면 거실
+
+# ---- GPIO (BCM) ----
+DOOR_REED_PIN = 5                # 현관문 리드 스위치 (닫힘 = 자석 붙음 = LOW)
+INNER_REED_PIN = 6               # 중문 리드 스위치
+DOORLOCK_RELAY_PIN = 16          # 모형 도어락 (릴레이/서보, 별도 전원 · GND 공통)
+BUZZER_PIN = 20                  # 능동 부저
+HX711_DOUT_PIN = 23              # 무게 매트 로드셀 앰프 (선택)
+HX711_SCK_PIN = 24
+HX711_GRAMS_PER_UNIT = 0.0024    # 보정값: 아는 무게를 올려 맞춘다

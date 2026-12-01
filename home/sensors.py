@@ -1,0 +1,214 @@
+"""세대 센서·출력 장치.
+
+VirtualDevices : 부품 없이 (개발 컴퓨터, 부품을 아직 안 붙인 Pi). 값은 테스트 패널이 /api/sensors 로 넣는다.
+HardwareDevices: Pi + 부품. 없는 부품은 건너뛰고 그 값만 가상으로 둔다 (부분 연결 가능).
+  - HLK-LD2410C 레이더 (UART) → 현관/거실 구역
+  - 리드 스위치 2개 (현관문·중문)
+  - 도어락 릴레이, 능동 부저
+  - 무게 매트 HX711 (선택)
+"""
+import logging
+import threading
+import time
+
+from home import config
+from home.judge import Snapshot
+
+log = logging.getLogger("home.sensors")
+
+
+class VirtualDevices:
+    real = False
+
+    def __init__(self):
+        self.snap = Snapshot()
+        self.lock = threading.Lock()
+        self.locked = True
+        self.buzzer = False
+        self.parts = {}                       # 부품 이름 → 실제 연결 여부 (가상은 모두 False)
+
+    def read(self) -> Snapshot:
+        with self.lock:
+            return Snapshot(**vars(self.snap))
+
+    def set(self, **values) -> None:
+        """테스트 패널(비상용)에서 센서 값을 바꾼다."""
+        kinds = {"door_open": bool, "inner_open": bool, "count": int, "weight_g": float,
+                 "x_cm": float, "y_cm": float}
+        with self.lock:
+            for k, v in values.items():
+                if k == "zone":
+                    self.snap.zone = v if v in ("none", "entry", "living") else "none"
+                    if v == "none":
+                        self.snap.count = 0
+                    elif self.snap.count == 0:
+                        self.snap.count = 1
+                elif k in kinds:
+                    setattr(self.snap, k, None if v is None else kinds[k](v))
+
+    def open_lock(self) -> None:
+        self.locked = False
+        threading.Timer(config.RELAY_OPEN_SECONDS, self._relock).start()
+
+    def _relock(self) -> None:
+        self.locked = True
+
+    def set_buzzer(self, on: bool) -> None:
+        self.buzzer = on
+
+    def close(self) -> None:
+        pass
+
+
+class HardwareDevices(VirtualDevices):
+    """있는 부품만 실제 값으로 바꾼다. 나머지는 VirtualDevices처럼 패널 값으로 남는다."""
+    real = True
+
+    def __init__(self):
+        super().__init__()
+        self._radar = None
+        self._door = self._inner = self._relay = self._buzzer = None
+        self._hx = None
+        try:
+            from gpiozero import Button, OutputDevice, Buzzer
+            self._door = Button(config.DOOR_REED_PIN, pull_up=True)     # 닫힘 = 눌림(LOW)
+            self._inner = Button(config.INNER_REED_PIN, pull_up=True)
+            self._relay = OutputDevice(config.DOORLOCK_RELAY_PIN, active_high=True, initial_value=False)
+            self._buzzer = Buzzer(config.BUZZER_PIN)
+            self.parts.update(door=True, inner=True, relay=True, buzzer=True)
+        except Exception as error:                                       # gpiozero 없음 · 권한 · 핀 사용 중
+            log.warning("GPIO 부품을 쓸 수 없어요: %s", error)
+        try:
+            import serial
+            self._radar = LD2410C(serial.Serial(config.RADAR_PORT, 115200, timeout=0.1))
+            self.parts["radar"] = True
+        except Exception as error:
+            log.warning("레이더(LD2410C)를 열 수 없어요: %s", error)
+        try:
+            self._hx = HX711(config.HX711_DOUT_PIN, config.HX711_SCK_PIN)
+            self.parts["weight"] = True
+        except Exception as error:
+            log.info("무게 매트(HX711) 없음: %s", error)
+
+    def read(self) -> Snapshot:
+        snap = super().read()
+        if self._door is not None:
+            snap.door_open = not self._door.is_pressed
+            snap.inner_open = not self._inner.is_pressed
+        if self._radar is not None:
+            target = self._radar.latest()
+            if target is None or not target["present"]:
+                snap.zone, snap.count = "none", 0
+            else:
+                snap.count = 1
+                snap.zone = "entry" if target["distance_cm"] >= config.RADAR_ENTRY_MIN_CM else "living"
+                snap.y_cm = target["distance_cm"]
+        if self._hx is not None:
+            grams = self._hx.grams()
+            if grams is not None:
+                snap.weight_g = grams
+        return snap
+
+    def open_lock(self) -> None:
+        super().open_lock()
+        if self._relay is not None:
+            self._relay.on()
+            threading.Timer(config.RELAY_OPEN_SECONDS, self._relay.off).start()
+
+    def set_buzzer(self, on: bool) -> None:
+        super().set_buzzer(on)
+        if self._buzzer is not None:
+            self._buzzer.beep(0.25, 0.25) if on else self._buzzer.off()
+
+    def close(self) -> None:
+        for part in (self._door, self._inner, self._relay, self._buzzer):
+            try:
+                part and part.close()
+            except Exception:
+                pass
+
+
+class LD2410C:
+    """HLK-LD2410C 기본 보고 프레임 읽기 (UART 115200bps).
+
+    F4 F3 F2 F1 | 길이(2) | 02 AA | 상태(1) 움직임거리(2) 에너지(1) 정지거리(2) 에너지(1) 감지거리(2) | 55 00 | F8 F7 F6 F5
+    상태: 0 없음, 1 움직임, 2 정지, 3 둘 다. 거리는 cm, 리틀엔디언.
+    """
+    HEAD, TAIL = b"\xf4\xf3\xf2\xf1", b"\xf8\xf7\xf6\xf5"
+
+    def __init__(self, port):
+        self.port = port
+        self.buf = b""
+        self._latest = None
+        self._at = 0.0
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _loop(self) -> None:
+        while True:
+            try:
+                self.buf += self.port.read(64)
+            except Exception:
+                time.sleep(0.5)
+                continue
+            while True:
+                start = self.buf.find(self.HEAD)
+                if start < 0:
+                    self.buf = self.buf[-3:]
+                    break
+                end = self.buf.find(self.TAIL, start)
+                if end < 0:
+                    self.buf = self.buf[start:]
+                    break
+                frame = self.buf[start:end + 4]
+                self.buf = self.buf[end + 4:]
+                parsed = self.parse(frame)
+                if parsed:
+                    self._latest, self._at = parsed, time.monotonic()
+
+    @classmethod
+    def parse(cls, frame: bytes) -> dict | None:
+        if len(frame) < 23 or not frame.startswith(cls.HEAD) or frame[6] not in (0x01, 0x02) or frame[7] != 0xAA:
+            return None
+        state = frame[8]
+        moving = int.from_bytes(frame[9:11], "little")
+        still = int.from_bytes(frame[12:14], "little")
+        distance = moving if state in (1, 3) else still
+        return {"present": state != 0, "state": state, "distance_cm": distance}
+
+    def latest(self) -> dict | None:
+        if self._latest is None or time.monotonic() - self._at > 1.0:     # 1초 넘게 소식 없으면 모름
+            return None
+        return self._latest
+
+
+class HX711:
+    """HX711 로드셀 앰프 비트뱅 읽기 (gpiozero). 켤 때 무게를 0으로 맞춘다."""
+
+    def __init__(self, dout, sck):
+        from gpiozero import DigitalInputDevice, DigitalOutputDevice
+        self.dout = DigitalInputDevice(dout)
+        self.sck = DigitalOutputDevice(sck)
+        self.offset = 0
+        samples = [v for v in (self._raw() for _ in range(5)) if v is not None]
+        if not samples:
+            raise RuntimeError("HX711 응답 없음")
+        self.offset = sum(samples) / len(samples)
+
+    def _raw(self) -> int | None:
+        deadline = time.monotonic() + 0.5
+        while self.dout.value:                       # 준비되면 LOW
+            if time.monotonic() > deadline:
+                return None
+            time.sleep(0.001)
+        value = 0
+        for _ in range(24):
+            self.sck.on(); self.sck.off()
+            value = (value << 1) | int(self.dout.value)
+        self.sck.on(); self.sck.off()                # 게인 128
+        if value & 0x800000:
+            value -= 1 << 24
+        return value
+
+    def grams(self) -> float | None:
+        raw = self._raw()
+        return None if raw is None else max(0.0, (raw - self.offset) * config.HX711_GRAMS_PER_UNIT)
