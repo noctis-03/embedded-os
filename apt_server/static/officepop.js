@@ -1,0 +1,67 @@
+// 관리사무소 알림 카드: 로비·도어락에서 판정이 날 때만 화면 오른쪽 아래에 잠깐 뜬다.
+// 문 열림 6초, 거부·경고 10초 뒤 사라진다. 카드를 누르면 고정, X로 닫기. 최대 3장.
+import { eventText, esc } from "/static/scene3d.js";
+
+const ICON = {
+  visitor: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
+  parcel: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
+  unknown: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 20h.01"></path></svg>',
+};
+const MAX = 3;
+
+export function startOfficePop({ pollMs = 1200 } = {}) {
+  const box = document.createElement("div");
+  box.className = "pops";
+  box.setAttribute("aria-live", "polite");
+  document.body.appendChild(box);
+  let lastId = null;
+
+  function close(card) {
+    clearTimeout(card._timer);
+    card.classList.add("out");
+    setTimeout(() => card.remove(), 250);
+  }
+
+  function show(e) {
+    const t = eventText(e);
+    const ok = t.cls === "ok";
+    const who = e.kind === "parcel" ? "택배" : e.kind === "visitor" ? "방문자" : "알 수 없는 QR";
+    const unit = e.unit ? ` · ${e.unit.dong}동 ${e.unit.ho}호` : "";
+    const card = document.createElement("div");
+    card.className = `pop ${ok ? "ok" : t.cls === "warn" ? "warn" : "no"}`;
+    card.setAttribute("role", "status");
+    card.innerHTML = `
+      <div class="pop-hd"><span class="pop-from">관리사무소</span><span class="pop-pin">고정됨</span>
+        <time>${esc(e.time.slice(0, 5))}</time>
+        <button type="button" class="pop-x" aria-label="알림 닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <div class="pop-bd"><span class="pop-sq ${esc(e.kind)}">${ICON[e.kind] || ICON.unknown}</span>
+        <div><b>${esc(who + unit)}</b><span class="tag ${ok ? "ok" : t.cls === "warn" ? "warn" : "no"}">${esc(ok ? t.short : t.title)}</span>
+        <small>${esc(e.lobby)}</small></div></div>
+      <a class="pop-go" href="/present/office">관리사무소에서 보기</a>`;
+    card.querySelector(".pop-x").addEventListener("click", (ev) => { ev.stopPropagation(); close(card); });
+    card.querySelector(".pop-go").addEventListener("click", (ev) => ev.stopPropagation());
+    card.addEventListener("click", () => {                      // 누르면 고정 / 다시 누르면 다시 사라지기 시작
+      const pinned = card.classList.toggle("pinned");
+      clearTimeout(card._timer);
+      if (!pinned) card._timer = setTimeout(() => close(card), 4000);
+    });
+    card._timer = setTimeout(() => close(card), ok ? 6000 : 10000);
+    box.prepend(card);
+    let cards = [...box.querySelectorAll(".pop:not(.out)")];          // 새 카드가 위, 오래된 카드가 아래
+    while (cards.length > MAX) {                                      // 넘치면 고정 안 된 오래된 것부터 닫는다
+      const old = cards.slice().reverse().find((c) => !c.classList.contains("pinned")) || cards[cards.length - 1];
+      close(old);
+      cards = cards.filter((c) => c !== old);
+    }
+  }
+
+  async function poll() {
+    try {
+      const data = await (await fetch("/api/live" + (lastId === null ? "" : `?since=${lastId}`), { cache: "no-store" })).json();
+      if (lastId !== null) data.events.forEach(show);          // 처음 열 때 지난 기록은 띄우지 않는다
+      lastId = data.last_id;
+    } catch (e) {}
+  }
+  poll();
+  setInterval(poll, pollMs);
+}

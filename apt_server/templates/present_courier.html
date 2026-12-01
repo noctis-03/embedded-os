@@ -72,6 +72,8 @@
 
 <script type="module">
 import { mountScenario, modeSwitch } from "/static/scenario.js";
+import { startOfficePop } from "/static/officepop.js";
+startOfficePop();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const REAL = {{ complex.real | tojson }};
