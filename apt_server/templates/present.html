@@ -77,9 +77,10 @@
   .lob.virtual small { color: #52525B; font-weight: 500; }
   .lob small.off { color: #B42318; }
   .go { display: flex; flex-direction: column; gap: 12px; }
-  .go a { flex: 1; min-height: 0; box-sizing: border-box; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
+  .go a, .go button { font: inherit; border: 0; text-align: left; flex: 1; min-height: 0; box-sizing: border-box; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
   .go .free { background: #12805C; }
   .go .scen { background: #2453D6; }
+  .go .inner { background: #B45309; cursor: default; }
 </style>
 {% endblock %}
 {% block body %}
@@ -143,6 +144,7 @@
       <div class="go">
         <a class="free" href="/present/office">관리사무소 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
         <a class="scen" href="/present/courier">택배사 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+        <button type="button" class="inner" id="innerDelivery">내부 택배 배달 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
       </div>
     </div>
   </div>
