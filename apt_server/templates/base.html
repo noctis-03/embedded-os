@@ -31,9 +31,9 @@
 </head>
 <body><main>
 {% if role %}
-<nav class="rolebar"><a href="/">← 역할 바꾸기</a>
+{% if role != "presenter" %}<nav class="rolebar"><a href="/">← 역할 바꾸기</a>
   <div style="display:flex; gap:6px; align-items:center">
-    <span>{{ role_names[role] }}</span></div></nav>
+    <span>{{ role_names[role] }}</span></div></nav>{% endif %}
 <script>
   // 역할 선택 화면에 '연결된 기기'로 보이도록 5초마다 신호를 보낸다
   (() => {

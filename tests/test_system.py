@@ -261,7 +261,7 @@ class SystemTest(unittest.TestCase):
                      '"dongs": ["101", "102", "103"]', "어느 집 입주민인가요?"):
             self.assertIn(path, page)
         self.assertNotIn('href="/admin"', page)              # 운영 화면은 발표자 iPad에서
-        for path in ("/home/101/1203", "/visit", "/courier", "/present/office"):
+        for path in ("/home/101/1203", "/visit", "/courier"):     # 폰 화면에만 역할 바꾸기
             self.assertIn("역할 바꾸기", self.web.get(path).get_data(as_text=True), path)
 
     def test_presence_counts_devices_by_role(self):
@@ -563,6 +563,9 @@ class SystemTest(unittest.TestCase):
         self.assertTrue(self.web.get("/present/free").headers["Location"].endswith("/present/office"))
         self.assertIn("배송 일정표", self.web.get("/present/courier").get_data(as_text=True))
         self.assertEqual(self.web.get("/present/other").status_code, 404)
+        for path in ("/present", "/present/office", "/present/courier"):     # 발표자 화면엔 역할 바꾸기 없음
+            self.assertNotIn("역할 바꾸기", self.web.get(path).get_data(as_text=True), path)
+        self.assertIn("발표자 홈", self.web.get("/present/office").get_data(as_text=True))
         self.assertIn('href="/present"', self.web.get("/?skip=1").get_data(as_text=True))
         iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"
         self.web.post("/api/hub/ping", json={"device": "a", "role": "resident", "detail": "101동 1203호"},
