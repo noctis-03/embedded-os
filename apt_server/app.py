@@ -186,6 +186,7 @@ def _event(row) -> dict:
     return {"id": row["id"], "time": (row["ts"] or "")[11:19], "lobby": row["lobby"],
             "dong": lobby.group(1) if lobby else None, "kind": row["kind"],
             "allowed": bool(row["allowed"]), "reason": row["reason"],
+            "out": (row["reason"] or "").startswith("방문 끝"),            # 방문자가 '나가기'를 누름 (입장 아님)
             "unit": {"dong": unit.group(1), "ho": unit.group(2)} if unit else None}
 
 
@@ -216,6 +217,8 @@ def live():
     rank = {"invited": 1, "opened": 2, "entered": 3}
     units: dict[tuple, dict] = {}
     for inv in invites:
+        if inv["left_at"]:                               # 나간 방문자는 세대 표시에서 뺀다
+            continue
         if inv["used_at"]:
             if not inv["used_at"].startswith(today):
                 continue
@@ -616,6 +619,8 @@ def invite_status(inv, now: dt.datetime) -> tuple[str, str]:
     """(상태 코드, 입주민에게 보일 말)"""
     if inv["revoked"]:
         return "revoked", "취소함"
+    if inv["left_at"]:
+        return "left", f"{inv['left_at'][11:16]} 나감"
     if inv["used_at"]:
         return "entered", f"{inv['used_at'][11:16]} 입장"
     if now > parse_local(inv["end"]):
@@ -1080,6 +1085,46 @@ def register_device(invite_id):
             conn.execute("UPDATE invites SET device_pub = ?, device_bound_at = ? WHERE id = ?",
                          (pub, now_text(), invite_id))
     return jsonify(ok=True)
+
+
+@app.get("/api/visitor/<invite_id>/status")
+def visitor_status(invite_id):
+    """방문자 폰이 3초마다 묻는다: 들어갔으면 QR 대신 '방문 중', 나갔으면 '방문 끝'."""
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+    if invite is None:
+        return jsonify(status="gone"), 404
+    code, label = invite_status(invite, clock.now())
+    return jsonify(status=code, label=label, entered_at=(invite["used_at"] or "")[11:16],
+                   left_at=(invite["left_at"] or "")[11:16])
+
+
+@app.post("/api/visitor/<invite_id>/leave")
+def visitor_leave(invite_id):
+    """방문자 폰의 '나가기'. 지금 화면의 QR(이 폰의 키로 서명)로 이 폰이 맞는지 확인한다."""
+    token = str((request.get_json(silent=True) or {}).get("token", ""))
+    try:
+        token_id, slot, signature = parse_visitor_token(token)
+    except TokenError as error:
+        return jsonify(ok=False, reason=error.reason), 400
+    now = clock.now()
+    with db() as conn:
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+        if invite is None or token_id != invite_id:
+            return jsonify(ok=False, reason="없는 초대"), 404
+        if not invite["device_pub"] or abs(current_slot(now.timestamp()) - slot) > SLOT_TOLERANCE \
+                or not verify_device_signature(invite["device_pub"], invite_id, slot, signature):
+            return jsonify(ok=False, reason="이 초대를 연 폰에서만 나갈 수 있어요"), 403
+        if not invite["used_at"]:
+            return jsonify(ok=False, reason="아직 공동현관으로 들어가지 않았어요"), 409
+        if not invite["left_at"]:
+            left_at = now_text()
+            conn.execute("UPDATE invites SET left_at = ? WHERE id = ?", (left_at, invite_id))
+            conn.execute("INSERT INTO access_log (ts, lobby, kind, allowed, reason, detail) VALUES (?, ?, 'visitor', 1, ?, ?)",
+                         (left_at, cx.lobby_name(invite["dong"]), "방문 끝 (나감)",
+                          f"{invite['dong']}동 {invite['ho']}호 방문"))
+        invite = conn.execute("SELECT * FROM invites WHERE id = ?", (invite_id,)).fetchone()
+    return jsonify(ok=True, left_at=invite["left_at"][11:16])
 
 
 @app.post("/api/visitor/verify")

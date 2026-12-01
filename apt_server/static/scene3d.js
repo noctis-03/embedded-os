@@ -11,6 +11,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 export function eventText(e) {
   const unit = e.unit ? `${e.unit.ho}호` : "";
   if (e.reason.startsWith("중복 사용")) return { cls: "warn", title: "중복 사용 경고", short: "중복 사용 경고" };
+  if (e.reason.startsWith("방문 끝")) return { cls: "ok", out: true, title: `방문자 나감${unit ? " · " + unit : ""}`, short: `나감${unit ? " · " + unit : ""}` };
   if (e.allowed) {
     const what = e.kind === "parcel" ? "택배" : "방문자";
     const off = e.reason.includes("오프라인") ? " (오프라인)" : "";
@@ -268,7 +269,7 @@ const rings = [];
 // 사람 모형: 허용된 택배 = 택배기사(보라), 허용된 방문자 = 방문자(주황),
 // 거부된 QR = 시스템이 누군지 확인하지 못한 사람 = 미확인 방문자(회색). 문 앞까지 왔다가 돌아간다.
 const WHO = { courier: ["택배기사", 0x6D3FD1], visitor: ["방문자", 0xC2410C], stranger: ["미확인 방문자", 0x475467] };
-function spawnWalker(b, kind, allowed = true) {
+function spawnWalker(b, kind, allowed = true, leaving = false) {
   const g = new Group();
   const who = !allowed ? "stranger" : kind === "parcel" ? "courier" : "visitor";
   const [name, color] = WHO[who];
@@ -284,6 +285,11 @@ function spawnWalker(b, kind, allowed = true) {
   const from = new Vector3(base.x + 1.4, 0, base.z + D / 2 + 6.5);
   // 거부되면 문 앞(카메라 앞)에서 멈췄다가 돌아간다
   const to = allowed ? new Vector3(base.x, 0, base.z + D / 2 - 0.4) : new Vector3(base.x + 0.4, 0, base.z + D / 2 + 2.2);
+  if (leaving) {                                    // 나가기: 문 안에서 밖으로
+    g.position.copy(to); g.lookAt(from.x, 0, from.z); scene.add(g);
+    walkers.push({ g, tag, from: to, to: from, t: 0, back: false });
+    return;
+  }
   g.position.copy(from);
   g.lookAt(to.x, 0, to.z);
   scene.add(g);
@@ -317,6 +323,11 @@ function showEvent(e, text) {
   b.bubble.element.style.opacity = "1";
   b.bubbleUntil = now + 4500;
   if (text.cls === "warn") return;
+  if (text.out) {                                  // 방문자가 '나가기': 문이 열리고 방문자가 걸어 나온다
+    b.doorOpenUntil = now + 3200;
+    spawnWalker(b, "visitor", true, true);
+    return;
+  }
   b.flashUntil = now + 2500;
   b.flashColor = e.allowed ? 0x15803D : 0xB42318;
   if (e.allowed) {

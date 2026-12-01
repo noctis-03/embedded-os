@@ -102,6 +102,30 @@ class SystemTest(unittest.TestCase):
         allowed, _, reason, _ = self.decide(phone.token(invite_id))
         self.assertEqual((allowed, reason), (False, "이미 사용된 초대"))
 
+    def test_visitor_inside_then_leaves(self):
+        invite_id, phone = self.new_invite(), FakePhone()
+        self.register(invite_id, phone)
+        status = lambda: self.web.get(f"/api/visitor/{invite_id}/status").get_json()
+        leave = lambda p: self.web.post(f"/api/visitor/{invite_id}/leave", json={"token": p.token(invite_id)})
+        self.assertEqual(status()["status"], "opened")
+        self.assertEqual(leave(phone).status_code, 409)                  # 아직 안 들어감
+        self.assertTrue(self.decide(phone.token(invite_id))[0])
+        self.assertEqual(status()["status"], "entered")                  # 방문 중
+        self.assertEqual(leave(FakePhone()).status_code, 403)            # 다른 폰은 못 내보낸다
+        self.assertEqual(self.web.post(f"/api/visitor/{invite_id}/leave", json={"token": "x"}).status_code, 400)
+        self.assertTrue(leave(phone).get_json()["ok"])
+        self.assertTrue(leave(phone).get_json()["ok"])                   # 두 번 눌러도 기록은 한 번
+        s = status()
+        self.assertEqual(s["status"], "left")
+        self.assertTrue(s["label"].endswith("나감"))
+        events = self.web.get("/api/live").get_json()["events"]
+        outs = [e for e in events if e["out"]]
+        self.assertEqual(len(outs), 1)
+        self.assertEqual((outs[0]["kind"], outs[0]["unit"]), ("visitor", {"dong": "101", "ho": "1203"}))
+        self.assertNotIn(("101", "1203"), [(u["dong"], u["ho"]) for u in self.web.get("/api/live").get_json()["units"]])
+        self.assertEqual(self.decide(phone.token(invite_id))[2], "이미 사용된 초대")   # 나간 뒤 다시 들어오기 불가
+        self.assertEqual(self.web.get("/api/visitor/nope/status").status_code, 404)
+
     def test_link_forwarded_to_other_phone_is_blocked(self):
         invite_id = self.new_invite()
         self.register(invite_id, FakePhone())

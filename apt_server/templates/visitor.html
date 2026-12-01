@@ -15,10 +15,30 @@
   .left span b { color: var(--accent-ink); }
   #status.no { color: var(--no); font-weight: 700; }
   details summary { font-size: 13px; color: var(--text-3); cursor: pointer; }
+  /* 들어간 뒤: QR 대신 '방문 중' / 나간 뒤: '방문 끝' */
+  .visit { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 26px 18px 22px; text-align: center; }
+  .visit[hidden] { display: none; }
+  .visit .badge { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; border-radius: var(--r); padding: 6px 12px;
+                  background: var(--accent-bg); color: var(--accent-ink); }
+  .visit .badge::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .visit.done .badge { background: var(--sunken); color: var(--text-2); } .visit.done .badge::before { background: #AAB1BC; }
+  .visit h1 { font-size: 24px; margin: 0; }
+  .visit p { margin: 0; font-size: 15px; color: var(--text-2); }
+  .visit .btn { width: 100%; min-height: 54px; font-size: 17px; margin-top: 8px; }
+  .visit .btn.sure { background: var(--no); border-color: var(--no); }
+  .visit .btn[hidden] { display: none; }
+  .visit .hint { font-size: 13px; line-height: 1.5; color: var(--text-3); }
 </style>
 <section class="pass" style="padding:0">
   <div class="hd"><b>{{ invite.dong }}</b><div><b>동 {{ invite.ho }}호 방문</b><small>{{ (invite.guest | honor ~ " · ") if invite.guest else "" }}{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] if invite.start[:10] == invite.end[:10] else invite.end[5:].replace("T", " ").replace("-", "/") }}</small></div></div>
-  <div class="bd">
+  <div class="visit" id="visitPart" hidden>
+    <span class="badge" id="vBadge">방문 중</span>
+    <h1 id="vTitle">{{ invite.dong }}동 {{ invite.ho }}호에 방문 중이에요</h1>
+    <p id="vWhen"></p>
+    <button type="button" class="btn primary" id="leave">나가기</button>
+    <p class="hint" id="vHint">나갈 때 눌러 주세요. 입주민에게 나갔다고 알려요. 이 초대로는 다시 들어올 수 없어요.</p>
+  </div>
+  <div class="bd" id="qrPart">
     <h1>로비 카메라에 이 화면을 보여 주세요</h1>
     <p id="status" class="muted" style="margin:0">준비 중…</p>
     <img id="qr" alt="방문 QR" width="250" height="250" style="display:none">
@@ -95,6 +115,14 @@ async function syncClock() {
   } catch (e) {}
 }
 
+// 지금 시각의 출입 QR 문자열 (나가기 때 이 폰이 맞다는 증명으로도 쓴다)
+async function makeToken(pair) {
+  const slot = Math.floor((Date.now() + skew) / 1000 / SLOT);
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey,
+                                             new TextEncoder().encode(`${INVITE_ID}|${slot}`));
+  return `V1.${INVITE_ID}.${slot}.${b64u(signature)}`;
+}
+
 async function tick(pair) {
   const now = (Date.now() + skew) / 1000;
   const slot = Math.floor(now / SLOT);
@@ -128,14 +156,61 @@ async function tick(pair) {
     setInterval(syncClock, 20000);
     await tick(pair);
     const ticker = setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
-    // 전체 초기화로 이 초대가 지워지면 QR을 거두고 목록·키에서도 지운다
-    const watch = setInterval(async () => {
+
+    // 공동현관을 지나면 QR 대신 '방문 중' + 나가기, 나가면 '방문 끝'
+    let phase = "qr";
+    function showVisit(s) {
+      if (phase === "qr") { clearInterval(ticker); showingToken = null; }
+      $("qrPart").hidden = true; $("qrPart").style.display = "none"; $("visitPart").hidden = false;
+      if (s.status === "left") {
+        phase = "left";
+        $("visitPart").classList.add("done");
+        $("vBadge").textContent = "방문 끝";
+        $("vTitle").textContent = "방문을 마쳤어요";
+        $("vWhen").textContent = `${s.entered_at} 들어옴 · ${s.left_at} 나감`;
+        $("leave").hidden = true; $("leave").style.display = "none";
+        $("vHint").textContent = "이 초대는 끝났어요. 다시 방문하려면 입주민에게 새 초대를 받아 주세요.";
+      } else {
+        phase = "entered";
+        $("vWhen").textContent = `${s.entered_at} 공동현관으로 들어왔어요`;
+      }
+    }
+    // 나가기: 실수로 누르지 않게 한 번 더 눌러야 나간다. 지금 QR(이 폰의 키 서명)로 이 폰이 맞는지 서버가 확인
+    let sureTimer = null;
+    $("leave").addEventListener("click", async () => {
+      const b = $("leave");
+      if (!b.classList.contains("sure")) {
+        b.classList.add("sure"); b.textContent = "한 번 더 누르면 나가요";
+        sureTimer = setTimeout(() => { b.classList.remove("sure"); b.textContent = "나가기"; }, 3000);
+        return;
+      }
+      clearTimeout(sureTimer); b.disabled = true; b.textContent = "나가는 중…";
       try {
-        const res = await fetch("/api/visit/known", { method: "POST", cache: "no-store",
-          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [INVITE_ID] }) });
-        if (!res.ok || (await res.json()).ids.includes(INVITE_ID)) return;
-      } catch (e) { return; }
+        const res = await fetch(`/api/visitor/${INVITE_ID}/leave`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: await makeToken(pair) }) });
+        const body = await res.json();
+        if (!body.ok) throw new Error(body.reason || "나가지 못했어요");
+        await checkStatus();
+      } catch (e) {
+        b.disabled = false; b.classList.remove("sure"); b.textContent = "나가기";
+        $("vHint").textContent = e.message;
+      }
+    });
+
+    // 3초마다 이 초대의 상태를 본다. 전체 초기화로 지워졌으면 QR을 거두고 목록·키에서도 지운다
+    async function checkStatus() {
+      let res;
+      try { res = await fetch(`/api/visitor/${INVITE_ID}/status`, { cache: "no-store" }); } catch (e) { return; }
+      if (res.status === 404) return gone();
+      if (!res.ok) return;
+      const s = await res.json();
+      if (s.status === "entered" || s.status === "left") showVisit(s);
+    }
+    const watch = setInterval(checkStatus, 3000);
+    checkStatus();
+    async function gone() {
       clearInterval(ticker); clearInterval(watch); showingToken = null;
+      $("qrPart").hidden = false; $("qrPart").style.display = ""; $("visitPart").hidden = true;
       $("qr").style.display = "none"; $("qr").removeAttribute("src");
       $("token").textContent = ""; $("timer").textContent = ""; $("bar").style.width = "0";
       $("status").textContent = "초기화된 초대예요. 입주민에게 새 초대를 받아 주세요.";
@@ -144,7 +219,7 @@ async function tick(pair) {
         localStorage.setItem("myInvites", JSON.stringify(JSON.parse(localStorage.getItem("myInvites") || "[]").filter((it) => it.id !== INVITE_ID)));
         const db = await openDb(); await idb(db, "readwrite", (s) => s.delete(INVITE_ID));
       } catch (e) {}
-    }, 3000);
+    }
   } catch (e) {
     $("status").textContent = AS_STRANGER ? `들어갈 수 없어요 · ${e.message}` : e.message;
     document.querySelector(".left").style.display = "none";          // QR이 없으니 남은 시간 막대도 감춘다

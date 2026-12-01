@@ -32,7 +32,7 @@
   <h2>보낸 초대</h2>
   {% for inv in invites %}
   {% set code, label = inv.status %}
-  <div class="inv {{ 'dim' if code in ('expired', 'revoked', 'entered') }}" data-id="{{ inv.id }}" data-status="{{ code }}">
+  <div class="inv {{ 'dim' if code in ('expired', 'revoked', 'left') }}" data-id="{{ inv.id }}" data-status="{{ code }}">
     <div class="grow">
       <b>{{ inv.guest or "방문자" }}</b>
       <small>{{ inv.start[5:].replace("T", " ").replace("-", "/") }}–{{ inv.end[11:] if inv.start[:10] == inv.end[:10] else inv.end[5:].replace("T", " ").replace("-", "/") }}</small>
@@ -132,6 +132,7 @@
           const nm = it.guest.startsWith("방문자") ? it.guest : `${it.guest}님`;   // 기기 이름에는 '님'을 안 붙인다
           if (it.status === "entered") notify(`${nm}이 공동현관으로 들어왔어요`);
           else if (it.status === "opened") notify(`${nm}이 초대 링크를 열었어요`);
+          else if (it.status === "left") notify(`${nm}이 방문을 마치고 나갔어요`);
         }
         changed = true;
       }

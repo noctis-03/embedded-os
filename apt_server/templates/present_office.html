@@ -195,7 +195,7 @@ let overview = { invites: [], parcels: [] };
 async function refreshOffice() {
   try {
     overview = await (await fetch("/api/office/overview", { cache: "no-store" })).json();
-    const tagOf = { opened: "info", entered: "ok", revoked: "no" };
+    const tagOf = { opened: "info", entered: "ok", revoked: "no", left: "" };
     $("invites").innerHTML = overview.invites.length ? overview.invites.map((i) => `<div class="item"><div class="grow">
         <b>${esc(i.dong)}동 ${esc(i.ho)}호 · ${esc(i.guest)}</b><small>${esc(i.window)}</small></div>
         <span class="tag ${tagOf[i.status] || ""}" style="${i.status === "opened" ? "background:var(--resident-bg);color:var(--resident-ink)" : ""}">${esc(i.label)}</span></div>`).join("")
@@ -256,7 +256,7 @@ const SCENARIOS = [
     { who: "방문자 폰 1", role: "visitor", what: "방문자 폰 1의 ‘받은 초대’에 뜬 초대를 열어 주세요 (입주민 폰의 초대 QR을 찍어도 돼요)", wait: "방문자 폰에 초대가 열리면 자동으로 넘어가요",
       check: (d, c) => d.invites.some((i) => (!c.focus.invite || i.id === c.focus.invite) && (i.status === "opened" || i.status === "entered")) },
     { who: "방문자 폰 1", role: "visitor", what: `방문자 폰 1의 출입 QR을 ${REAL}동 로비 카메라에 보여 주세요`, where: `지금 여기: ${REAL}동 로비 카메라`,
-      wait: "로비가 QR을 읽으면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && e.allowed) },
+      wait: "로비가 QR을 읽으면 자동으로 넘어가요", check: (d, c) => newEvents(d, c.base).some((e) => e.kind === "visitor" && e.allowed && !e.out) },
     { who: "입주민 폰", role: "resident", what: "입주민 폰에 ‘들어왔어요’ 알림이 떴는지 보여 주세요" },
   ] },
   { name: "캡처한 QR 막기", done: "캡처해 둔 방문자 QR은 1분 안에 쓸모없어졌어요", steps: [
