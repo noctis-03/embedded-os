@@ -33,9 +33,12 @@
   .strip div { background: #fff; border-radius: var(--r); padding: 8px 12px; }
   .strip small { display: block; font-size: 12px; color: var(--text-2); }
   .strip b { font-size: 15px; }
-  .plan { flex: 1; position: relative; background: #fff; border-radius: var(--r-lg); overflow: hidden; min-height: 320px; }
+  .plan { flex: 1; position: relative; background: #E6E8EB; border-radius: var(--r-lg); overflow: hidden; min-height: 320px; }
   .plan .cap { position: absolute; left: 18px; top: 14px; font-size: 13px; color: var(--text-2); z-index: 1; }
-  .plan svg.iso { position: absolute; inset: 34px 10px 10px; width: calc(100% - 20px); height: calc(100% - 44px); }
+  .plan .iso { position: absolute; inset: 0; }
+  .plan .iso canvas { display: block; }
+  .plan .nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--text-2); }
+  .plan .nogl.on { display: flex; }
   .iso text { font-family: inherit; }
   .iso .lbl { font-size: 15px; font-weight: 700; }
   .iso .sm { font-size: 12px; font-weight: 600; }
@@ -97,7 +100,8 @@
     <div class="strip" id="strip"></div>
     <section class="plan" id="plan" aria-label="위에서 본 {{ home.ho }}호">
       <div class="cap">{{ home.ho }}호 현관과 거실 · 카메라 없이 레이더와 문 센서만 써요</div>
-      <svg class="iso" id="iso" role="img" aria-label="비스듬히 위에서 본 현관과 거실"></svg>
+      <div class="iso" id="iso" role="img" aria-label="비스듬히 위에서 본 현관과 거실 (3D, 끌어서 돌려 볼 수 있어요)"></div>
+      <div class="nogl" id="nogl">이 브라우저는 3D(WebGL)를 지원하지 않아요.</div>
       <div class="p here" id="here"></div>
       <div class="offline" id="offline">세대 모듈(:8200)에 연결할 수 없어요.<br>run.py로 함께 켜졌는지 확인해 주세요.</div>
     </section>
@@ -121,6 +125,7 @@
 <script type="module">
 import { mountScenario, modeSwitch } from "/static/scenario.js";
 import { startOfficePop } from "/static/officepop.js";
+import { createHome3D } from "/static/home3d.js";
 startOfficePop({ cx: {{ complex | tojson }} });
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -128,121 +133,9 @@ const HOME = {{ home | tojson }};
 const ZONE = { none: "사람 없음", entry: "현관", living: "거실 쪽" };
 let last = null;
 
-// ---------- 비스듬히 위에서 본 집 (기획서 그림 2를 따라 그림) ----------
-// 방 좌표는 cm: x = 현관(0~230) → 거실(230~560), y = 안쪽 벽(0) → 현관문 벽(300), z = 높이
-const R = { W: 560, D: 300, E: 230, H: 220, LOW: 36, T: 12, DOOR: [70, 170] };
-const C30 = Math.cos(Math.PI / 6);
-const iso = (x, y, z = 0) => [(x - y) * C30, (x + y) * 0.5 - z];
-const pts = (list) => list.map((q) => iso(...q).map((v) => v.toFixed(1)).join(",")).join(" ");
-const poly = (list, fill, extra = "") => `<polygon points="${pts(list)}" fill="${fill}" ${extra}/>`;
-// 상자: 보이는 세 면(위, 앞(y+), 오른쪽(x+))
-function box(x, y, z, w, d, h, top, front, side, extra = "") {
-  return poly([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], top, extra)
-    + poly([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], front, extra)
-    + poly([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], side, extra);
-}
-const tw = (t, fs) => [...t].reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 1 : 0.58), 0) * fs;
-// 말풍선 이름표: 점(x,y,z)에서 (dx,dy) 떨어진 곳에
-function tag(at, text, { dx = 0, dy = -40, color = "var(--text)", bg = "#fff", ink = null, line = true, fs = 21 } = {}) {
-  const [px, py] = iso(...at), w = tw(text, fs) + 22, h = fs + 16, bx = px + dx - w / 2, by = py + dy - h / 2;
-  return (line ? `<line x1="${px}" y1="${py}" x2="${px + dx}" y2="${py + dy}" stroke="${color}" stroke-width="1.5"/><circle cx="${px}" cy="${py}" r="4" fill="${color}"/>` : "")
-    + `<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="6" fill="${bg}" stroke="${color}" stroke-width="2"/>`
-    + `<text x="${px + dx}" y="${py + dy + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${ink || color}">${esc(text)}</text>`;
-}
-function floorText(x, y, text, fs, fill, weight = 700) {
-  const [px, py] = iso(x, y);
-  return `<text x="${px}" y="${py}" font-size="${fs}" font-weight="${weight}" fill="${fill}" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke">${esc(text)}</text>`;
-}
-let personTag = "";
-function person(x, y, color, label, bad) {
-  const [px, py] = iso(x, y);
-  const body = `<g><ellipse cx="${px}" cy="${py}" rx="28" ry="13" fill="rgba(23,32,51,.18)"/>
-    <rect x="${px - 16}" y="${py - 92}" width="32" height="88" rx="16" fill="${color}"/>
-    <circle cx="${px}" cy="${py - 112}" r="18" fill="${color}"/>
-    ${bad ? `<circle cx="${px}" cy="${py - 60}" r="70" fill="none" stroke="var(--no)" stroke-width="4" class="ring"/>` : ""}</g>`;
-  personTag = tag([x, y, 150], label, { dy: -36, line: false, color, bg: color, ink: "#fff" });
-  return [body];
-}
-// 레이더 거리(cm) → 방 안 x 위치 (RADAR_ENTRY_MIN_CM 180cm 경계 = 중문)
-function radarX(s) {
-  if (s.y_cm == null) return s.zone === "entry" ? 100 : 400;
-  const y = s.y_cm;
-  return y >= 180 ? Math.max(40, R.E - 40 - (y - 180) / 220 * 150) : Math.min(R.W - 50, R.W - 50 - y / 180 * (R.W - 50 - R.E - 40));
-}
-let isoKey = "";
-function drawIso(s, st, del, h) {
-  const bad = st === "violation", placed = s.weight_g >= 200;
-  const key = JSON.stringify([s, st, del.company, h.buzzer]); personTag = "";
-  if (key === isoKey) return; isoKey = key;
-  const { W, D, E, H, LOW, T, DOOR } = R, out = [], tags = [];
-  // 1) 복도 바닥
-  out.push(poly([[-40, D + T, 0], [360, D + T, 0], [360, D + 130, 0], [-40, D + 130, 0]], "#DADDE2"));
-  out.push(floorText(250, D + 95, "공용 복도", 22, "#7C8696", 600));
-  // 2) 방 바닥: 현관(허용) · 거실(금지)
-  out.push(poly([[0, 0, 0], [E, 0, 0], [E, D, 0], [0, D, 0]], "#DDF3E6"));
-  out.push(poly([[6, 6, 0], [E - 6, 6, 0], [E - 6, D - 6, 0], [6, D - 6, 0]], "none", `stroke="var(--ok)" stroke-width="2.5" stroke-dasharray="10 7"`));
-  out.push(poly([[E, 0, 0], [W, 0, 0], [W, D, 0], [E, D, 0]], bad ? "#FBE3E1" : "#F4F5F7"));
-  // 3) 안쪽 벽 두 면 + 윗면 + 끝면
-  out.push(poly([[0, 0, 0], [0, D, 0], [0, D, H], [0, 0, H]], "#E7E9ED"));
-  out.push(poly([[0, 0, 0], [W, 0, 0], [W, 0, H], [0, 0, H]], "#EEF0F3"));
-  out.push(poly([[-T, -T, H], [W + T, -T, H], [W + T, 0, H], [0, 0, H], [0, D, H], [-T, D, H]], "#FFFFFF", `stroke="#CBD0D8" stroke-width="1"`));
-  out.push(poly([[-T, D, 0], [0, D, 0], [0, D, H], [-T, D, H]], "#C3C9D2"));
-  out.push(poly([[W + T, -T, 0], [W + T, 0, 0], [W + T, 0, H], [W + T, -T, H]], "#C3C9D2"));
-  // 4) 부저 (현관 쪽 안쪽 벽)
-  out.push(box(120, 0, 160, 26, 8, 22, "#E36A5E", h.buzzer ? "#B42318" : "#C9564B", "#9E2A1F"));
-  if (h.buzzer) { const [bx, by] = iso(133, 8, 171); out.push(`<circle cx="${bx}" cy="${by}" r="34" fill="none" stroke="var(--no)" stroke-width="4" class="ring"/>`); }
-  tags.push(tag([133, 4, 184], h.buzzer ? "부저 울림" : "부저", { dx: -70, dy: -50, color: h.buzzer ? "var(--no)" : "#7C8696", bg: h.buzzer ? "var(--no)" : "#fff", ink: h.buzzer ? "#fff" : null }));
-  // 5) 레이더 (거실 안쪽 벽) + 감지 부채꼴
-  out.push(poly([[470, 8, 0], [E + 8, D - 8, 0], [W - 8, D - 8, 0], [W - 8, 110, 0]], s.zone === "living" ? "rgba(180,35,24,.10)" : "rgba(36,83,214,.07)"));
-  out.push(box(456, 0, 150, 30, 8, 26, "#3A4356", "#172033", "#0E1422"));
-  { const [rx, ry] = iso(471, 8, 163); out.push(`<circle cx="${rx}" cy="${ry}" r="4" fill="${s.zone === "none" ? "#7C8696" : "#4ADE80"}"/>`); }
-  tags.push(tag([471, 4, 178], "레이더 LD2410C", { dx: -30, dy: -56, color: "#5B6474" }));
-  // 6) 현관 안: 무게 매트 · 택배 · (현관에 있는) 기사
-  out.push(poly([[30, 30, 1], [150, 30, 1], [150, 130, 1], [30, 130, 1]], placed ? "#EAD9C6" : "#F3EADF", `stroke="var(--inner)" stroke-width="2.5" stroke-dasharray="8 6"`));
-  tags.push(tag([30, 80, 0], placed ? `택배 ${(s.weight_g / 1000).toFixed(1)}kg` : "무게 매트", { dx: -120, dy: -40, color: "var(--inner)" }));
-  if (placed) out.push(box(62, 55, 0, 56, 46, 42, "#D9B48A", "#C29467", "#A97C52"));
-  const who = del.company ? `${del.company} 기사` : "사람";
-  const x = s.zone === "none" ? null : radarX(s);
-  const courierColor = bad ? "var(--no)" : "var(--courier)";
-  const zoneTxt = (z) => `${who} · ${z}${s.count > 1 ? ` ${s.count}명` : ""}`;
-  if (x !== null && x < E) out.push(...person(x, 175, courierColor, zoneTxt("현관"), false)); // 사람과 이름표
-  // 7) 중문 (유리 칸막이) + 여닫는 문짝
-  const glass = (y0, y1) => poly([[E, y0, 0], [E, y1, 0], [E, y1, 210], [E, y0, 210]], "rgba(15,118,110,.16)", `stroke="#5E9C95" stroke-width="2"`);
-  out.push(glass(0, 100), glass(200, D));
-  const th = s.inner_open ? 1.2 : 0, ex = E + Math.sin(th) * 100, ey = 100 + Math.cos(th) * 100;
-  out.push(poly([[E, 100, 0], [ex, ey, 0], [ex, ey, 210], [E, 100, 210]], s.inner_open ? "rgba(180,35,24,.22)" : "rgba(15,118,110,.22)", `stroke="${s.inner_open ? "var(--no)" : "#5E9C95"}" stroke-width="3"`));
-  tags.push(tag([E, 20, 210], s.inner_open ? "중문 열림" : "중문 닫힘", { dx: 40, dy: -40, color: s.inner_open ? "var(--no)" : "#0F766E", bg: s.inner_open ? "var(--no)" : "#fff", ink: s.inner_open ? "#fff" : null }));
-  // 8) 거실 가구 + (거실에 있는) 기사
-  out.push(box(270, 0, 0, 150, 24, 78, "#AEB9CF", "#94A1BB", "#7F8DA9"));
-  out.push(box(270, 24, 0, 150, 56, 38, "#B8C2D6", "#9EAAC2", "#8996B0"));
-  out.push(box(300, 112, 0, 90, 46, 32, "#D3D8E0", "#BCC3CE", "#A9B1BE"));
-  if (x !== null && x >= E) out.push(...person(x, 220, courierColor, zoneTxt("거실"), bad));
-  // 9) 앞쪽 낮은 벽 (문 자리 비움) + 현관문
-  out.push(box(-T, D, 0, DOOR[0] + T, T, LOW, "#FFFFFF", "#D3D8DF", "#C3C9D2"));
-  out.push(box(DOOR[1], D, 0, W + T - DOOR[1], T, LOW, "#FFFFFF", "#D3D8DF", "#C3C9D2"));
-  out.push(box(W, -T, 0, T, D + T, LOW, "#FFFFFF", "#D3D8DF", "#C3C9D2"));
-  // 문틀
-  out.push(box(DOOR[0] - 8, D, 0, 8, T, 214, "#3A4356", "#2A3242", "#1E2533"));
-  out.push(box(DOOR[1], D, 0, 8, T, 214, "#3A4356", "#2A3242", "#1E2533"));
-  out.push(box(DOOR[0] - 8, D, 206, DOOR[1] - DOOR[0] + 16, T, 8, "#3A4356", "#2A3242", "#1E2533"));
-  // 문짝: 경첩(왼쪽)에서 복도 쪽으로 열림
-  const dth = s.door_open ? 1.15 : 0, dl = DOOR[1] - DOOR[0], hx = DOOR[0], hy = D + T;
-  const fx = hx + Math.cos(dth) * dl, fy = hy + Math.sin(dth) * dl;
-  out.push(poly([[hx, hy, 0], [fx, fy, 0], [fx, fy, 206], [hx, hy, 206]], s.door_open ? "rgba(139,94,52,.35)" : "rgba(247,248,250,.92)", `stroke="${s.door_open ? "var(--inner)" : "#172033"}" stroke-width="3"`));
-  { const lx = hx + Math.cos(dth) * (dl - 14), ly = hy + Math.sin(dth) * (dl - 14), [px, py] = iso(lx, ly, 105);
-    out.push(`<rect x="${px - 6}" y="${py - 14}" width="12" height="26" rx="3" fill="${h.locked === false ? "#4ADE80" : "#1E2533"}" stroke="#fff" stroke-width="1.5"/>`); }
-  tags.push(tag([fx, fy, 180], s.door_open ? "현관문 열림" : "현관문 닫힘", { dx: -30, dy: 150, color: s.door_open ? "var(--inner)" : "var(--text)", bg: s.door_open ? "var(--inner)" : "#fff", ink: s.door_open ? "#fff" : null }));
-  // 복도에 있는 기사 (문 열고 나가는 중)
-  if (x === null && s.door_open && (st === "delivering" || st === "violation")) out.push(...person(220, D + 80, courierColor, `${who} · 복도`, false));
-  // 10) 바닥 글자
-  const lbl = (x, y, big, small, c1, c2) => { const [px, py] = iso(x, y);
-    return `<text x="${px}" y="${py}" text-anchor="middle" stroke="#fff" stroke-width="6" paint-order="stroke"><tspan font-size="34" font-weight="700" fill="${c1}">${big}</tspan><tspan x="${px}" dy="30" font-size="21" font-weight="600" fill="${c2}">${small}</tspan></text>`; };
-  tags.unshift(lbl(130, 190, "현관", "배송 허용 구역", "#15803D", "#15803D"));
-  tags.unshift(lbl(470, 170, "거실", bad ? "들어왔어요 · 경보" : "배송 금지 구역", bad ? "#B42318" : "#5B6474", "#B42318"));
-  const svg = $("iso");
-  svg.setAttribute("viewBox", "-400 -240 900 690");
-  svg.innerHTML = out.join("") + tags.join("") + personTag;
-}
+// ---------- 3D 집 (static/home3d.js, 계획서 그림 2의 배치) ----------
+const home3d = createHome3D($("iso"));
+if (!home3d) $("nogl").classList.add("on");
 
 function draw(d) {
   const h = d.home, s = h.sensors || {}, st = h.state;
@@ -266,7 +159,7 @@ function draw(d) {
   }
   $("alarmOff").style.display = h.buzzer ? "" : "none";
 
-  drawIso(s, st, del, h);
+  home3d?.update(s, st, del, h);
 
   // 단계
   const passed = !!d.lobby_passed_at, unlocked = !!del.invoice, done = st === "done";

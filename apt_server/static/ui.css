@@ -194,7 +194,18 @@ body.phone { --bg: #EEF0F2; --r-lg: 12px; --r: 8px; }
 .unit3d { background: var(--resident); color: #fff; border-radius: var(--r-sm); padding: 3px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* 3D 사람 모형 이름표: 역할 색 (거부된 QR = 미확인 방문자, 회색) */
 .who3d { font-size: 11px; font-weight: 700; color: #fff; border-radius: var(--r-sm); padding: 2px 6px; white-space: nowrap; box-shadow: 0 2px 6px rgba(23,32,51,.22); }
-.who3d.who-courier { background: var(--courier); } .who3d.who-visitor { background: var(--visitor); } .who3d.who-stranger { background: var(--stranger); }
+.who3d.who-courier { background: var(--courier); } .who3d.who-bad { background: var(--no); } .who3d.who-visitor { background: var(--visitor); } .who3d.who-stranger { background: var(--stranger); }
+/* 실내 배송 3D (static/home3d.js) 이름표 */
+.h3tag { background: #fff; border: 2px solid var(--text); color: var(--text); border-radius: var(--r); padding: 4px 9px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 10px rgba(23,32,51,.14); }
+.h3tag.muted { border-color: #AAB1BC; color: var(--text-2); }
+.h3tag.office { border-color: var(--office); color: var(--office-ink); }
+.h3tag.inner { border-color: var(--inner); color: var(--inner-ink); }
+.h3tag.fill.no { background: var(--no); border-color: var(--no); color: #fff; }
+.h3tag.fill.inner { background: var(--inner); border-color: var(--inner); color: #fff; }
+.h3zone { text-align: center; line-height: 1.15; text-shadow: 0 0 4px #fff, 0 0 4px #fff, 0 0 8px #fff; pointer-events: none; }
+.h3zone b { display: block; font-size: 28px; color: var(--text-2); } .h3zone small { font-size: 16px; font-weight: 700; color: var(--no); }
+.h3zone.ok b, .h3zone.ok small { color: var(--ok); } .h3zone.no b { color: var(--no); }
+.h3floor { font-size: 18px; font-weight: 600; color: #7C8696; text-shadow: 0 0 4px #fff, 0 0 4px #fff; }
 .bubble3d { background: #fff; border-radius: var(--r); padding: 6px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px rgba(23,32,51,.18); transition: opacity .4s; }
 .bubble3d.ok { color: var(--ok-ink); border: 2px solid var(--ok); }
 .bubble3d.no { color: var(--no); border: 2px solid var(--no); }
