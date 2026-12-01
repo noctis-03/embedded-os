@@ -162,7 +162,15 @@ async function tick(pair) {
     function showVisit(s) {
       if (phase === "qr") { clearInterval(ticker); showingToken = null; }
       $("qrPart").hidden = true; $("qrPart").style.display = "none"; $("visitPart").hidden = false;
-      if (s.status === "left") {
+      if (s.status === "expired" || s.status === "revoked") {      // 더 이상 쓸 수 없는 초대
+        phase = s.status;
+        $("visitPart").classList.add("done");
+        $("vBadge").textContent = s.status === "expired" ? "기간 지남" : "취소된 초대";
+        $("vTitle").textContent = s.status === "expired" ? "방문 시간이 지난 초대예요" : "입주민이 취소한 초대예요";
+        $("vWhen").textContent = "이 초대로는 들어갈 수 없어요";
+        $("leave").hidden = true; $("leave").style.display = "none";
+        $("vHint").textContent = "다시 방문하려면 입주민에게 새 초대를 받아 주세요.";
+      } else if (s.status === "left") {
         phase = "left";
         $("visitPart").classList.add("done");
         $("vBadge").textContent = "방문 끝";
@@ -204,7 +212,7 @@ async function tick(pair) {
       if (res.status === 404) return gone();
       if (!res.ok) return;
       const s = await res.json();
-      if (s.status === "entered" || s.status === "left") showVisit(s);
+      if (["entered", "left", "expired", "revoked"].includes(s.status)) showVisit(s);
     }
     const watch = setInterval(checkStatus, 3000);
     checkStatus();

@@ -118,6 +118,8 @@ class SystemTest(unittest.TestCase):
         s = status()
         self.assertEqual(s["status"], "left")
         self.assertTrue(s["label"].endswith("나감"))
+        known = self.web.post("/api/visit/known", json={"ids": [invite_id]}).get_json()["status"]
+        self.assertEqual(known[invite_id]["code"], "left")               # 받은 초대 목록에 '방문 끝'으로
         events = self.web.get("/api/live").get_json()["events"]
         outs = [e for e in events if e["out"]]
         self.assertEqual(len(outs), 1)

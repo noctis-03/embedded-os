@@ -854,10 +854,13 @@ def known_invites():
     ids = (request.get_json(silent=True) or {}).get("ids") or []
     ids = [str(i) for i in ids if isinstance(i, str)][:50]
     if not ids:
-        return jsonify(ids=[])
+        return jsonify(ids=[], status={})
     with db() as conn:
-        rows = conn.execute(f"SELECT id FROM invites WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
-    return jsonify(ids=[r["id"] for r in rows])
+        rows = conn.execute(f"SELECT * FROM invites WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    now = clock.now()
+    # 상태도 함께: 더 이상 쓸 수 없는 초대(방문 끝·기간 지남·취소)는 목록에서 흐리게 보여 준다
+    status = {r["id"]: dict(zip(("code", "label"), invite_status(r, now))) for r in rows}
+    return jsonify(ids=[r["id"] for r in rows], status=status)
 
 
 # ---------------- 미확인 방문자 (시연용) ----------------

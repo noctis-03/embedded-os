@@ -14,6 +14,15 @@
   .inv .grow small { font-size: 14px; color: var(--text-2); }
   .inv .go { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--r); background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; }
   .inv .go.ghost { background: transparent; border: 1.5px solid var(--accent); color: var(--accent-ink); }
+  /* 더 이상 쓸 수 없는 초대 (방문 끝 · 기간 지남 · 취소): 흐리게 + 상태 표시 */
+  .inv.ended { background: var(--sunken); }
+  .inv.ended .dong { background: #AAB1BC; }
+  .inv.ended .grow b, .inv.ended .grow small { color: var(--text-3); }
+  .inv .state { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; border-radius: var(--r-sm); padding: 2px 8px; }
+  .inv .state.live { background: var(--accent-bg); color: var(--accent-ink); }
+  .inv .state.ended { background: #E2E5EA; color: var(--text-2); }
+  .inv.ended .go { background: transparent; border: 1.5px solid var(--line); color: var(--text-3); }
+  .pastlbl { margin: 6px 2px 0; font-size: 14px; font-weight: 700; color: var(--text-3); }
   .how { margin-top: auto; display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.55; color: #3F4654; }
   .how b { color: var(--text); }
   main { min-height: 100dvh; box-sizing: border-box; }
@@ -31,12 +40,21 @@
 <script>
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const when = (a, b) => `${a.slice(5).replace("T", " ").replace("-", "/")}–${a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b.slice(5).replace("T", " ").replace("-", "/")}`;
-  const row = (it, action, fresh) => `
-    <a class="inv ${fresh ? "new" : ""}" href="/v/${encodeURIComponent(it.id)}">
+  // st: 서버가 알려 준 상태 {code, label}. 방문 끝·기간 지남·취소는 더 이상 쓸 수 없는 초대
+  const ENDED = ["left", "expired", "revoked"];
+  const ENDED_TEXT = { left: "방문 끝", expired: "기간 지남", revoked: "입주민이 취소함" };
+  const row = (it, action, fresh, st) => {
+    const ended = st && ENDED.includes(st.code);
+    const tag = !st ? "" : ended ? `<span class="state ended">${esc(ENDED_TEXT[st.code])}${st.code === "left" ? " · " + esc(st.label) : ""}</span>`
+              : st.code === "entered" ? '<span class="state live">방문 중</span>' : "";
+    return `
+    <a class="inv ${fresh ? "new" : ""} ${ended ? "ended" : ""}" href="/v/${encodeURIComponent(it.id)}">
       <span class="dong"><b>${esc(it.dong)}</b><span>동</span></span>
-      <span class="grow"><b>${esc(it.ho)}호 방문</b><small>${esc(when(it.start, it.end))} · ${esc(it.guest)}</small></span>
-      <span class="go ${fresh ? "" : "ghost"}">${action}</span>
+      <span class="grow"><b>${esc(it.ho)}호 방문</b><small>${esc(when(it.start, it.end))} · ${esc(it.guest)}</small>${tag}</span>
+      <span class="go ${fresh ? "" : "ghost"}">${ended ? "보기" : st && st.code === "entered" ? "열기" : action}</span>
     </a>`;
+  };
+  let statuses = {};
 
   function mine() {
     try { return JSON.parse(localStorage.getItem("myInvites") || "[]"); } catch (e) { return []; }
@@ -44,7 +62,10 @@
   function showMine() {
     const list = mine();
     document.getElementById("mineBox").style.display = list.length ? "" : "none";
-    document.getElementById("mine").innerHTML = list.map((it) => row(it, "QR 보기", false)).join("");
+    const ended = (it) => statuses[it.id] && ENDED.includes(statuses[it.id].code);
+    const live = list.filter((it) => !ended(it)), old = list.filter(ended);
+    document.getElementById("mine").innerHTML = live.map((it) => row(it, "QR 보기", false, statuses[it.id])).join("")
+      + (old.length ? '<p class="pastlbl">지난 초대 · 더 이상 쓸 수 없어요</p>' + old.map((it) => row(it, "보기", false, statuses[it.id])).join("") : "");
   }
   // 전체 초기화로 서버에서 지워진 초대는 이 폰의 목록과 기기 키에서도 지운다
   async function prune() {
@@ -54,7 +75,10 @@
       const res = await fetch("/api/visit/known", { method: "POST", cache: "no-store",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: list.map((it) => it.id) }) });
       if (!res.ok) return;
-      const alive = new Set((await res.json()).ids);
+      const body = await res.json();
+      const alive = new Set(body.ids);
+      const key = JSON.stringify(body.status || {});
+      if (key !== JSON.stringify(statuses)) { statuses = body.status || {}; showMine(); }
       const gone = list.filter((it) => !alive.has(it.id));
       if (!gone.length) return;
       localStorage.setItem("myInvites", JSON.stringify(list.filter((it) => alive.has(it.id))));
