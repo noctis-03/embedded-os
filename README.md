@@ -121,6 +121,10 @@ python3 run.py --camera --kiosk --hotspot
 - 터미널에 **와이파이 QR**과 **역할 선택 QR**(`https://10.42.0.1:5000`)이 찍힌다.
   모든 폰·노트북이 두 QR을 차례로 찍고 → 입주민 / 방문자 / 택배기사 / 관리사무소 중 하나를 고른다.
 - 모니터에는 로비폰 화면이 전체 화면으로 뜬다.
+- `--kiosk`면 Pi 화면 꺼짐(화면 보호기·swayidle)도 끈다. 이번 로그인 동안만이고 재부팅하면 원래대로.
+  터미널에 "끄지 못했어요"가 뜨면 `sudo raspi-config` → Display Options → Screen Blanking → No.
+- 폰·iPad 화면은 시연 페이지가 열려 있는 동안 저절로 꺼지지 않는다 (Screen Wake Lock, `static/wakelock.js`).
+  안드로이드 크롬, iOS 16.4 이상 사파리에서 된다. 그보다 오래된 아이폰·iPad는 설정 → 화면 표시 및 밝기 → 자동 잠금 → 안 함.
 - 핫스팟을 켜면 와이파이로 연결한 Connect·SSH는 끊긴다 → 반드시 **Pi 모니터+키보드**에서 실행.
 - 끝나면 `sudo nmcli connection down Hotspot` (집 와이파이로 돌아감).
 - 핫스팟이 안 켜지면 `sudo raspi-config` → Localisation → WLAN Country → KR.

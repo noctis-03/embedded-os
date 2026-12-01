@@ -62,6 +62,22 @@ def open_browser(url: str) -> None:
         webbrowser.open(url)
 
 
+def keep_screen_on() -> list[str]:
+    """Pi 모니터가 시연 중에 꺼지지 않게 화면 보호기·화면 끄기 타이머를 끈다.
+    이번 로그인 동안만 적용되고, Pi를 다시 켜면 원래 설정으로 돌아간다."""
+    done = []
+    env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":0")}
+    if shutil.which("xset"):                       # X11 (예전 Raspberry Pi OS)
+        ok = all(subprocess.run(["xset", *a], env=env, capture_output=True).returncode == 0
+                 for a in (["s", "off"], ["s", "noblank"], ["-dpms"]))
+        if ok:
+            done.append("화면 보호기(X11)")
+    if shutil.which("pkill"):                      # Wayland (Bookworm): swayidle이 화면을 끈다
+        if subprocess.run(["pkill", "-x", "swayidle"], capture_output=True).returncode == 0:
+            done.append("화면 끄기 타이머(swayidle)")
+    return done
+
+
 def open_kiosk(url: str) -> None:
     for exe in ("chromium", "chromium-browser"):
         if shutil.which(exe):
@@ -200,6 +216,9 @@ def main() -> None:
             print("=" * 60 + "\n")
 
         if args.kiosk:
+            off = keep_screen_on()
+            print("Pi 화면 꺼짐 끔: " + ", ".join(off) if off else
+                  "Pi 화면 꺼짐을 끄지 못했어요 → sudo raspi-config → Display Options → Screen Blanking → No")
             open_kiosk("https://localhost:5000/setup")   # 발표자 지정 후 로비폰 화면으로 바뀐다
         elif not args.no_browser:
             open_browser("https://localhost:5000/setup")     # 처음에는 시연 준비 화면
