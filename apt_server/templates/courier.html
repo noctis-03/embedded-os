@@ -24,6 +24,7 @@
   .dl.issued .act { background: var(--accent); color: #fff; }
   .dl.passed, .dl.cancelled { cursor: default; color: var(--text-2); }
   .dl.passed[data-inv] { cursor: pointer; color: var(--text); }
+  .dl.passed[data-inv] .dong { background: var(--text); color: #fff; }   /* 도어락 단계가 남은 배송은 흐리게 하지 않는다 */
   .dl.passed .dong, .dl.cancelled .dong { background: #DDE1E7; color: var(--text-2); border: 0; }
   .dl.cancelled b { text-decoration: line-through; }
   .pass { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; position: relative; }
@@ -51,7 +52,7 @@
   .stages i { font-style: normal; color: var(--text-3); }
   .passnote { width: 100%; box-sizing: border-box; border-radius: var(--r); background: var(--ok-bg); color: var(--ok-ink); font-weight: 700; font-size: 15px; padding: 10px 12px; }
   .passnote[hidden] { display: none; }
-  .pass .frame.used { opacity: .35; border-color: var(--line); }
+  .pass .frame.done { border-color: var(--ok); }            /* 배송 완료: 흐리게 하지 않고 테두리만 초록 */
   .dl .act.door { background: var(--accent); color: #fff; }
 </style>
 {% endblock %}
@@ -128,7 +129,7 @@
       inside: "문이 열렸어요 · 현관 매트 위에 두고 나가 주세요",
       done: inner ? "배송 완료 · 입주민에게 알렸어요" : "문 앞에 두고 배송을 마쳐 주세요",
     }[now];
-    $("qFrame").classList.toggle("used", now === "inside" || now === "done");
+    $("qFrame").classList.toggle("done", now === "done");
     $("qOnce").textContent = inner ? "공동현관·도어락 각각 한 번" : "한 번 쓰면 끝";
   }
 
