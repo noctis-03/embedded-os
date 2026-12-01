@@ -556,7 +556,7 @@ class SystemTest(unittest.TestCase):
         from apt_server import app as app_module
         app_module._presence.clear()
         page = self.web.get("/present").get_data(as_text=True)
-        for text in ('href="/present/office"', 'href="/present/courier"', "전체 초기화", "시각 맞추기", "테스트 패널",
+        for text in ('href="/present/office"', 'href="/present/courier"', "전체 초기화", "직접 입력", "테스트 패널", 'href="/present/inner"',
                      "참여해 주세요", "/qr.png?d="):
             self.assertIn(text, page)
         self.assertNotIn("/admin", page)
@@ -609,7 +609,7 @@ class SystemTest(unittest.TestCase):
         self.addCleanup(app_module._presenter.update, device=None)
         page = self.web.get("/setup").get_data(as_text=True)
         self.assertIn("present/claim%3Ft%3Dtok123", page)              # QR에 토큰이 들어간 주소
-        self.assertIn("찍은 기기가 발표자 기기가 됩니다", page)
+        self.assertIn("발표자 iPad로", page)
         claim = lambda dev, tok="tok123": self.web.post("/api/presenter/claim", json={"device": dev, "token": tok})
         self.assertEqual(claim("ipad", "wrong").status_code, 403)
         self.assertTrue(claim("ipad").get_json()["ok"])

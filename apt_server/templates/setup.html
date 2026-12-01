@@ -4,62 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시연 준비 · QR 출입 시스템</title>
+<link rel="stylesheet" href="/static/fonts/plex/plex.css">
 <style>
+  /* A안 "현관 사인": Pi 모니터 전체를 남색 안내판으로. 화면 크기에 맞춰 vh로 키운다 */
   html, body { height: 100%; margin: 0; }
-  body { background: #0F1115; color: #FAFAF9; font-family: "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-         display: flex; flex-direction: column; box-sizing: border-box; padding: 4vh 5vw; gap: 4vh; overflow: hidden; }
-  header { display: flex; justify-content: space-between; align-items: center; }
-  header b { font-size: 3.4vh; }
-  header span { font-size: 2.2vh; color: #A1A1AA; }
-  .steps { flex: 1; min-height: 0; display: flex; gap: 3vw; align-items: stretch; justify-content: center; }
-  .step { flex: 1; max-width: 46vw; background: #1C1F26; border-radius: 3vh; padding: 3.5vh 3vw; display: flex; flex-direction: column; align-items: center; gap: 2.4vh; text-align: center; }
-  .step.main { background: #FFFFFF; color: #18181B; }
-  .num { width: 5vh; height: 5vh; border-radius: 50%; background: #FAFAF9; color: #18181B; font-weight: 800; font-size: 2.6vh; display: flex; align-items: center; justify-content: center; }
-  .step.main .num { background: #18181B; color: #fff; }
-  .step h2 { margin: 0; font-size: 3.6vh; }
-  .step p { margin: 0; font-size: 2.3vh; color: #A1A1AA; line-height: 1.5; }
-  .step.main p { color: #52525B; }
-  .qr { background: #fff; border-radius: 2vh; padding: 1.6vh; }
-  .qr img { display: block; width: min(38vh, 30vw); height: min(38vh, 30vw); }
-  .note { font-size: 2.6vh; font-weight: 700; color: #18181B; background: #F1EFEA; border-radius: 1.4vh; padding: 1.2vh 2vh; }
-  .done { position: fixed; inset: 0; background: #0B6B4C; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
+  body { background: #172033; color: #FFFFFF; font-family: "IBM Plex Sans KR", "Noto Sans CJK KR", "Noto Sans KR", sans-serif;
+         display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; }
+  header { flex: none; height: 13vh; box-sizing: border-box; padding: 0 5vw; display: flex; justify-content: space-between; align-items: center; border-bottom: 0.4vh solid #2A3550; }
+  header .sign { display: flex; align-items: baseline; gap: 1.6vh; }
+  header .sign b { font-size: 7vh; font-weight: 700; letter-spacing: -0.3vh; }
+  header .sign span { font-size: 3.6vh; font-weight: 600; }
+  header a { color: #8F9AAE; font-size: 2.8vh; display: inline-flex; align-items: center; min-height: 44px; }
+  .wrap { flex: 1; min-height: 0; display: flex; align-items: center; gap: 6vw; padding: 0 6vw; }
+  .qrs { flex: none; display: flex; gap: 3vw; align-items: flex-end; }
+  .qrbox { display: flex; flex-direction: column; align-items: center; gap: 1.4vh; }
+  .qr { background: #fff; border-radius: 1.6vh; padding: 2vh; }
+  .qr img { display: block; width: 46vh; height: 46vh; }
+  .qr.small img { width: 26vh; height: 26vh; }
+  .qrbox span { font-size: 2.4vh; color: #C5CCD8; }
+  .say { flex: 1; display: flex; flex-direction: column; gap: 3.4vh; }
+  .say h1 { margin: 0; font-size: 6.6vh; line-height: 1.25; letter-spacing: -0.2vh; }
+  .say ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2vh; }
+  .say li { display: flex; gap: 2.2vh; align-items: center; font-size: 3.2vh; color: #C5CCD8; }
+  .say li i { flex: none; width: 5.4vh; height: 5.4vh; border-radius: 0.8vh; background: #fff; color: #172033; font-weight: 700; font-style: normal;
+              display: flex; align-items: center; justify-content: center; font-size: 2.8vh; }
+  .say li b { color: #fff; }
+  .done { position: fixed; inset: 0; background: #15803D; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
   .done.on { display: flex; }
   .check { width: 18vh; height: 18vh; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; }
   .done h1 { margin: 0; font-size: 7vh; }
-  .done p { margin: 0; font-size: 3vh; color: #D1FAE5; }
+  .done p { margin: 0; font-size: 3vh; color: #DCFCE7; }
   .row { display: flex; gap: 2vw; margin-top: 2vh; }
-  button { font: inherit; font-size: 2.4vh; border-radius: 1.4vh; padding: 1.6vh 3vh; border: 2px solid rgba(255,255,255,.6); background: transparent; color: #fff; cursor: pointer; }
-  button.solid { background: #fff; color: #0B6B4C; border-color: #fff; font-weight: 700; }
+  button { font: inherit; font-size: 2.6vh; border-radius: 0.8vh; padding: 1.6vh 3vh; min-height: 44px; border: 2px solid rgba(255,255,255,.6); background: transparent; color: #fff; cursor: pointer; }
+  button.solid { background: #fff; color: #166534; border-color: #fff; font-weight: 700; }
 </style>
 </head>
 <body>
-<header><b>QR 출입 시스템 · 시연 준비</b>
-  <span>101동 공동현관 로비폰 (Pi) · <a href="/?skip=1" style="color:#A1A1AA">건너뛰고 역할 선택</a></span></header>
+<header>
+  <div class="sign"><b>101</b><span>동 공동현관 · 시연 준비</span></div>
+  <a href="/?skip=1">건너뛰고 역할 고르기</a>
+</header>
 
-<div class="steps">
-  {% if wifi %}
-  <section class="step">
-    <span class="num">1</span>
-    <h2>iPad를 와이파이에 연결</h2>
-    <div class="qr"><img src="/qr.png?d={{ ('WIFI:T:WPA;S:' ~ wifi.ssid ~ ';P:' ~ wifi.password ~ ';;') | urlencode }}" alt="와이파이 QR"></div>
-    <p>{{ wifi.ssid }} · 비밀번호 {{ wifi.password }}</p>
-  </section>
-  {% endif %}
-  <section class="step main">
-    <span class="num">{{ 2 if wifi else 1 }}</span>
-    <h2>iPad 카메라로 찍기</h2>
-    <div class="qr"><img src="/qr.png?d={{ claim_url | urlencode }}" alt="발표자 QR"></div>
-    <span class="note">찍은 기기가 발표자 기기가 됩니다</span>
-    <p>보안 경고가 나오면 ‘계속’을 누르세요</p>
-  </section>
+<div class="wrap">
+  <div class="qrs">
+    {% if wifi %}
+    <div class="qrbox"><div class="qr small"><img src="/qr.png?d={{ ('WIFI:T:WPA;S:' ~ wifi.ssid ~ ';P:' ~ wifi.password ~ ';;') | urlencode }}" alt="와이파이 QR"></div><span>먼저 와이파이</span></div>
+    {% endif %}
+    <div class="qrbox"><div class="qr"><img src="/qr.png?d={{ claim_url | urlencode }}" alt="발표자 QR"></div><span>발표자 QR</span></div>
+  </div>
+  <div class="say">
+    <h1>발표자 iPad로<br>이 QR을 찍어 주세요</h1>
+    <ol>
+      {% if wifi %}<li><i>1</i><span>와이파이 <b>{{ wifi.ssid }}</b>에 연결 (비밀번호 {{ wifi.password }})</span></li>
+      {% else %}<li><i>1</i><span>Pi와 같은 와이파이에 연결</span></li>{% endif %}
+      <li><i>2</i><span>카메라로 찍고 보안 경고는 ‘계속’</span></li>
+      <li><i>3</i><span>찍은 iPad가 <b>발표자 화면</b>이 되고, 이 화면은 로비로 바뀌어요</span></li>
+    </ol>
+  </div>
 </div>
 
 <div class="done" id="done" role="status">
-  <div class="check"><svg width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#0B6B4C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></div>
+  <div class="check"><svg width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></div>
   <h1 id="doneTitle">발표자 기기 연결됨</h1>
   <p id="doneSub"></p>
   <div class="row">
-    <button type="button" class="solid" id="goLobby">로비폰 화면으로</button>
+    <button type="button" class="solid" id="goLobby">로비 화면으로</button>
     <button type="button" id="reset">발표자 다시 정하기</button>
   </div>
 </div>
@@ -76,7 +85,7 @@
     $("doneTitle").textContent = fresh ? "발표자 기기 연결됨" : "이미 발표자 기기가 있어요";
     let left = fresh ? 3 : 6;
     const tick = () => {
-      $("doneSub").textContent = `${state.kind || "기기"} · ${state.at || ""} 지정 — ${left}초 뒤 로비폰 화면으로 바뀌어요`;
+      $("doneSub").textContent = `${state.kind || "기기"} · ${state.at || ""} 지정 — ${left}초 뒤 로비 화면으로 바뀌어요`;
       if (left-- <= 0) location.replace(lobby);
     };
     tick();

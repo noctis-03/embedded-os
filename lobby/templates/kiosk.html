@@ -4,49 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ lobby }} · 로비폰</title>
+<link rel="stylesheet" href="/fonts/plex/plex.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #0F1115; overflow: hidden; }
-  body { font-family: "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #F4F5F7; }
-  #stage { position: absolute; left: 50%; top: 50%; width: 1024px; height: 600px; transform-origin: center; display: flex; flex-direction: column; background: #0F1115; }
-  header { height: 64px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #262A33; flex: none; }
-  .lobby { font-size: 20px; font-weight: 700; }
+  /* A안 "현관 사인": 남색 안내판, 큰 동 번호. 역할 색은 단지 서버 ui.css와 같다 */
+  html, body { margin: 0; height: 100%; background: #172033; overflow: hidden; }
+  body { font-family: "IBM Plex Sans KR", "Noto Sans CJK KR", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; color: #FFFFFF; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1024px; height: 600px; transform-origin: center; display: flex; flex-direction: column; background: #172033; }
+  header { height: 64px; box-sizing: border-box; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #2A3550; flex: none; }
+  .lobby { display: flex; align-items: baseline; gap: 8px; }
+  .lobby b { font-size: 34px; font-weight: 700; letter-spacing: -1.5px; }
+  .lobby span { font-size: 18px; font-weight: 600; }
   .right { display: flex; align-items: center; gap: 16px; }
-  .pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 15px; font-weight: 500; background: #12301F; color: #86EFAC; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; font-size: 15px; font-weight: 600; background: #123524; color: #86EFAC; }
   .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #22C55E; }
   .offline .pill { background: #3A2A0A; color: #FCD34D; }
   .offline .pill .dot { background: #F59E0B; }
-  #clock { font-size: 18px; font-weight: 500; color: #C9CED6; min-width: 48px; }
-  #netbtn { font: inherit; font-size: 13px; color: #9AA1AC; background: transparent; border: 1px solid #3A3F4A; border-radius: 8px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+  #clock { font-size: 22px; font-weight: 600; color: #FFFFFF; min-width: 60px; font-variant-numeric: tabular-nums; }
+  #netbtn { font: inherit; font-size: 13px; color: #9AA1AC; background: transparent; border: 1px solid #34405A; border-radius: 6px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
   #netbtn[aria-pressed="true"] { color: #FDE68A; background: #3A2A0A; border-color: #F59E0B; }
   main { flex: 1; box-sizing: border-box; display: none; }
   main.on { display: flex; }
   h1 { margin: 0; font-weight: 700; }
   p { margin: 0; }
-  .muted { color: #9AA1AC; }
+  .muted { color: #C5CCD8; }
 
   /* 대기 */
   #idle { padding: 24px 36px; flex-direction: column; gap: 20px; justify-content: center; }
-  .banner { display: none; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px; background: #3A2A0A; color: #FDE68A; font-size: 17px; }
+  .banner { display: none; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 6px; background: #3A2A0A; color: #FDE68A; font-size: 17px; }
   .offline .banner { display: flex; }
   .row { display: flex; gap: 40px; align-items: center; }
-  .cam { width: 400px; height: 400px; flex: none; border-radius: 20px; background: #1A1D23; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .cam { width: 400px; height: 400px; flex: none; border-radius: 8px; background: #222C42; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .offline .cam { width: 360px; height: 360px; }
   .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
   .cam.live img { display: block; }
   .cam.live .placeholder { display: none; }
   .cam .corners { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .cam .corners g { stroke: #3B82F6; }
+  .cam .corners g { stroke: #FFFFFF; }
   .offline .cam .corners g { stroke: #F59E0B; }
-  .cam .caption { position: absolute; bottom: 18px; font-size: 13px; color: #6B7280; }
+  .cam .caption { position: absolute; bottom: 18px; font-size: 13px; color: #8F9AAE; }
   .texts { flex: 1; display: flex; flex-direction: column; gap: 26px; }
-  .texts h1 { font-size: 44px; line-height: 1.25; }
+  .texts h1 { font-size: 46px; line-height: 1.2; letter-spacing: -1px; }
   .offline .texts h1 { font-size: 40px; }
   .cards { display: flex; flex-direction: column; gap: 12px; }
-  .card { display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 14px; background: #1A1D23; }
-  .card b { display: block; font-size: 18px; font-weight: 500; }
-  .card span { display: block; font-size: 15px; color: #9AA1AC; margin-top: 2px; }
-  .offline .card.visitor { background: #15171C; border: 1px dashed #3A3F4A; }
-  .offline .card.visitor b { color: #9AA1AC; }
+  .card { display: flex; gap: 14px; align-items: center; padding: 6px 0; }
+  .card .pic { flex: none; width: 56px; height: 56px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .card.visitor .pic { background: #C2410C; } .card.parcel .pic { background: #6D3FD1; }
+  .offline .card.visitor .pic { background: #34405A; }
+  .card b { display: block; font-size: 20px; font-weight: 700; }
+  .card span { display: block; font-size: 16px; color: #C5CCD8; margin-top: 2px; }
+  .offline .card.visitor b { color: #8F9AAE; }
   body:not(.offline) .only-offline, .offline .only-online { display: none !important; }
   .offline .card.visitor svg { stroke: #6B7280; }
 
@@ -56,29 +62,30 @@
   .spin { animation: spin 1s linear infinite; transform-origin: 60px 60px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .steps { margin: 0; padding: 0; list-style: none; display: flex; gap: 12px; }
-  .steps li { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 12px; background: #1A1D23; font-size: 17px; }
+  .steps li { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 6px; background: #222C42; font-size: 17px; }
   .steps li.now { background: #2A2312; border: 1px solid #F59E0B; color: #FDE68A; }
 
   /* 허용 · 거부 */
   #allowed, #denied { flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #FFFFFF; padding: 32px 36px; }
   #allowed { background: #15803D; gap: 22px; }
-  #denied { background: #B91C1C; gap: 18px; }
-  #allowed h1 { font-size: 56px; line-height: 1.2; }
-  #denied h1 { font-size: 52px; line-height: 1.2; }
-  .who { display: flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 999px; background: #0F5E2D; font-size: 24px; font-weight: 500; }
+  #denied { background: #B42318; gap: 18px; }
+  #allowed h1 { font-size: 58px; line-height: 1.2; letter-spacing: -1.5px; }
+  #denied h1 { font-size: 52px; line-height: 1.2; letter-spacing: -1.5px; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 6px; background: #0F5E2D; font-size: 24px; font-weight: 600; }
   .bar { width: 420px; height: 10px; border-radius: 999px; background: #0F5E2D; overflow: hidden; }
   .bar div { height: 100%; width: 100%; background: #FFFFFF; border-radius: 999px; }
   .small-green { font-size: 17px; color: #DCFCE7; }
   .tiny-green { font-size: 14px; color: #DCFCE7; }
   #d-title { font-size: 30px; font-weight: 700; }
   #d-explain { max-width: 640px; font-size: 19px; line-height: 1.5; color: #FEE2E2; }
-  .chip { padding: 8px 16px; border-radius: 10px; background: #8F1515; font-size: 14px; color: #FEE2E2; }
+  .chip { padding: 8px 16px; border-radius: 4px; background: #8F1515; font-size: 14px; color: #FEE2E2; }
 </style>
 </head>
 <body>
 <div id="stage">
   <header>
-    <div class="lobby" id="lobby">{{ lobby }}</div>
+    {% set parts = lobby.split("동", 1) %}
+    <div class="lobby" id="lobby">{% if parts|length == 2 %}<b>{{ parts[0] }}</b><span>동{{ parts[1] }}</span>{% else %}<span>{{ lobby }}</span>{% endif %}</div>
     <div class="right">
       <div class="pill"><span class="dot"></span><span id="net">연결 확인 중</span></div>
       <div id="clock"></div>
@@ -113,17 +120,17 @@
         </div>
         <div class="cards">
           <div class="card visitor">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FDBA74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+            <span class="pic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
             <div>
               <b><span class="only-online">방문자</span><span class="only-offline">방문자 · 지금은 사용할 수 없어요</span></b>
-              <span><span class="only-online">거주자에게 받은 링크의 QR · 30초마다 바뀌어요</span><span class="only-offline">서버 확인이 필요해요. 방문할 세대에 연락해 주세요</span></span>
+              <span><span class="only-online">초대받은 링크의 QR, 30초마다 바뀌어요</span><span class="only-offline">서버 확인이 필요해요. 방문할 세대에 연락해 주세요</span></span>
             </div>
           </div>
-          <div class="card">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg>
+          <div class="card parcel">
+            <span class="pic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg></span>
             <div>
               <b><span class="only-online">택배</span><span class="only-offline">택배 · 사용 가능</span></b>
-              <span><span class="only-online">택배기사 단말에 표시된 QR</span><span class="only-offline">택배사 서명과 배송 시간을 이 기기에서 확인해요</span></span>
+              <span><span class="only-online">택배기사 폰에 뜬 QR</span><span class="only-offline">택배사 서명과 배송 시간을 이 기기에서 확인해요</span></span>
             </div>
           </div>
         </div>
@@ -204,7 +211,6 @@ function render() {
   $("net").textContent = offline ? "오프라인" : "온라인";
   $("netbtn").textContent = st.blocked ? "네트워크 차단됨" : "네트워크 차단";
   $("netbtn").setAttribute("aria-pressed", String(!!st.blocked));
-  $("lobby").textContent = st.lobby || $("lobby").textContent;
 
   for (const id of ["idle", "checking", "allowed", "denied"]) {
     $(id).classList.toggle("on", st.status === id);

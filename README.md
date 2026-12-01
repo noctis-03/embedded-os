@@ -121,9 +121,10 @@ python3 -m courier_server.issue --dong 101 --ho 1203   # 택배 QR 발급
 python3 -m unittest -v                            # 자동 테스트
 ```
 
-### 화면 색 규칙
+### 화면 색 규칙 (A안 "현관 사인")
 
-모든 화면은 `apt_server/static/ui.css` 하나에서 색·글자·버튼을 가져온다. 같은 색은 어느 화면에서나 같은 뜻이다.
+모든 화면은 `apt_server/static/ui.css` 하나에서 색·글자·버튼을 가져온다. 회색 콘크리트 바탕에 흰 안내판, 남색 글자, 큰 동 번호를 쓴다. 같은 색은 어느 화면에서나 같은 뜻이다.
+글꼴은 IBM Plex Sans KR(SIL OFL)을 `apt_server/static/fonts/plex/`에 넣어 두어 인터넷 없는 핫스팟에서도 그대로 보인다 (로비 화면은 `/fonts/`로 같은 파일을 쓴다).
 
 | 색 | 뜻 |
 |---|---|

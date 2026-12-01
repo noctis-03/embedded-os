@@ -2,31 +2,28 @@
 {% block title %}QR 출입 시스템 · 역할 선택{% endblock %}
 {% block head %}
 <style>
-  main { max-width: 440px; min-height: 100dvh; box-sizing: border-box; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 18px; }
+  main { max-width: 440px; min-height: 100dvh; box-sizing: border-box; padding: 20px 18px 28px; display: flex; flex-direction: column; gap: 22px; }
   .brand { display: flex; justify-content: space-between; align-items: center; }
-  .brand b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
-  .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--text); display: inline-flex; align-items: center; justify-content: center; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
-    h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.3; letter-spacing: -0.5px; }
-  .lead { margin: 0; font-size: 14px; color: var(--text-2); }
-  .roles { display: flex; flex-direction: column; gap: 12px; }
-  .role { position: relative; display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
-          padding: 16px 16px 16px 14px; min-height: 112px; box-sizing: border-box; text-align: left; font: inherit; color: var(--text); text-decoration: none; cursor: pointer; width: 100%; }
-  .role:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .role.mine { border: 2px solid var(--accent); padding: 15px 15px 15px 13px; }
-  .role .ic { flex: none; width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: var(--accent-bg); }
-  .role .ic svg { stroke: var(--accent); }
-  .role .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .role b { font-size: 18px; font-weight: 800; }
+  .brand b { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+  .logo { width: 32px; height: 32px; border-radius: var(--r); background: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+  .pill { font-size: 13px; padding: 7px 10px; }
+  h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -1px; line-height: 1.25; }
+  .roles { display: flex; flex-direction: column; gap: 10px; }
+  .role { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 2px solid transparent; border-radius: var(--r-lg);
+          padding: 12px 14px 12px 12px; min-height: 104px; box-sizing: border-box; text-align: left; font: inherit; color: var(--text); text-decoration: none; cursor: pointer; width: 100%; }
+  .role.mine { border-color: var(--accent); }
+  .role .ic { flex: none; width: 72px; height: 72px; border-radius: var(--r); display: flex; align-items: center; justify-content: center; background: var(--accent); }
+  .role .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .role b { display: flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 700; }
   .role small { font-size: 14px; line-height: 1.4; color: var(--text-2); }
   .role .go { flex: none; color: var(--accent); }
-  .role .last { display: none; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent-bg); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+  .role .last { display: none; font-size: 12px; font-weight: 600; color: var(--accent-ink); background: var(--accent-bg); border-radius: var(--r-sm); padding: 2px 6px; }
   .role.mine .last { display: inline-block; }
-  .foot { margin-top: auto; text-align: center; font-size: 13px; color: var(--text-2); }
-  .foot a { color: var(--text); font-weight: 700; }
+  .foot { margin-top: auto; border-top: 2px solid #CBD0D8; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--text-2); }
+  .foot a { color: var(--text); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
   /* 입주민 세대 고르기 */
   .dim { position: fixed; inset: 0; background: rgba(24,24,27,.45); display: none; z-index: 10; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 440px; margin: 0 auto; background: #fff; border-radius: 24px 24px 0 0;
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 440px; margin: 0 auto; background: #fff; border-radius: var(--r-lg) var(--r-lg) 0 0;
            padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); display: none; flex-direction: column; gap: 16px; z-index: 11; box-sizing: border-box; }
   .open .dim { display: block; } .open .sheet { display: flex; }
   .grab { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D4D2CC; }
@@ -34,48 +31,47 @@
   .x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--sunken); border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .label { font-size: 13px; font-weight: 500; color: var(--text-2); margin-bottom: 8px; }
   .dongs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .dongs button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid var(--line); border-radius: 14px; padding: 13px 0; background: #fff; color: var(--text); min-height: 50px; cursor: pointer; }
+  .dongs button { font: inherit; font-size: 16px; font-weight: 700; border: 1.5px solid var(--line); border-radius: var(--r); padding: 13px 0; background: #fff; color: var(--text); min-height: 50px; cursor: pointer; }
   .dongs button.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 800; }
   .pick { display: flex; gap: 10px; }
   .floors { flex: none; width: 70px; height: 196px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .floors button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-3); border-radius: 10px; padding: 8px 0; cursor: pointer; }
+  .floors button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-3); border-radius: var(--r); padding: 8px 0; cursor: pointer; }
   .floors button.on { background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; }
   .units { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .units button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); min-height: 90px;
+  .units button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid var(--line); border-radius: var(--r); background: #fff; color: var(--text); min-height: 90px;
                   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
   .units button.on { border: 2px solid var(--accent); background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; }
   .units small { font-size: 11px; font-weight: 500; color: var(--accent); }
-  .enter { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; border-radius: 14px; padding: 16px;
+  .enter { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; border-radius: var(--r); padding: 16px;
            background: var(--accent); color: #fff; text-decoration: none; min-height: 54px; box-sizing: border-box; }
 </style>
 {% endblock %}
 {% block body %}
 <div class="brand">
-  <b><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>QR 출입 시스템</b>
+  <b><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>QR 출입 시스템</b>
   <span class="pill"><span class="dot" id="dot"></span><span id="count">연결 중</span></span>
 </div>
 
 <div>
-  <h1>이 폰은 누구인가요?</h1>
-  <p class="lead">고른 역할 화면으로 바로 넘어가요. 화면 위의 ‘← 역할 바꾸기’로 언제든 돌아와요.</p>
+  <h1>이 폰은<br>누구인가요?</h1>
 </div>
 
 <div class="roles">
   <button type="button" class="role resident role-resident" data-role="resident" id="residentBtn">
-    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
-    <span class="tx"><b>입주민<span class="last">마지막</span></b><small>방문자 초대 · 쇼핑 · 내 택배</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
+    <span class="tx"><b>입주민<span class="last">지난번 선택</span></b><small>방문자 초대, 쇼핑, 내 택배</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </button>
   <a class="role visitor role-visitor" data-role="visitor" href="/visit">
-    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
-    <span class="tx"><b>방문자<span class="last">마지막</span></b><small>받은 초대로 30초마다 바뀌는 출입 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
+    <span class="tx"><b>방문자<span class="last">지난번 선택</span></b><small>받은 초대로 30초마다 바뀌는 출입 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </a>
   <a class="role courier role-courier" data-role="courier" href="/courier">
-    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
-    <span class="tx"><b>택배기사<span class="last">마지막</span></b><small>오늘 배송 목록 · 서명된 택배 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+    <span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
+    <span class="tx"><b>택배기사<span class="last">지난번 선택</span></b><small>오늘 배송 목록과 택배 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </a>
 </div>
 
-<p class="foot">발표자 iPad라면 → <a href="/present">발표자 화면</a></p>
+<div class="foot">발표자 iPad인가요? <a href="/present">발표자 화면 열기</a></div>
 
 <div class="dim" id="dim"></div>
 <div class="sheet role-resident" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">

@@ -8,9 +8,10 @@ import logging
 import queue
 import threading
 import time
+from pathlib import Path
 
 from common import clock
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 
 from lobby.server_client import AptClient
 from lobby.ui_state import UIState
@@ -19,6 +20,12 @@ from lobby.ui_state import UIState
 def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None) -> Flask:
     """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서)."""
     app = Flask(__name__)
+    fonts_dir = Path(__file__).resolve().parent.parent / "apt_server" / "static" / "fonts"
+
+    @app.get("/fonts/<path:name>")
+    def fonts(name):
+        """단지 서버와 같은 글꼴 (인터넷 없는 핫스팟에서도 보이도록 저장소에 내장)."""
+        return send_from_directory(fonts_dir, name, max_age=86400)
 
     @app.get("/")
     def kiosk():

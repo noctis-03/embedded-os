@@ -8,93 +8,77 @@
   main { max-width: none; padding: 0; height: 100dvh; position: relative; }
   .canvas { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; box-sizing: border-box; padding: 24px 28px;
             display: flex; flex-direction: column; gap: 18px; transform: translate(-50%, -50%) scale(var(--s, 1)); }
-  .head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  .head { display: flex; gap: 12px; justify-content: space-between; align-items: center; height: 44px; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--text); display: flex; align-items: center; justify-content: center; }
-  .brand b { display: block; font-size: 22px; }
-  .brand small { font-size: 13px; color: var(--text-2); }
-  .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .me { display: none; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 7px 8px 7px 14px; }
+  .logo { width: 40px; height: 40px; border-radius: var(--r); background: var(--text); display: flex; align-items: center; justify-content: center; }
+  .brand b { font-size: 20px; }
+  .brand small { font-size: 14px; color: var(--text-2); }
+  .pills { display: flex; gap: 6px; align-items: center; }
+  .pills a { display: flex; align-items: center; min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--text); }
+  .me { display: none; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; border-radius: var(--r); padding: 8px 12px; }
   .me.mine { display: inline-flex; background: var(--ok-bg); color: var(--ok-ink); }
-  .me.other { display: inline-flex; background: #FDECEA; color: var(--no); padding-right: 14px; }
-  .me button { font: inherit; font-size: 12px; font-weight: 500; border: 0; border-radius: 999px; padding: 4px 10px; background: #fff; color: var(--text-2); cursor: pointer; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; display: inline-block; flex: none; }
-  .dot.on { background: var(--ok); } .dot.off { background: var(--no); }
+  .me.other { display: inline-flex; background: var(--no-bg); color: var(--no-ink); }
   .body { flex: 1; min-height: 0; display: flex; gap: 18px; }
-  .join { flex: 0 0 330px; background: var(--text); color: #FAFAF9; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
-  .join h2 { margin: 0; font-size: 20px; line-height: 1.35; }
-  .stepj { display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.45; }
-  .stepj i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--text); font-size: 13px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; }
-  .stepj .sub { color: #A1A1AA; }
-  .qr { align-self: center; background: #fff; border-radius: 16px; padding: 10px; }
-  .qr img { display: block; width: 200px; height: 200px; }
-  .addr { margin-top: auto; text-align: center; font-size: 13px; color: #A1A1AA; font-family: ui-monospace, monospace; word-break: break-all; }
-  .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin: 0; }
-  .join { margin: 0; }
-  .card h2 { margin: 0; font-size: 17px; }
-  .cardhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
-  .devcard { flex: 0 0 360px; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
+  .join { flex: 0 0 330px; background: var(--text); color: #fff; border-radius: var(--r-lg); padding: 26px 26px 22px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; margin: 0; }
+  .join h2 { margin: 0; font-size: 30px; line-height: 1.3; letter-spacing: -0.5px; }
+  .join p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--on-navy-2); }
+  .join p b { color: #fff; }
+  .qr { align-self: center; width: 260px; height: 260px; margin-top: 8px; background: #fff; border-radius: var(--r); display: flex; align-items: center; justify-content: center; }
+  .qr img { display: block; width: 236px; height: 236px; }
+  .addr { margin-top: auto; font-size: 13px; color: #8F9AAE; word-break: break-all; }
+  .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  .card { margin: 0; }
+  .card h2 { margin: 0; font-size: 18px; }
+  .devcard { height: 288px; box-sizing: border-box; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .cardhead { display: flex; justify-content: space-between; align-items: center; }
+  .tick { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-2); }
+  .tick .segs { display: flex; gap: 3px; }
+  .tick .segs i { width: 14px; height: 8px; border-radius: 2px; background: #D5D9E0; }
+  .tick .segs i.on { background: var(--text); }
   .devices { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .rcol { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-radius: 16px; padding: 12px; background: var(--accent-bg); }
-  .rcol .rh { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 800; color: var(--accent-ink); padding: 0 2px; }
-  .rcol .rh span { font-size: 13px; font-weight: 700; background: #fff; border-radius: 999px; padding: 2px 9px; }
-  .dev { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; padding: 10px 12px; background: #fff; min-width: 0; }
-  .dev b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dev small { font-size: 12px; color: var(--text-2); }
-  .dev.wait { flex: 1; background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, transparent); align-items: center; justify-content: center; font-size: 13px; color: var(--accent-ink); }
-  .dev.more { background: transparent; padding: 2px 4px; font-size: 13px; color: var(--accent-ink); font-weight: 700; }
-  .lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0; }
-  .open { display: flex; flex-direction: column; gap: 10px; }
-  .open h2 { margin-bottom: 4px; }
-  .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: var(--bg); color: var(--text); text-decoration: none; font-size: 15px; font-weight: 700; }
-  .link.dark { background: var(--text); color: #fff; }
-  .settings { display: flex; flex-direction: column; gap: 9px; }
-  .shead { display: flex; justify-content: space-between; align-items: baseline; }
-  .shead a { font-size: 13px; color: var(--text-2); }
-  .clockrow { display: flex; align-items: center; gap: 10px; }
-  .bigclock { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
-  .ctag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--sunken); color: var(--text-2); }
-  .ctag.set { background: #FEF3C7; color: #8A5100; }
-  .setrow { display: flex; gap: 6px; align-items: center; }
-  .setrow input { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
-  .setrow input[type=date] { flex: 1.2; } .setrow input[type=time] { flex: 1; }
-  .sbtn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 10px; padding: 7px 11px; min-height: 36px; cursor: pointer; white-space: nowrap; }
-  .sbtn.dark { background: var(--text); color: #fff; border-color: var(--text); font-weight: 700; }
-  .sbtn.danger { color: var(--no); border-color: #F3C9C4; font-weight: 700; }
-  .sbtn.danger.sure { background: var(--no); color: #fff; border-color: var(--no); }
-  .setrow.bottom { margin-top: auto; }
-  .sres { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .scen-empty { flex: 1; border: 1.5px dashed #D4D2CC; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 14px; }
-  .lobbies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .lob { border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text); }
-  .lob.real { background: var(--bg); border: 1.5px solid var(--text); }
-  .lob.real b { font-size: 14px; }
-  .lob.virtual { background: #fff; border: 1.5px dashed #C9C6BF; }
-  .lob.virtual b { font-size: 14px; font-weight: 500; color: #71717A; }
-  .lob small { font-size: 11px; font-weight: 700; color: var(--ok); }
-  .lob.virtual small { color: var(--text-2); font-weight: 500; }
-  .lob small.off { color: var(--no); }
-  .go { display: flex; flex-direction: column; gap: 12px; }
-  .go a, .go button { font: inherit; border: 0; text-align: left; flex: 1; min-height: 0; box-sizing: border-box; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
-  .go .free { background: var(--office); }
-  .go .scen { background: var(--courier); }
-  .go .inner { background: var(--inner); cursor: default; }
+  .rcol { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .rcol .rh { display: flex; align-items: center; gap: 10px; background: var(--accent); color: #fff; border-radius: var(--r); padding: 8px 12px; font-weight: 700; }
+  .rcol .rh span { margin-left: auto; font-size: 14px; }
+  .dev { border: 1.5px solid #D5D9E0; border-radius: var(--r); padding: 10px 12px; min-width: 0; }
+  .dev b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev small { font-size: 13px; color: var(--text-2); }
+  .dev.wait { flex: 1; border-style: dashed; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--accent-ink); }
+  .dev.more { border: 0; padding: 2px 4px; font-size: 13px; color: var(--accent-ink); font-weight: 700; }
+  .clockbar { padding: 14px 20px; display: flex; align-items: center; gap: 18px; }
+  .clockbar .t { display: flex; flex-direction: column; }
+  .clockbar .t span { font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .clockbar .t span.set { color: var(--warn-ink); }
+  .clockbar .t b { font-size: 44px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .clockbar .q { display: flex; gap: 6px; flex-wrap: wrap; }
+  .clockbar .q .btn { padding: 0 12px; }
+  .clockbar .q .btn.on { background: var(--text); border-color: var(--text); color: #fff; }
+  .clockbar .r { margin-left: auto; display: flex; gap: 6px; }
+  .clockbar .r .btn { font-size: 14px; padding: 0 12px; }
+  .custom { display: none; gap: 6px; align-items: center; }
+  .custom.on { display: flex; }
+  .custom input { font: inherit; font-size: 14px; padding: 8px; border: 1.5px solid var(--line); border-radius: var(--r); }
+  .sres { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--text); color: #fff; border-radius: var(--r); padding: 10px 16px; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .sres.show { opacity: 1; }
+  .go { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .go a, .go button { font: inherit; border: 0; text-align: left; border-radius: var(--r-lg); padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between;
+                      color: #fff; text-decoration: none; background: var(--accent); cursor: pointer; }
+  .go b { display: block; font-size: 26px; font-weight: 700; }
+  .go small { display: block; font-size: 14px; margin-top: 4px; opacity: .85; }
 </style>
 {% endblock %}
 {% block body %}
 <div class="canvas" id="canvas">
 <div class="head">
   <div class="brand">
-    <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>
-    <div><b>QR 출입 시스템 · 시연</b><small>팀 데드락 · 비밀번호 없는 공동현관</small></div>
+    <span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span>
+    <b>QR 출입 시스템 시연</b><small>팀 데드락</small>
   </div>
   <div class="pills">
     <span class="me" id="me"><span id="meText"></span></span>
     <span class="pill"><span class="dot" id="dotApt"></span>단지 서버</span>
     <span class="pill"><span class="dot" id="dotCourier"></span>택배사 서버</span>
-    <span class="pill"><span class="dot" id="dotLobby"></span><span id="lobbyCount">로비폰</span></span>
+    <span class="pill"><span class="dot" id="dotLobby"></span><span id="lobbyCount">로비</span></span>
+    <a id="panelLink" href="#" target="_blank" rel="noopener">테스트 패널</a>
   </div>
 </div>
 
@@ -102,53 +86,51 @@
   <section class="join">
     <h2>폰을 꺼내서<br>참여해 주세요</h2>
     {% if wifi %}
-    <div class="stepj"><i>1</i><span>와이파이 <b>{{ wifi.ssid }}</b><br><span class="sub">비밀번호 {{ wifi.password }}</span></span></div>
+    <p>와이파이 <b>{{ wifi.ssid }}</b>(비밀번호 {{ wifi.password }})에 연결하고 아래 QR을 찍으세요</p>
     {% else %}
-    <div class="stepj"><i>1</i><span>Pi와 같은 와이파이에 연결</span></div>
+    <p>Pi와 같은 와이파이에 연결하고 아래 QR을 찍으세요</p>
     {% endif %}
-    <div class="stepj"><i>2</i><span>아래 QR 찍고 역할 고르기</span></div>
     <div class="qr"><img src="/qr.png?d={{ hub_url | urlencode }}" alt="참여 QR"></div>
-    <div class="addr">{{ hub_url }}</div>
+    <div class="addr">주소로 열기 · {{ hub_url }}</div>
   </section>
 
   <div class="main">
     <section class="card devcard">
-      <div class="cardhead"><h2 id="devTitle">참여한 기기</h2><span class="muted" id="devOthers">5초마다 확인</span></div>
+      <div class="cardhead">
+        <h2 id="devTitle">참여한 기기</h2>
+        <div class="tick" role="img" id="tick" aria-label="다음 확인까지"><span class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></span><span id="tickText" class="num">5초 뒤 다시 확인</span></div>
+      </div>
       <div class="devices" id="devices"></div>
     </section>
 
-    <div class="lower">
-      <section class="card settings">
-        <div class="shead"><h2>설정</h2><a id="panelLink" href="#" target="_blank" rel="noopener">테스트 패널 ↗</a></div>
-        <div class="clockrow">
-          <span class="bigclock" id="demoClock">--:--:--</span>
-          <span class="ctag" id="clockTag">실제 시간</span>
-        </div>
-        <form class="setrow" id="clockForm">
+    <section class="card clockbar">
+      <div class="t"><span id="clockTag">실제 시간</span><b id="demoClock">--:--:--</b></div>
+      <div class="q">
+        <button type="button" class="btn" data-quick="09:00">09:00</button>
+        <button type="button" class="btn" data-quick="14:00">14:00</button>
+        <button type="button" class="btn" data-quick="19:00">19:00</button>
+        <button type="button" class="btn" id="customBtn" aria-expanded="false">직접 입력</button>
+        <button type="button" class="btn" id="realTime">실제 시간</button>
+        <form class="custom" id="clockForm">
           <input type="date" id="cDate" aria-label="날짜">
           <input type="time" id="cTime" aria-label="시각" required>
-          <button type="submit" class="sbtn dark">시각 맞추기</button>
+          <button type="submit" class="btn dark">맞추기</button>
         </form>
-        <div class="setrow">
-          <button type="button" class="sbtn" data-quick="09:00">09:00</button>
-          <button type="button" class="sbtn" data-quick="14:00">14:00</button>
-          <button type="button" class="sbtn" data-quick="19:00">19:00</button>
-          <button type="button" class="sbtn" id="realTime">실제 시간으로</button>
-        </div>
-        <div class="setrow bottom">
-          <button type="button" class="sbtn danger" id="resetAll">전체 초기화</button>
-          <button type="button" class="sbtn" id="release">발표자 해제</button>
-          <span class="sres" id="sres"></span>
-        </div>
-      </section>
-      <div class="go">
-        <a class="free" href="/present/office">관리사무소 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-        <a class="scen" href="/present/courier">택배사 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-        <button type="button" class="inner" id="innerDelivery">내부 택배 배달 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
       </div>
+      <div class="r">
+        <button type="button" class="btn danger" id="resetAll">전체 초기화</button>
+        <button type="button" class="btn" id="release">발표자 해제</button>
+      </div>
+    </section>
+
+    <div class="go">
+      <a class="role-office" href="/present/office"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"></path><path d="M9 21v-6h6v6M4 21h16"></path></svg><span><b>관리사무소 시연</b><small>3D 단지 · 출입 기록 · QR 폐기</small></span></a>
+      <a class="role-courier" href="/present/courier"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h13v10H1zM14 10h5l4 4v2h-9z"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg><span><b>택배사 시연</b><small>주문이 배송 일정으로 들어가요</small></span></a>
+      <a class="role-inner" href="/present/inner" id="innerDelivery"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11v17"></path><path d="M16 4l3 2v15M13 12h.01M3 21h18"></path></svg><span><b>내부 택배 배달 시연</b><small>세대 현관 안까지 배달</small></span></a>
     </div>
   </div>
 </div>
+<div class="sres" id="sres" role="status"></div>
 </div>
 
 <script>
@@ -168,17 +150,30 @@
   let me = "";
   try { me = localStorage.getItem("deviceId") || ""; } catch (e) {}
 
+  const ICON = {
+    resident: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path></svg>',
+    visitor: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>',
+    courier: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path></svg>',
+  };
+  // 5초마다 다시 확인: 1초에 한 칸씩 차는 막대
+  let lastFetch = Date.now();
+  function drawTick() {
+    const left = Math.max(0, 5 - Math.floor((Date.now() - lastFetch) / 1000));
+    document.querySelectorAll("#segs i").forEach((el, i) => el.classList.toggle("on", i < 5 - left));
+    $("tickText").textContent = left ? `${left}초 뒤 다시 확인` : "확인 중";
+    $("tick").setAttribute("aria-label", `다음 확인까지 ${left}초`);
+  }
   async function devices() {
+    lastFetch = Date.now();
     try {
       const { devices } = await (await fetch(`/api/hub/devices?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
       const list = devices.filter((d) => !d.me);
-      $("devTitle").textContent = `참여한 기기 · ${list.length}대`;
-      const cols = [["resident", "입주민"], ["visitor", "방문자"], ["courier", "택배기사"]];
+      const cols = [["resident", "입주민", ICON.resident], ["visitor", "방문자", ICON.visitor], ["courier", "택배기사", ICON.courier]];
       const others = list.filter((d) => !cols.some(([r]) => r === d.role)).length;
-      $("devOthers").textContent = others ? `그 밖의 기기 ${others}대` : "5초마다 확인";
-      $("devices").innerHTML = cols.map(([role, name]) => {
+      $("devTitle").textContent = `참여한 기기 ${list.length}대` + (others ? ` (그 밖의 기기 ${others}대 포함)` : "");
+      $("devices").innerHTML = cols.map(([role, name, icon]) => {
         const mine = list.filter((d) => d.role === role), shown = mine.slice(0, 3), more = mine.length - shown.length;
-        return `<div class="rcol role-${role}"><div class="rh">${name}<span>${mine.length}대</span></div>`
+        return `<div class="rcol role-${role}"><div class="rh">${icon}${name}<span>${mine.length}대</span></div>`
           + shown.map((d) => `<div class="dev"><b>${esc(d.detail || d.role_name)}</b><small>${esc(d.kind)} · ${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
           + (more > 0 ? `<div class="dev more">외 ${more}대 더</div>` : "")
           + (mine.length ? "" : `<div class="dev wait">${name} 폰을 기다리는 중…</div>`) + "</div>";
@@ -191,7 +186,7 @@
       const data = await (await fetch("/api/live", { cache: "no-store" })).json();
       $("dotApt").className = "dot on";
       const on = data.lobbies.filter((l) => l.online).length;
-      $("lobbyCount").textContent = `로비폰 ${on}/${data.lobbies.length}`;
+      $("lobbyCount").textContent = `로비 ${on}/${data.lobbies.length}`;
       $("dotLobby").className = "dot " + (on === data.lobbies.length ? "on" : "off");
     } catch (e) { $("dotApt").className = "dot off"; }
     try {
@@ -205,7 +200,7 @@
       const st = await (await fetch(`/api/presenter?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
       const box = $("me");
       if (st.mine) {
-        box.className = "me mine"; $("meText").textContent = "✓ 이 기기가 발표자 기기입니다";
+        box.className = "me mine"; $("meText").textContent = "이 기기가 발표자 기기예요";
       } else {
         box.className = "me other";
         $("meText").textContent = st.claimed ? "다른 기기가 발표자예요 (보기 전용)" : "발표자 기기가 아니에요 · Pi 화면의 QR을 찍어 주세요";
@@ -213,7 +208,9 @@
     } catch (e) {}
   }
   // ---------- 설정 ----------
-  const say = (t) => { $("sres").textContent = t; };
+  let sayTimer;
+  const say = (t) => { const el = $("sres"); el.textContent = t; el.classList.add("show");
+                       clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove("show"), 3500); };
   const post = async (url, body) => {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
                                    body: JSON.stringify({ device: me, ...body }) });
@@ -233,24 +230,34 @@
       const c = await (await fetch("/api/clock", { cache: "no-store" })).json();
       skew = c.epoch * 1000 - (t0 + Date.now()) / 2;
       clockSet = c.set;
-      $("clockTag").textContent = c.set ? "시연 시각" : "실제 시간";
-      $("clockTag").className = "ctag" + (c.set ? " set" : "");
+      const d = new Date(c.epoch * 1000), days = "일월화수목금토";
+      $("clockTag").textContent = `${c.set ? "시연 시각" : "실제 시간"} · ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
+      $("clockTag").className = c.set ? "set" : "";
+      if (!c.set) document.querySelectorAll("[data-quick]").forEach((b) => b.classList.remove("on"));
       if (!$("cDate").value) $("cDate").value = c.date;
     } catch (e) {}
   }
   function drawClock() {
     const d = new Date(Date.now() + skew);
     const p = (n) => String(n).padStart(2, "0");
-    $("demoClock").textContent = `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    $("demoClock").textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
   async function setClock(body) {
     const r = await post("/api/clock", body);
     say(r.ok ? (body.real ? "실제 시간으로 돌아갔어요" : `시연 시각을 ${body.time}(으)로 맞췄어요`) : (r.error || "바꾸지 못했어요"));
     await syncClock(); drawClock();
   }
-  $("clockForm").addEventListener("submit", (e) => { e.preventDefault(); setClock({ date: $("cDate").value, time: $("cTime").value }); });
-  document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => setClock({ date: $("cDate").value, time: b.dataset.quick })));
+  $("clockForm").addEventListener("submit", (e) => { e.preventDefault(); document.querySelectorAll("[data-quick]").forEach((x) => x.classList.remove("on")); setClock({ date: $("cDate").value, time: $("cTime").value }); });
+  document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-quick]").forEach((x) => x.classList.toggle("on", x === b));
+    setClock({ date: $("cDate").value, time: b.dataset.quick });
+  }));
   $("realTime").addEventListener("click", () => setClock({ real: true }));
+  $("customBtn").addEventListener("click", () => {
+    const on = $("clockForm").classList.toggle("on");
+    $("customBtn").setAttribute("aria-expanded", on);
+    if (on) $("cTime").focus();
+  });
   syncClock(); drawClock();
   setInterval(drawClock, 1000); setInterval(syncClock, 10000);
 
@@ -273,7 +280,7 @@
   });
   whoAmI(); setInterval(whoAmI, 5000);
   devices(); status();
-  setInterval(devices, 5000);
+  setInterval(devices, 5000); setInterval(drawTick, 250);
   setInterval(status, 3000);
 })();
 </script>
