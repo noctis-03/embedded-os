@@ -9,13 +9,14 @@ import queue
 import threading
 import time
 
+from common import clock
 from flask import Flask, Response, jsonify, render_template, request
 
 from lobby.server_client import AptClient
 from lobby.ui_state import UIState
 
 
-def create_app(state: UIState, scan_queue: "queue.Queue | None" = None) -> Flask:
+def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None) -> Flask:
     """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서)."""
     app = Flask(__name__)
 
@@ -35,7 +36,7 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None) -> Flask
             version = -1
             while True:
                 version, data = state.wait_change(version, timeout=15)
-                data["now"] = time.time()
+                data["now"] = clock.time()
                 yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
         return Response(stream(), mimetype="text/event-stream",
                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -48,6 +49,26 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None) -> Flask
         AptClient.blocked = blocked
         state.update(blocked=blocked, online=False if blocked else state.data["online"])
         return jsonify(blocked=blocked)
+
+    @app.post("/api/reset")
+    def reset():
+        """시연용 전체 초기화: 이 로비폰의 기록(사용한 QR·오프라인 대기·출입 기록)을 지운다."""
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify(ok=False), 403             # Pi 안(단지 서버)에서만
+        if db_path:
+            import sqlite3
+            conn = sqlite3.connect(db_path, timeout=5)
+            try:
+                with conn:
+                    for table in ("used_tokens", "pending_sync", "access_log"):
+                        conn.execute(f"DELETE FROM {table}")
+            except sqlite3.OperationalError:
+                pass                                  # 아직 표가 없음
+            finally:
+                conn.close()
+        AptClient.blocked = False
+        state.update(status="idle", blocked=False)
+        return jsonify(ok=True)
 
     @app.post("/api/scan")
     def scan():
@@ -74,11 +95,11 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None) -> Flask
     return app
 
 
-def start(state: UIState, port: int, scan_queue=None) -> None:
+def start(state: UIState, port: int, scan_queue=None, db_path=None) -> None:
     import flask.cli
     flask.cli.show_server_banner = lambda *args, **kwargs: None    # "Serving Flask app" 줄 숨기기
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    app = create_app(state, scan_queue)
+    app = create_app(state, scan_queue, db_path)
     threading.Thread(target=lambda: app.run(host="0.0.0.0", port=port, threaded=True,
                                             use_reloader=False),
                      daemon=True).start()

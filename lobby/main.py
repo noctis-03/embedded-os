@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 
+from common import clock
 from common.tokens import (
     PARCEL_PREFIX,
     TokenError,
@@ -109,12 +110,12 @@ class Lobby:
             self.ui.update(status="checking")
         if self.hardware:
             self.hardware.processing()
-        allowed, kind, reason, label = self.decide(text, dt.datetime.now())
+        allowed, kind, reason, label = self.decide(text, clock.now())
         title, explain = friendly(reason, allowed, config.LOBBY_DONG)
         self.store.log(kind, allowed, reason, label or text[:60])
         if self.wake:
             self.wake.set()
-        print(f"[{dt.datetime.now():%H:%M:%S}] {'허용' if allowed else '거부'} - {reason}"
+        print(f"[{clock.now():%H:%M:%S}] {'허용' if allowed else '거부'} - {reason}"
               + (f" | {label}" if label else "")
               + (f" (인식 {decode_seconds:.2f}초)" if decode_seconds else ""))
         show_seconds = config.DOOR_OPEN_SECONDS if allowed else config.DENIED_SHOW_SECONDS
@@ -122,7 +123,7 @@ class Lobby:
             time.sleep(max(0.0, config.CHECKING_MIN_SECONDS - (time.monotonic() - started)))
             self.ui.update(status="allowed" if allowed else "denied", kind=kind, title=title,
                            explain=explain, label=label, reason=reason,
-                           until=time.time() + show_seconds, duration=show_seconds)
+                           until=clock.time() + show_seconds, duration=show_seconds)
         shown_at = time.monotonic()
         if self.hardware:
             if allowed:
@@ -229,7 +230,7 @@ def main() -> None:
         ui = UIState(config.LOBBY_ID)
         AptClient.on_status = lambda online: ui.update(online=online and not AptClient.blocked)
         sim = scan_queue if (args.input == "web" or args.sim_scan) else None
-        web.start(ui, config.WEB_PORT, sim)
+        web.start(ui, config.WEB_PORT, sim, config.DB_PATH)
         print(f"로비폰 화면: http://localhost:{config.WEB_PORT}  (다른 기기: http://<Pi 주소>:{config.WEB_PORT})")
 
     store, client = Store(config.DB_PATH), make_client()

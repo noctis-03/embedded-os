@@ -8,12 +8,14 @@
 import base64
 import time
 
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from common.tokens import TokenError, b64u_decode
+from common import clock
 
 VISITOR_PREFIX = "V1."
 SLOT_SECONDS = 30
@@ -21,7 +23,7 @@ SLOT_TOLERANCE = 1          # 시계 오차를 고려해 앞뒤 1슬롯(30초)�
 
 
 def current_slot(now: float | None = None) -> int:
-    return int((time.time() if now is None else now) // SLOT_SECONDS)
+    return int((clock.time() if now is None else now) // SLOT_SECONDS)
 
 
 def signed_message(invite_id: str, slot: int) -> bytes:

@@ -21,6 +21,7 @@ from flask import Flask, jsonify, render_template, request
 
 from common.tokens import b64u_encode, load_private_key, make_parcel_token
 from common.visitor_token import current_slot, signed_message
+from common import clock
 from common import complex as cx
 from courier_server.keygen import KEYS_DIR
 from lobby import config as lobby_config
@@ -85,11 +86,11 @@ class Panel:
         dong = dong or self.dong
         key = key or load_private_key(KEYS_DIR / "CJ.pem")
         invoice = "".join(random.choices("0123456789", k=10))
-        return make_parcel_token(key, company, dong, "1203", dt.date.today().isoformat(),
+        return make_parcel_token(key, company, dong, "1203", clock.today().isoformat(),
                                  window, invoice)
 
     def invite(self, start_h: float = -1, end_h: float = 2) -> str:
-        now = dt.datetime.now()
+        now = clock.now()
         res = requests.post(f"{self.apt_url}/invites", verify=False, allow_redirects=False,
                             timeout=3, data={
                                 "dong": self.dong, "ho": "1203",

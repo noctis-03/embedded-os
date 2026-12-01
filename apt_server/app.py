@@ -31,6 +31,7 @@ import time
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
 
 from apt_server.db import now_text, session
+from common import clock
 from common import complex as cx
 from common.tokens import TokenError
 from common.visitor_token import (
@@ -175,7 +176,7 @@ def old_admin():
 def live():
     """3D 현황이 1초마다 묻는다: 로비폰 상태, 세대 상태, since 이후 새 출입 사건."""
     since = request.args.get("since", type=int)
-    now = dt.datetime.now()
+    now = clock.now()
     now_min = now.isoformat(timespec="minutes")
     today = now.date().isoformat()
     with db() as conn:
@@ -264,7 +265,7 @@ def presenter_claim_api():
         if _presenter["device"]:
             return jsonify(ok=False, reason="이미 발표자 기기가 있어요."), 409
         _presenter.update(device=device, kind=device_kind(request.headers.get("User-Agent", "")),
-                          at=dt.datetime.now().strftime("%H:%M"))
+                          at=clock.now().strftime("%H:%M"))
     return jsonify(ok=True)
 
 
@@ -287,6 +288,62 @@ def presenter_reset():
     return jsonify(ok=True)
 
 
+# ---------------- 설정: 시연 시계 · 전체 초기화 (발표자 기기나 Pi에서만) ----------------
+
+def _may_configure(device: str) -> bool:
+    with _presenter_lock:
+        return _is_pi_itself() or (bool(device) and device == _presenter["device"])
+
+
+@app.get("/api/clock")
+def clock_state():
+    now = clock.now()
+    return jsonify(epoch=clock.time(), set=clock.is_set(), date=now.date().isoformat(),
+                   time=now.strftime("%H:%M:%S"))
+
+
+@app.post("/api/clock")
+def clock_set():
+    data = request.get_json(silent=True) or {}
+    if not _may_configure(str(data.get("device", ""))):
+        return jsonify(ok=False, error="발표자 기기나 Pi에서만 바꿀 수 있어요"), 403
+    if data.get("real"):
+        clock.reset()
+        return jsonify(ok=True)
+    try:
+        date = dt.date.fromisoformat(str(data.get("date") or clock.today().isoformat()))
+        hour, minute = (int(x) for x in str(data.get("time", "")).split(":")[:2])
+        target = dt.datetime.combine(date, dt.time(hour, minute))
+    except (ValueError, TypeError):
+        return jsonify(ok=False, error="날짜·시각 형식 오류"), 400
+    clock.set_to(target)
+    return jsonify(ok=True)
+
+
+@app.post("/api/reset-all")
+def reset_all():
+    """시연 데이터 전체 초기화: 초대·택배 사용·출입 기록, 배송 일정, 로비폰 3대의 기록.
+    키·인증서·발표자 지정·시연 시계는 그대로."""
+    import requests
+    data = request.get_json(silent=True) or {}
+    if not _may_configure(str(data.get("device", ""))):
+        return jsonify(ok=False, error="발표자 기기나 Pi에서만 초기화할 수 있어요"), 403
+    with db() as conn:
+        for table in ("invites", "parcels", "access_log"):
+            conn.execute(f"DELETE FROM {table}")
+    done = {"단지 서버": True}
+    try:
+        done["택배사 서버"] = requests.post(f"{app.config['COURIER_URL']}/api/reset", timeout=3).ok
+    except requests.RequestException:
+        done["택배사 서버"] = False
+    for dong, port in cx.LOBBY_PORTS.items():
+        try:
+            done[f"{dong}동 로비폰"] = requests.post(f"http://127.0.0.1:{port}/api/reset", timeout=3).ok
+        except requests.RequestException:
+            done[f"{dong}동 로비폰"] = False
+    return jsonify(ok=all(done.values()), done=done)
+
+
 @app.get("/present")
 def presenter():
     return render_template("present.html", role="presenter", role_detail="발표자 홈",
@@ -303,7 +360,7 @@ def presenter_stage(mode):
                                **_present_context())
     if mode == "courier":
         return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
-                               dates=delivery_dates(dt.datetime.now()), **_present_context())
+                               dates=delivery_dates(clock.now()), **_present_context())
     abort(404)
 
 
@@ -350,7 +407,7 @@ def present_network_state():
 
 @app.get("/api/office/overview")
 def office_overview():
-    now = dt.datetime.now()
+    now = clock.now()
     with db() as conn:
         invites = conn.execute("SELECT * FROM invites ORDER BY created DESC LIMIT 30").fetchall()
         parcels = conn.execute("SELECT * FROM parcels ORDER BY COALESCE(used_at, '') DESC, rowid DESC "
@@ -409,7 +466,7 @@ def invite_status(inv, now: dt.datetime) -> tuple[str, str]:
 def create_invite():
     """(호환용) 동·호를 폼으로 받아 초대를 만든다."""
     form = request.form
-    start, end = visit_window(form, dt.datetime.now().replace(second=0, microsecond=0))
+    start, end = visit_window(form, clock.now().replace(second=0, microsecond=0))
     invite_id = insert_invite(form.get("dong", "101").strip(), form.get("ho", "1203").strip(),
                               start, end, form.get("guest", "").strip())
     return redirect(url_for("show_invite", invite_id=invite_id))
@@ -452,7 +509,7 @@ def unit_invites(dong: str, ho: str):
     with db() as conn:
         rows = conn.execute("SELECT * FROM invites WHERE dong = ? AND ho = ? "
                             "ORDER BY created DESC LIMIT 30", (dong, ho)).fetchall()
-    now = dt.datetime.now()
+    now = clock.now()
     return [dict(row, status=invite_status(row, now)) for row in rows]
 
 
@@ -464,7 +521,7 @@ def resident_default():
 @app.get("/home/<dong>/<ho>")
 def resident_home(dong, ho):
     dong, ho = unit_or_404(dong, ho)
-    now = dt.datetime.now()
+    now = clock.now()
     return render_template("resident.html", dong=dong, ho=ho, invites=unit_invites(dong, ho),
                            role="resident", role_detail=f"{dong}동 {ho}호", tab="invite",
                            default_start=now.strftime("%Y-%m-%dT%H:%M"),
@@ -474,7 +531,7 @@ def resident_home(dong, ho):
 @app.post("/home/<dong>/<ho>/invites")
 def resident_create(dong, ho):
     dong, ho = unit_or_404(dong, ho)
-    start, end = visit_window(request.form, dt.datetime.now().replace(second=0, microsecond=0))
+    start, end = visit_window(request.form, clock.now().replace(second=0, microsecond=0))
     invite_id = insert_invite(dong, ho, start, end, request.form.get("guest", "").strip())
     return redirect(url_for("resident_share", dong=dong, ho=ho, invite_id=invite_id))
 
@@ -506,7 +563,7 @@ def resident_share(dong, ho, invite_id):
     return render_template("resident_share.html", dong=dong, ho=ho, invite=invite, link=link,
                            role="resident", role_detail=f"{dong}동 {ho}호",
                            text=share_text(invite, link),
-                           status=invite_status(invite, dt.datetime.now()))
+                           status=invite_status(invite, clock.now()))
 
 
 @app.post("/home/<dong>/<ho>/invites/<invite_id>/cancel")
@@ -578,6 +635,7 @@ def visitor_page(invite_id):
         abort(404)
     guest = invite["guest"] or "방문자"
     return render_template("visitor.html", invite=invite, slot_seconds=SLOT_SECONDS, role="visitor",
+                           server_epoch=clock.time(),
                            role_detail=f"{guest} 초대 · {invite['dong']}동 {invite['ho']}호")
 
 
@@ -590,7 +648,7 @@ def visitor_inbox():
 def open_invites():
     """시뮬레이션용 '받은 초대함': 아직 아무 폰도 열지 않은, 유효한 초대.
     실제로는 입주민이 보낸 링크(카톡·문자)나 QR로 받는다."""
-    now = dt.datetime.now()
+    now = clock.now()
     with db() as conn:
         rows = conn.execute("SELECT * FROM invites WHERE device_pub IS NULL AND revoked = 0 "
                             "AND used_at IS NULL ORDER BY created DESC LIMIT 20").fetchall()
@@ -672,7 +730,7 @@ def delivery_dates(now: dt.datetime) -> list[dict]:
 def resident_shop(dong, ho):
     dong, ho = unit_or_404(dong, ho)
     return render_template("resident_shop.html", dong=dong, ho=ho, items=SHOP_ITEMS, shop=SHOP_NAME,
-                           dates=delivery_dates(dt.datetime.now()), role="resident",
+                           dates=delivery_dates(clock.now()), role="resident",
                            role_detail=f"{dong}동 {ho}호", tab="shop")
 
 
@@ -733,12 +791,12 @@ def courier_schedule():
     """택배사 시연 화면: 배송 일정표."""
     date = request.args.get("date", "")
     if date == "today":                              # 폰 시계가 아니라 Pi(서버) 시계 기준
-        date = dt.date.today().isoformat()
+        date = clock.today().isoformat()
     items, windows = merged_schedule(date=date)
     if items is None:
         return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
-    return jsonify(ok=True, items=items, windows=windows, now=dt.datetime.now().strftime("%H:%M"),
-                   today=dt.date.today().isoformat())
+    return jsonify(ok=True, items=items, windows=windows, now=clock.now().strftime("%H:%M"),
+                   today=clock.today().isoformat())
 
 
 @app.route("/courier/api/<path:path>", methods=["GET", "POST"])
@@ -782,7 +840,7 @@ def verify_visitor():
     token = data.get("token", "")
     lobby_dong = str(data.get("lobby_dong", ""))
     lobby_id = str(data.get("lobby_id", "?"))
-    now = dt.datetime.now()
+    now = clock.now()
 
     def reject(reason):
         return jsonify(allowed=False, reason=reason)

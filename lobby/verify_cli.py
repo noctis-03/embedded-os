@@ -7,6 +7,7 @@ import argparse
 import datetime as dt
 from pathlib import Path
 
+from common import clock
 from common.tokens import (
     PARCEL_PREFIX,
     TokenError,
@@ -43,7 +44,7 @@ def main() -> None:
     try:
         payload = parse_and_verify_parcel(token, keys)
         print(f"1) 서명 확인: 통과 ({payload['c']})")
-        check_parcel_rules(payload, dt.datetime.now(), config.LOBBY_DONG)
+        check_parcel_rules(payload, clock.now(), config.LOBBY_DONG)
         print(f"2) 동·날짜·시간창: 통과 ({payload['d']}동 {payload['h']}호, "
               f"{payload['dt']} {payload['w']})")
         print("결과: 허용")

@@ -10,3 +10,4 @@ apt_server/data/
 .venv/
 # 각 기기에서 keygen으로 만든 공개키
 lobby/trusted_keys/*.pub
+data/

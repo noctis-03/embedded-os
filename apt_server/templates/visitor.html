@@ -58,8 +58,18 @@ async function register(pair) {
 }
 
 let lastSlot = null;
+// 폰 시계가 아니라 서버의 시연 시계 기준으로 30초 QR을 만든다
+let skew = {{ server_epoch }} * 1000 - Date.now();
+async function syncClock() {
+  try {
+    const t0 = Date.now();
+    const c = await (await fetch("/api/clock", { cache: "no-store" })).json();
+    skew = c.epoch * 1000 - (t0 + Date.now()) / 2;
+  } catch (e) {}
+}
+
 async function tick(pair) {
-  const now = Date.now() / 1000;
+  const now = (Date.now() + skew) / 1000;
   const slot = Math.floor(now / SLOT);
   $("timer").textContent = `${SLOT - Math.floor(now % SLOT)}초 후 새 QR`;
   if (slot === lastSlot) return;
@@ -84,6 +94,8 @@ async function tick(pair) {
                       "ho": invite.ho, "start": invite.start, "end": invite.end} | tojson }});
       localStorage.setItem("myInvites", JSON.stringify(mine.slice(0, 10)));
     } catch (e) {}
+    await syncClock();
+    setInterval(syncClock, 20000);
     await tick(pair);
     setInterval(() => tick(pair).catch((e) => ($("status").textContent = e.message)), 1000);
   } catch (e) {

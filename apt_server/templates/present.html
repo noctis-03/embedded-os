@@ -50,6 +50,22 @@
   .open h2 { margin-bottom: 4px; }
   .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: #F6F5F2; color: #18181B; text-decoration: none; font-size: 15px; font-weight: 700; }
   .link.dark { background: #18181B; color: #fff; }
+  .settings { display: flex; flex-direction: column; gap: 9px; }
+  .shead { display: flex; justify-content: space-between; align-items: baseline; }
+  .shead a { font-size: 13px; color: #57534e; }
+  .clockrow { display: flex; align-items: center; gap: 10px; }
+  .bigclock { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+  .ctag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #F1EFEA; color: #57534e; }
+  .ctag.set { background: #FEF3C7; color: #8A5100; }
+  .setrow { display: flex; gap: 6px; align-items: center; }
+  .setrow input { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid #d6d3d1; border-radius: 10px; min-width: 0; }
+  .setrow input[type=date] { flex: 1.2; } .setrow input[type=time] { flex: 1; }
+  .sbtn { font: inherit; font-size: 13px; border: 1px solid #d6d3d1; background: #fff; color: #1c1917; border-radius: 10px; padding: 7px 11px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+  .sbtn.dark { background: #18181B; color: #fff; border-color: #18181B; font-weight: 700; }
+  .sbtn.danger { color: #B42318; border-color: #F3C9C4; font-weight: 700; }
+  .sbtn.danger.sure { background: #B42318; color: #fff; border-color: #B42318; }
+  .setrow.bottom { margin-top: auto; }
+  .sres { font-size: 12px; color: #57534e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scen-empty { flex: 1; border: 1.5px dashed #D4D2CC; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #57534e; font-size: 14px; }
   .lobbies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .lob { border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: #18181B; }
@@ -74,7 +90,7 @@
     <div><b>QR 출입 시스템 · 시연</b><small>팀 데드락 · 비밀번호 없는 공동현관</small></div>
   </div>
   <div class="pills">
-    <span class="me" id="me"><span id="meText"></span><button type="button" id="release">해제</button></span>
+    <span class="me" id="me"><span id="meText"></span></span>
     <span class="pill"><span class="dot" id="dotApt"></span>단지 서버</span>
     <span class="pill"><span class="dot" id="dotCourier"></span>택배사 서버</span>
     <span class="pill"><span class="dot" id="dotLobby"></span><span id="lobbyCount">로비폰</span></span>
@@ -101,10 +117,28 @@
     </section>
 
     <div class="lower">
-      <section class="card open">
-        <h2>상황별 시연</h2>
-        <a class="link" id="panelLink" href="#">테스트 패널</a>
-        <div class="scen-empty">상황 항목은 정하는 중이에요</div>
+      <section class="card settings">
+        <div class="shead"><h2>설정</h2><a id="panelLink" href="#" target="_blank" rel="noopener">테스트 패널 ↗</a></div>
+        <div class="clockrow">
+          <span class="bigclock" id="demoClock">--:--:--</span>
+          <span class="ctag" id="clockTag">실제 시간</span>
+        </div>
+        <form class="setrow" id="clockForm">
+          <input type="date" id="cDate" aria-label="날짜">
+          <input type="time" id="cTime" aria-label="시각" required>
+          <button type="submit" class="sbtn dark">시각 맞추기</button>
+        </form>
+        <div class="setrow">
+          <button type="button" class="sbtn" data-quick="09:00">09:00</button>
+          <button type="button" class="sbtn" data-quick="14:00">14:00</button>
+          <button type="button" class="sbtn" data-quick="19:00">19:00</button>
+          <button type="button" class="sbtn" id="realTime">실제 시간으로</button>
+        </div>
+        <div class="setrow bottom">
+          <button type="button" class="sbtn danger" id="resetAll">전체 초기화</button>
+          <button type="button" class="sbtn" id="release">발표자 해제</button>
+          <span class="sres" id="sres"></span>
+        </div>
       </section>
       <div class="go">
         <a class="free" href="/present/office">관리사무소 시연<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
@@ -163,17 +197,71 @@
       const st = await (await fetch(`/api/presenter?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
       const box = $("me");
       if (st.mine) {
-        box.className = "me mine"; $("meText").textContent = "✓ 이 기기가 발표자 기기입니다"; $("release").style.display = "";
+        box.className = "me mine"; $("meText").textContent = "✓ 이 기기가 발표자 기기입니다";
       } else {
-        box.className = "me other"; $("release").style.display = "none";
+        box.className = "me other";
         $("meText").textContent = st.claimed ? "다른 기기가 발표자예요 (보기 전용)" : "발표자 기기가 아니에요 · Pi 화면의 QR을 찍어 주세요";
       }
     } catch (e) {}
   }
+  // ---------- 설정 ----------
+  const say = (t) => { $("sres").textContent = t; };
+  const post = async (url, body) => {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify({ device: me, ...body }) });
+    return res.json().catch(() => ({ ok: false }));
+  };
   $("release").addEventListener("click", async () => {
-    await fetch("/api/presenter/reset", { method: "POST", headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({ device: me }) });
+    const r = await post("/api/presenter/reset", {});
+    say(r.ok ? "발표자 지정을 풀었어요 · Pi 화면의 새 QR로 다시 지정" : (r.reason || "해제하지 못했어요"));
     whoAmI();
+  });
+
+  // 시연 시계: 서버 시각을 받아 화면에서 1초씩 흘려 보여 준다
+  let skew = 0, clockSet = false;
+  async function syncClock() {
+    try {
+      const t0 = Date.now();
+      const c = await (await fetch("/api/clock", { cache: "no-store" })).json();
+      skew = c.epoch * 1000 - (t0 + Date.now()) / 2;
+      clockSet = c.set;
+      $("clockTag").textContent = c.set ? "시연 시각" : "실제 시간";
+      $("clockTag").className = "ctag" + (c.set ? " set" : "");
+      if (!$("cDate").value) $("cDate").value = c.date;
+    } catch (e) {}
+  }
+  function drawClock() {
+    const d = new Date(Date.now() + skew);
+    const p = (n) => String(n).padStart(2, "0");
+    $("demoClock").textContent = `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+  async function setClock(body) {
+    const r = await post("/api/clock", body);
+    say(r.ok ? (body.real ? "실제 시간으로 돌아갔어요" : `시연 시각을 ${body.time}(으)로 맞췄어요`) : (r.error || "바꾸지 못했어요"));
+    await syncClock(); drawClock();
+  }
+  $("clockForm").addEventListener("submit", (e) => { e.preventDefault(); setClock({ date: $("cDate").value, time: $("cTime").value }); });
+  document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => setClock({ date: $("cDate").value, time: b.dataset.quick })));
+  $("realTime").addEventListener("click", () => setClock({ real: true }));
+  syncClock(); drawClock();
+  setInterval(drawClock, 1000); setInterval(syncClock, 10000);
+
+  // 전체 초기화: 두 번 눌러야 실행
+  let armed = false;
+  $("resetAll").addEventListener("click", async () => {
+    const b = $("resetAll");
+    if (!armed) {
+      armed = true; b.classList.add("sure"); b.textContent = "정말 초기화?";
+      setTimeout(() => { armed = false; b.classList.remove("sure"); b.textContent = "전체 초기화"; }, 3000);
+      return;
+    }
+    armed = false; b.classList.remove("sure"); b.textContent = "초기화 중…"; b.disabled = true;
+    const r = await post("/api/reset-all", {});
+    b.textContent = "전체 초기화"; b.disabled = false;
+    if (r.done) {
+      const failed = Object.entries(r.done).filter(([, ok]) => !ok).map(([k]) => k);
+      say(failed.length ? `일부 실패: ${failed.join(", ")}` : "초기화 완료 · 초대·택배·배송 일정·출입 기록을 모두 지웠어요");
+    } else say(r.error || "초기화하지 못했어요");
   });
   whoAmI(); setInterval(whoAmI, 5000);
   devices(); status();

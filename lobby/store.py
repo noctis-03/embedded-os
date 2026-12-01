@@ -5,7 +5,9 @@
 """
 import datetime as dt
 import sqlite3
+
 from pathlib import Path
+from common import clock
 
 
 class Store:
@@ -35,7 +37,7 @@ class Store:
 
     @staticmethod
     def _now() -> str:
-        return dt.datetime.now().isoformat(timespec="seconds")
+        return clock.now().isoformat(timespec="seconds")
 
     def is_used(self, key: str) -> bool:
         row = self.db.execute("SELECT 1 FROM used_tokens WHERE key = ?", (key,)).fetchone()

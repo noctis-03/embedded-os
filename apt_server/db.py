@@ -1,8 +1,10 @@
 """단지 서버 DB (SQLite). 요청마다 새 연결을 열어 스레드 문제를 피한다."""
 import datetime as dt
 import sqlite3
+
 from contextlib import contextmanager
 from pathlib import Path
+from common import clock
 
 DB_PATH = Path(__file__).resolve().parent / "data" / "apt.db"
 
@@ -40,7 +42,7 @@ CREATE TABLE IF NOT EXISTS access_log (
 
 
 def now_text() -> str:
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return clock.now().isoformat(timespec="seconds")
 
 
 def connect(path=None) -> sqlite3.Connection:

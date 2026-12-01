@@ -11,6 +11,7 @@ API
   POST /api/deliveries/<운송장>/cancel 배송 취소 (주문 취소)
   POST /api/issue                   일정 없이 직접 QR 발급 {"dong","ho","window": "now2h"|"today"|"HH:MM-HH:MM"}
   GET  /api/deliveries              오늘 QR을 발급한 배송 (QR 문자열 포함)
+  POST /api/reset                   시연용 전체 초기화 (Pi 안에서만)
   GET  /api/health
 """
 import datetime as dt
@@ -19,6 +20,7 @@ import re
 
 from flask import Flask, jsonify, request
 
+from common import clock
 from common.tokens import load_private_key, make_parcel_token
 from courier_server import schedule
 from courier_server.keygen import KEYS_DIR, ensure
@@ -58,7 +60,7 @@ def create_app(db_path=None) -> Flask:
         item = str(data.get("item", "")).strip()[:40]
         if not valid_unit(dong, ho) or not item:
             return jsonify(error="주문 정보가 올바르지 않아요"), 400
-        now = dt.datetime.now()
+        now = clock.now()
         try:
             date = dt.date.fromisoformat(str(data.get("date", "")))
         except ValueError:
@@ -88,7 +90,7 @@ def create_app(db_path=None) -> Flask:
                 return jsonify(error="취소된 배송이에요"), 409
             if d["status"] != "issued":
                 conn.execute("UPDATE deliveries SET status = 'issued', issued_at = ? WHERE invoice = ?",
-                             (dt.datetime.now().isoformat(timespec="seconds"), invoice))
+                             (clock.now().isoformat(timespec="seconds"), invoice))
                 d = schedule.get(conn, invoice)
         return jsonify({**d, "token": sign(d)})
 
@@ -100,7 +102,7 @@ def create_app(db_path=None) -> Flask:
                 return jsonify(error="없는 배송이에요"), 404
             if d["status"] != "cancelled":
                 conn.execute("UPDATE deliveries SET status = 'cancelled', cancelled_at = ? WHERE invoice = ?",
-                             (dt.datetime.now().isoformat(timespec="seconds"), invoice))
+                             (clock.now().isoformat(timespec="seconds"), invoice))
                 d = schedule.get(conn, invoice)
         return jsonify(d)
 
@@ -110,7 +112,7 @@ def create_app(db_path=None) -> Flask:
         dong, ho = str(data.get("dong", "")).strip(), str(data.get("ho", "")).strip()
         if not valid_unit(dong, ho):
             return jsonify(error="동·호를 숫자로 입력하세요"), 400
-        now = dt.datetime.now()
+        now = clock.now()
         with db() as conn:
             d = schedule.create(conn, company=COMPANY, shop="직접 발급", item="택배", dong=dong, ho=ho,
                                 date=now.date().isoformat(), now=now, status="issued",
@@ -119,12 +121,21 @@ def create_app(db_path=None) -> Flask:
 
     @app.get("/api/deliveries")
     def list_deliveries():
-        today = dt.date.today().isoformat()
+        today = clock.today().isoformat()
         with db() as conn:
             items = [d for d in schedule.listing(conn, today) if d["status"] == "issued"]
         items.sort(key=lambda d: d["issued_at"] or "", reverse=True)
         return jsonify(items=[{**d, "token": sign(d), "issued": (d["issued_at"] or "")[11:19]}
                               for d in items])
+
+    @app.post("/api/reset")
+    def reset():
+        """시연용 전체 초기화: 배송 일정을 모두 지운다 (Pi 안에서만)."""
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify(ok=False), 403
+        with db() as conn:
+            conn.execute("DELETE FROM deliveries")
+        return jsonify(ok=True)
 
     @app.get("/api/health")
     def health():

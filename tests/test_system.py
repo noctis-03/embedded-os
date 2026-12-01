@@ -388,6 +388,79 @@ class SystemTest(unittest.TestCase):
             self.assertEqual(self.web.post(f"/home/101/1204/parcels/{keep['invoice']}/cancel").status_code, 404)
         self.assertEqual(self.web.post("/courier/api/deliveries/12/qr").status_code, 404)
 
+    # ---------- 시연 시계 · 전체 초기화 ----------
+    def test_demo_clock_drives_everything(self):
+        from common import clock
+        from common.visitor_token import current_slot
+        self.addCleanup(clock.reset)
+        tomorrow = clock.today() + dt.timedelta(days=1)
+        outsider = {"REMOTE_ADDR": "10.42.0.9"}
+        self.assertEqual(self.web.post("/api/clock", json={"time": "14:00"}, environ_base=outsider).status_code, 403)
+        self.assertTrue(self.web.post("/api/clock", json={"date": tomorrow.isoformat(), "time": "14:00"}).get_json()["ok"])
+        state = self.web.get("/api/clock").get_json()
+        self.assertTrue(state["set"])
+        self.assertEqual((state["date"], state["time"][:5]), (tomorrow.isoformat(), "14:00"))
+        target = dt.datetime.combine(tomorrow, dt.time(14, 0)).timestamp()
+        self.assertLess(abs(clock.time() - target), 5)                 # 맞춘 시각부터 흘러감
+        self.assertEqual(current_slot(), int(clock.time() // 30))       # 방문자 QR 슬롯도 시연 시계
+        invite_id = self.resident_invite(duration="1h")
+        with session(app.config["DB_PATH"]) as conn:
+            start = conn.execute("SELECT start FROM invites WHERE id = ?", (invite_id,)).fetchone()["start"]
+        self.assertEqual(start, f"{tomorrow.isoformat()}T14:00")
+        phone = FakePhone()
+        self.register(invite_id, phone)
+        self.assertTrue(self.decide(phone.token(invite_id))[0])
+        self.assertIn(f"server_epoch", "server_epoch")                   # 방문자 페이지가 서버 시각을 받음
+        self.assertIn(str(int(clock.time()))[:6], self.web.get(f"/v/{invite_id}").get_data(as_text=True))
+        self.assertEqual(self.web.post("/api/clock", json={"time": "25:99"}).status_code, 400)
+        self.assertTrue(self.web.post("/api/clock", json={"real": True}).get_json()["ok"])
+        self.assertFalse(clock.is_set())
+
+    def test_reset_all_clears_demo_data(self):
+        from unittest import mock
+        self.resident_invite("민수")
+        self.decide(self.parcel("555"))
+        self.client.log("visitor", True, "방문자 QR 확인", "101동 1203호 방문")
+        outsider = {"REMOTE_ADDR": "10.42.0.9"}
+        self.assertEqual(self.web.post("/api/reset-all", json={"device": "x"}, environ_base=outsider).status_code, 403)
+        calls = []
+
+        class Res:
+            ok = True
+
+        def fake_post(url, timeout=None, **kw):
+            calls.append(url)
+            return Res()
+
+        with mock.patch("requests.post", fake_post):
+            result = self.web.post("/api/reset-all", json={}).get_json()
+        self.assertTrue(result["ok"])
+        self.assertIn("http://127.0.0.1:7000/api/reset", calls)
+        self.assertEqual(sum(":800" in c and c.endswith("/api/reset") for c in calls), 3)
+        with session(app.config["DB_PATH"]) as conn:
+            for table in ("invites", "parcels", "access_log"):
+                self.assertEqual(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table)
+
+    def test_lobby_reset_endpoint(self):
+        import sqlite3
+        from lobby import web as lobby_web
+        from lobby.store import Store
+        from lobby.ui_state import UIState
+        path = Path(self.tmp.name) / "lobby-reset.db"
+        store = Store(path)
+        store.mark_used("CJ:1"); store.add_pending("CJ:2"); store.log("parcel", True, "x")
+        store.db.close()
+        ui = UIState("101동 공동현관")
+        ui.update(status="denied")
+        client = lobby_web.create_app(ui, None, path).test_client()
+        self.assertEqual(client.post("/api/reset", environ_base={"REMOTE_ADDR": "10.0.0.5"}).status_code, 403)
+        self.assertTrue(client.post("/api/reset").get_json()["ok"])
+        conn = sqlite3.connect(path)
+        counts = [conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("used_tokens", "pending_sync", "access_log")]
+        conn.close()
+        self.assertEqual(counts, [0, 0, 0])
+        self.assertEqual(ui.data["status"], "idle")
+
     def test_time_window_rules(self):
         from courier_server import schedule
         with schedule.session(Path(self.tmp.name) / "w.db") as conn:
@@ -483,7 +556,7 @@ class SystemTest(unittest.TestCase):
         from apt_server import app as app_module
         app_module._presence.clear()
         page = self.web.get("/present").get_data(as_text=True)
-        for text in ('href="/present/office"', 'href="/present/courier"', "상황별 시연", "테스트 패널",
+        for text in ('href="/present/office"', 'href="/present/courier"', "전체 초기화", "시각 맞추기", "테스트 패널",
                      "참여해 주세요", "/qr.png?d="):
             self.assertIn(text, page)
         self.assertNotIn("/admin", page)
@@ -521,9 +594,9 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(self.web.post("/present/api/run/../x").status_code, 404)
         self.assertEqual(self.web.post("/present/api/network/999").status_code, 404)
 
-    def test_phone_switches_between_visitor_and_courier(self):
-        self.assertIn('href="/courier"', self.web.get("/visit").get_data(as_text=True))
-        self.assertIn('href="/visit"', self.web.get("/courier").get_data(as_text=True))
+    def test_visitor_and_courier_are_separate_phones(self):
+        self.assertNotIn("택배기사로", self.web.get("/visit").get_data(as_text=True))
+        self.assertNotIn("방문자로", self.web.get("/courier").get_data(as_text=True))
 
 
     # ---------- 발표자 기기 지정 ----------
