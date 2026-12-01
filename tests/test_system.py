@@ -540,9 +540,10 @@ class SystemTest(unittest.TestCase):
         from courier_server import schedule
         with schedule.session(Path(self.tmp.name) / "w.db") as conn:
             now = dt.datetime.now().replace(hour=16, minute=10)
-            self.assertEqual(schedule.assign_window(conn, now.date().isoformat(), now), "15:00-18:00")
-            early = now.replace(hour=5, minute=0)
-            self.assertEqual(schedule.assign_window(conn, early.date().isoformat(), early), "00:00-06:00")
+            # 오늘 배송: 주문한 시각부터 1시간 (자정을 넘기지 않음)
+            self.assertEqual(schedule.assign_window(conn, now.date().isoformat(), now), "16:10-17:10")
+            late = now.replace(hour=23, minute=30)
+            self.assertEqual(schedule.assign_window(conn, late.date().isoformat(), late), "23:30-23:59")
             later = (now + dt.timedelta(days=2)).date().isoformat()
             self.assertEqual(schedule.assign_window(conn, later, now), "09:00-12:00")
 

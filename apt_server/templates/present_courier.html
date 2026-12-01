@@ -95,7 +95,7 @@ function card(d, fresh) {
   const label = d.state === "passed" && d.passed_at ? `공동현관 통과 ${d.passed_at}` : d.state === "cancelled" ? "주문 취소 · QR 폐기" : d.label;
   return `<div class="card ${esc(d.state)}${fresh ? " new" : ""}${d.invoice === focus ? " focus" : ""}">
     <span class="unit">${esc(d.dong)}동 ${esc(d.ho)}호</span>
-    <span class="what">${esc(when)}${esc(d.item)} · ${esc(d.shop)}</span>
+    <span class="what">${esc(when)}${d.window !== d.slot ? `${esc(d.window.replace("-", "–"))} · ` : ""}${esc(d.item)} · ${esc(d.shop)}</span>
     <span class="what muted">${esc(d.company)} ${esc(d.invoice)}</span>
     <span class="st">${esc(label)}</span></div>`;
 }
@@ -113,9 +113,11 @@ async function load() {
     const isToday = date === body.today;
     $("board").innerHTML = body.windows.map((w) => {
       const [s, e] = w.split("-");
-      const here = items.filter((d) => d.window === w);
-      const now = isToday && s <= body.now && body.now <= e;
-      const past = isToday && e < body.now;
+      const here = items.filter((d) => (d.slot || d.window) === w);   // 오늘 배송(지금부터 1시간)은 시작 시각이 든 칸에
+      // 칸 시간이 지나도 그 칸의 오늘 배송(지금부터 1시간)이 아직 유효하면 지난 시간으로 보지 않는다
+      const live = here.some((d) => d.window.split("-")[1] >= body.now);
+      const now = isToday && ((s <= body.now && body.now <= e) || (e < body.now && live));
+      const past = isToday && e < body.now && !live;
       return `<div class="slot ${now ? "now" : ""} ${past ? "past" : ""}">
         <div class="time"><b>${s}–${e}</b><small>${now ? "지금 배송 중" : past ? "지난 시간" : here.length ? here.length + "건" : ""}</small></div>
         <div class="cards">${here.length ? here.map((d) => card(d, fresh.has(d.invoice))).join("") : '<span class="none">배송 없음</span>'}</div></div>`;

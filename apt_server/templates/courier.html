@@ -178,10 +178,13 @@
       TODAY = body.today;
       const [, mm, dd] = body.today.split("-");
       $("count").textContent = `${+mm}월 ${+dd}일 · ${items.filter((d) => d.state !== "cancelled").length}건`;
-      const slots = body.windows.filter((w) => items.some((d) => d.window === w));
+      const slotOf = (d) => d.slot || d.window;          // 오늘 배송(지금부터 1시간)은 시작 시각이 든 칸에
+      const slots = body.windows.filter((w) => items.some((d) => slotOf(d) === w));
       $("list").innerHTML = slots.length ? slots.map((w) => {
         const [s, e] = w.split("-");
-        const now = s <= body.now && body.now <= e, past = e < body.now;
+        // 칸 시간이 지나도 그 칸의 오늘 배송(지금부터 1시간)이 아직 유효하면 '끝남'으로 보지 않는다
+        const live = items.some((d) => slotOf(d) === w && d.window.split("-")[1] >= body.now);
+        const now = (s <= body.now && body.now <= e) || (e < body.now && live), past = e < body.now && !live;
         // 공동현관을 지났어도 실내 배송이면 도어락 단계가 남는다 → 다시 눌러 같은 QR
         const doorNext = (d) => d.state === "passed" && d.inner && d.door !== "done";
         const act = (d) => doorNext(d) ? `<span class="act door">${d.door === "unlocked" ? "배송 중" : "도어락 QR"}</span>`
@@ -189,9 +192,9 @@
           : d.state === "cancelled" ? '<span class="tag no">취소</span>'
           : `<span class="act">${d.state === "issued" ? "QR 보기" : "QR 받기"}</span>`;
         return `<section class="win ${now ? "now" : past ? "past" : ""}" style="padding:0"><h3><span>${s}–${e}</span><span>${now ? "지금 배송 중" : past ? "끝남" : ""}</span></h3>` +
-          items.filter((d) => d.window === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" ${d.state === "scheduled" || d.state === "issued" || doorNext(d) ? `data-inv="${esc(d.invoice)}"` : "disabled"}>
+          items.filter((d) => slotOf(d) === w).map((d) => `<button type="button" class="dl ${esc(d.state)}" ${d.state === "scheduled" || d.state === "issued" || doorNext(d) ? `data-inv="${esc(d.invoice)}"` : "disabled"}>
             <span class="dong ${d.dong === REAL ? "" : "virtual"}">${esc(d.dong)}</span>
-            <span class="grow"><b>${esc(d.ho)}호</b><small>${esc(d.item)} · ${esc(d.invoice)}</small></span>${act(d)}</button>`).join("") + "</section>";
+            <span class="grow"><b>${esc(d.ho)}호</b><small>${d.window !== w ? `${esc(d.window.replace("-", "–"))} · ` : ""}${esc(d.item)} · ${esc(d.invoice)}</small></span>${act(d)}</button>`).join("") + "</section>";
       }).join("") : '<section><p class="empty">오늘 배송이 없어요. 입주민 폰의 ‘쇼핑’에서 오늘 배송으로 주문해 보세요.</p></section>';
       document.querySelectorAll(".dl[data-inv]").forEach((b) => b.addEventListener("click", () => open(b.dataset.inv)));
       if (showing) {

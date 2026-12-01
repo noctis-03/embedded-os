@@ -59,15 +59,15 @@ def _window_of(time_text: str) -> str | None:
     return None
 
 
+TODAY_MINUTES = 60                        # 오늘 배송: 주문한 시각부터 1시간 (시연에서 QR이 곧 만료되지 않게)
+
+
 def assign_window(conn, date: str, now: dt.datetime) -> str:
-    """배송일이 오늘이면 지금 시간창(바로 배송 출발), 다른 날이면 가장 한가한 시간창."""
+    """배송일이 오늘이면 지금부터 1시간(바로 배송 출발), 다른 날이면 가장 한가한 낮 시간창."""
     if date == now.date().isoformat():
-        current = _window_of(now.strftime("%H:%M"))
-        if current:
-            return current
-        later = [w for w in WINDOWS if w.split("-")[0] > now.strftime("%H:%M")]
-        if later:
-            return later[0]
+        start = now.replace(second=0, microsecond=0)
+        end = min(start + dt.timedelta(minutes=TODAY_MINUTES), start.replace(hour=23, minute=59))
+        return f"{start:%H:%M}-{end:%H:%M}"
     counts = {w: 0 for w in WINDOWS}
     for row in conn.execute("SELECT window, COUNT(*) AS n FROM deliveries "
                             "WHERE date = ? AND status != 'cancelled' GROUP BY window", (date,)):
@@ -112,4 +112,6 @@ def listing(conn, date: str | None = None, dong: str | None = None, ho: str | No
         sql += " AND ho = ?"
         args.append(ho)
     sql += " ORDER BY date, window, dong, ho, created"
-    return [dict(row) for row in conn.execute(sql, args)]
+    # slot: 일정표에서 묶어 보여 줄 시간 칸 (오늘 배송 '11:50-12:50'은 시작 시각이 든 '09:00-12:00' 칸에)
+    return [{**dict(row), "slot": _window_of(row["window"].split("-")[0]) or row["window"]}
+            for row in conn.execute(sql, args)]
