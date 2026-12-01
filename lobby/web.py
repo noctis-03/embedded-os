@@ -22,7 +22,21 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
 
     @app.get("/")
     def kiosk():
-        return render_template("kiosk.html", lobby=state.data["lobby"])
+        from lobby import config
+        return render_template("kiosk.html", lobby=state.data["lobby"], real=not config.VIRTUAL)
+
+    @app.get("/api/presenter")
+    def presenter():
+        """Pi 모니터의 로비폰 화면이 확인: 발표자가 해제되면 시연 준비 화면(새 발표자 QR)으로 돌아간다."""
+        import requests
+        from lobby import config
+        if AptClient.blocked:
+            return jsonify(claimed=True)              # 네트워크 차단 시연 중에는 화면을 바꾸지 않음
+        try:
+            res = requests.get(f"{config.APT_SERVER_URL}/api/presenter", timeout=1.5, verify=False)
+            return jsonify(claimed=bool(res.json().get("claimed", True)))
+        except (requests.RequestException, ValueError):
+            return jsonify(claimed=True)              # 서버가 꺼졌으면 그대로 로비폰 화면
 
     @app.get("/api/state")
     def get_state():

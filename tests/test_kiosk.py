@@ -138,5 +138,25 @@ class KioskWebTest(unittest.TestCase):
         self.assertEqual(json.loads(first[6:])["lobby"], "101동 로비")
 
 
+    def test_pi_kiosk_goes_back_to_setup_when_presenter_released(self):
+        from unittest import mock
+        page = self.web.get("/").get_data(as_text=True)
+        self.assertIn("https://localhost:5000/setup", page)
+        self.assertIn("window.top === window", page)            # 테스트 패널 안에서는 안 바뀜
+
+        class Res:
+            def __init__(self, claimed): self.claimed = claimed
+            def json(self): return {"claimed": self.claimed}
+
+        with mock.patch("requests.get", return_value=Res(False)):
+            self.assertFalse(self.web.get("/api/presenter").get_json()["claimed"])
+        with mock.patch("requests.get", side_effect=__import__("requests").RequestException):
+            self.assertTrue(self.web.get("/api/presenter").get_json()["claimed"])   # 서버 꺼짐 → 그대로
+        from lobby.server_client import AptClient
+        AptClient.blocked = True
+        self.addCleanup(setattr, AptClient, "blocked", False)
+        with mock.patch("requests.get", return_value=Res(False)):
+            self.assertTrue(self.web.get("/api/presenter").get_json()["claimed"])   # 차단 시연 중 → 그대로
+
 if __name__ == "__main__":
     unittest.main()

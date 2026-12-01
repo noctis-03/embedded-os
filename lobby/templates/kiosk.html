@@ -176,6 +176,19 @@
 </div>
 
 <script>
+// Pi 모니터(전체 화면)에서만: 발표자 기기가 해제되면 시연 준비 화면으로 돌아가 새 발표자 QR을 보여 준다.
+// (다른 기기에서 보거나 테스트 패널 안에 들어 있을 때는 하지 않음)
+(() => {
+  const onPi = ["localhost", "127.0.0.1"].includes(location.hostname) && window.top === window;
+  if (!onPi || !{{ real | tojson }}) return;
+  setInterval(async () => {
+    try {
+      const st = await (await fetch("/api/presenter", { cache: "no-store" })).json();
+      if (!st.claimed) location.replace("https://localhost:5000/setup");
+    } catch (e) {}
+  }, 3000);
+})();
+
 const $ = (id) => document.getElementById(id);
 let st = { status: "idle", online: false, blocked: false };
 let skew = 0;   // 서버 시각 - 이 브라우저 시각 (ms)
