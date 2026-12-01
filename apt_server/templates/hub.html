@@ -5,24 +5,25 @@
   main { max-width: 440px; min-height: 100dvh; box-sizing: border-box; padding: 20px 18px 24px; display: flex; flex-direction: column; gap: 18px; }
   .brand { display: flex; justify-content: space-between; align-items: center; }
   .brand b { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
-  .logo { width: 30px; height: 30px; border-radius: 9px; background: #18181B; display: inline-flex; align-items: center; justify-content: center; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #3F3F46; background: #fff; border: 1px solid #E4E2DD; border-radius: 999px; padding: 5px 10px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; } .dot.on { background: #12805C; }
-  h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.3; letter-spacing: -0.5px; }
-  .lead { margin: 0; font-size: 14px; color: #52525B; }
-  .roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .role { position: relative; display: flex; flex-direction: column; gap: 10px; background: #fff; border: 1px solid #E4E2DD; border-radius: 18px;
-          padding: 14px 12px; min-height: 138px; box-sizing: border-box; text-align: left; font: inherit; color: #18181B; text-decoration: none; cursor: pointer; }
-  .role:focus-visible { outline: 2px solid #2453D6; outline-offset: 2px; }
-  .role.mine { border: 1.5px solid #2453D6; }
-  .role .ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-  .role b { font-size: 16px; font-weight: 800; }
-  .role small { font-size: 12px; line-height: 1.4; color: #52525B; }
-  .role .last { display: none; position: absolute; right: 10px; top: 10px; font-size: 11px; font-weight: 700; color: #2453D6; }
-  .role.mine .last { display: block; }
-  .resident .ic { background: #E8EEFC; } .visitor .ic { background: #FDF0E6; } .courier .ic { background: #F1EFEA; }
-  .foot { margin-top: auto; text-align: center; font-size: 13px; color: #52525B; }
-  .foot a { color: #2453D6; }
+  .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--text); display: inline-flex; align-items: center; justify-content: center; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--text-2); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
+    h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.3; letter-spacing: -0.5px; }
+  .lead { margin: 0; font-size: 14px; color: var(--text-2); }
+  .roles { display: flex; flex-direction: column; gap: 12px; }
+  .role { position: relative; display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+          padding: 16px 16px 16px 14px; min-height: 112px; box-sizing: border-box; text-align: left; font: inherit; color: var(--text); text-decoration: none; cursor: pointer; width: 100%; }
+  .role:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .role.mine { border: 2px solid var(--accent); padding: 15px 15px 15px 13px; }
+  .role .ic { flex: none; width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: var(--accent-bg); }
+  .role .ic svg { stroke: var(--accent); }
+  .role .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .role b { font-size: 18px; font-weight: 800; }
+  .role small { font-size: 14px; line-height: 1.4; color: var(--text-2); }
+  .role .go { flex: none; color: var(--accent); }
+  .role .last { display: none; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent-bg); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+  .role.mine .last { display: inline-block; }
+  .foot { margin-top: auto; text-align: center; font-size: 13px; color: var(--text-2); }
+  .foot a { color: var(--text); font-weight: 700; }
   /* 입주민 세대 고르기 */
   .dim { position: fixed; inset: 0; background: rgba(24,24,27,.45); display: none; z-index: 10; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-width: 440px; margin: 0 auto; background: #fff; border-radius: 24px 24px 0 0;
@@ -30,22 +31,22 @@
   .open .dim { display: block; } .open .sheet { display: flex; }
   .grab { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D4D2CC; }
   .sheet h2 { margin: 0 0 4px; font-size: 21px; }
-  .x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: #F1EFEA; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .label { font-size: 13px; font-weight: 500; color: #3F3F46; margin-bottom: 8px; }
+  .x { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--sunken); border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .label { font-size: 13px; font-weight: 500; color: var(--text-2); margin-bottom: 8px; }
   .dongs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .dongs button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid #E4E2DD; border-radius: 14px; padding: 13px 0; background: #fff; color: #18181B; min-height: 50px; cursor: pointer; }
-  .dongs button.on { background: #18181B; color: #fff; border-color: #18181B; font-weight: 800; }
+  .dongs button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid var(--line); border-radius: 14px; padding: 13px 0; background: #fff; color: var(--text); min-height: 50px; cursor: pointer; }
+  .dongs button.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 800; }
   .pick { display: flex; gap: 10px; }
   .floors { flex: none; width: 70px; height: 196px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .floors button { font: inherit; font-size: 14px; border: 0; background: transparent; color: #71717A; border-radius: 10px; padding: 8px 0; cursor: pointer; }
-  .floors button.on { background: #E8EEFC; color: #1B3FA6; font-weight: 800; }
+  .floors button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--text-3); border-radius: 10px; padding: 8px 0; cursor: pointer; }
+  .floors button.on { background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; }
   .units { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .units button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid #E4E2DD; border-radius: 14px; background: #fff; color: #18181B; min-height: 90px;
+  .units button { font: inherit; font-size: 16px; font-weight: 700; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); min-height: 90px;
                   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
-  .units button.on { border: 2px solid #2453D6; background: #F4F7FE; color: #1B3FA6; font-weight: 800; }
-  .units small { font-size: 11px; font-weight: 500; color: #2453D6; }
+  .units button.on { border: 2px solid var(--accent); background: var(--accent-bg); color: var(--accent-ink); font-weight: 800; }
+  .units small { font-size: 11px; font-weight: 500; color: var(--accent); }
   .enter { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; border-radius: 14px; padding: 16px;
-           background: #2453D6; color: #fff; text-decoration: none; min-height: 54px; box-sizing: border-box; }
+           background: var(--accent); color: #fff; text-decoration: none; min-height: 54px; box-sizing: border-box; }
 </style>
 {% endblock %}
 {% block body %}
@@ -56,28 +57,28 @@
 
 <div>
   <h1>이 폰은 누구인가요?</h1>
-  <p class="lead">고른 역할로 바로 바뀌어요. 위의 ‘역할 바꾸기’로 언제든 돌아와요.</p>
+  <p class="lead">고른 역할 화면으로 바로 넘어가요. 화면 위의 ‘← 역할 바꾸기’로 언제든 돌아와요.</p>
 </div>
 
 <div class="roles">
-  <button type="button" class="role resident" data-role="resident" id="residentBtn">
-    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2453D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
-    <b>입주민</b><small>초대하고<br>알림 받기</small><span class="last">마지막</span>
+  <button type="button" class="role resident role-resident" data-role="resident" id="residentBtn">
+    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path></svg></span>
+    <span class="tx"><b>입주민<span class="last">마지막</span></b><small>방문자 초대 · 쇼핑 · 내 택배</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </button>
-  <a class="role visitor" data-role="visitor" href="/visit">
-    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B4530F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
-    <b>방문자</b><small>받은 초대로<br>출입 QR</small><span class="last">마지막</span>
+  <a class="role visitor role-visitor" data-role="visitor" href="/visit">
+    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
+    <span class="tx"><b>방문자<span class="last">마지막</span></b><small>받은 초대로 30초마다 바뀌는 출입 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </a>
-  <a class="role courier" data-role="courier" href="/courier">
-    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3F3F46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
-    <b>택배기사</b><small>서명된<br>택배 QR</small><span class="last">마지막</span>
+  <a class="role courier role-courier" data-role="courier" href="/courier">
+    <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg></span>
+    <span class="tx"><b>택배기사<span class="last">마지막</span></b><small>오늘 배송 목록 · 서명된 택배 QR</small></span><svg class="go" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
   </a>
 </div>
 
 <p class="foot">발표자 iPad라면 → <a href="/present">발표자 화면</a></p>
 
 <div class="dim" id="dim"></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+<div class="sheet role-resident" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="grab"></div>
   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px">
     <div><h2 id="sheetTitle">어느 집 입주민인가요?</h2><span class="muted">시연용이라 로그인 대신 세대를 골라요</span></div>

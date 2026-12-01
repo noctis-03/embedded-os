@@ -4,83 +4,83 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   /* 1280×800 한 장을 통째로 다룬다: 창이 작으면 비율 그대로 줄이고, 크면 원래 크기로 가운데 */
-  html, body { height: 100%; overflow: hidden; background: #F6F5F2; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); }
   main { max-width: none; padding: 0; height: 100dvh; position: relative; }
-  .rolebar { display: none; }
   .canvas { position: absolute; left: 50%; top: 50%; width: 1280px; height: 800px; box-sizing: border-box; padding: 24px 28px;
             display: flex; flex-direction: column; gap: 18px; transform: translate(-50%, -50%) scale(var(--s, 1)); }
   .head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .logo { width: 38px; height: 38px; border-radius: 11px; background: #18181B; display: flex; align-items: center; justify-content: center; }
+  .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--text); display: flex; align-items: center; justify-content: center; }
   .brand b { display: block; font-size: 22px; }
-  .brand small { font-size: 13px; color: #52525B; }
+  .brand small { font-size: 13px; color: var(--text-2); }
   .pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .me { display: none; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 7px 8px 7px 14px; }
-  .me.mine { display: inline-flex; background: #E5F3EC; color: #0B6B4C; }
-  .me.other { display: inline-flex; background: #FDECEA; color: #B42318; padding-right: 14px; }
-  .me button { font: inherit; font-size: 12px; font-weight: 500; border: 0; border-radius: 999px; padding: 4px 10px; background: #fff; color: #3F3F46; cursor: pointer; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid #E4E2DD; border-radius: 999px; padding: 7px 12px; }
+  .me.mine { display: inline-flex; background: var(--ok-bg); color: var(--ok-ink); }
+  .me.other { display: inline-flex; background: #FDECEA; color: var(--no); padding-right: 14px; }
+  .me button { font: inherit; font-size: 12px; font-weight: 500; border: 0; border-radius: 999px; padding: 4px 10px; background: #fff; color: var(--text-2); cursor: pointer; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: #a8a29e; display: inline-block; flex: none; }
-  .dot.on { background: #12805C; } .dot.off { background: #B42318; }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--no); }
   .body { flex: 1; min-height: 0; display: flex; gap: 18px; }
-  .join { flex: 0 0 330px; background: #18181B; color: #FAFAF9; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
+  .join { flex: 0 0 330px; background: var(--text); color: #FAFAF9; border-radius: 22px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; }
   .join h2 { margin: 0; font-size: 20px; line-height: 1.35; }
   .stepj { display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.45; }
-  .stepj i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #18181B; font-size: 13px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; }
+  .stepj i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--text); font-size: 13px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; }
   .stepj .sub { color: #A1A1AA; }
   .qr { align-self: center; background: #fff; border-radius: 16px; padding: 10px; }
   .qr img { display: block; width: 200px; height: 200px; }
   .addr { margin-top: auto; text-align: center; font-size: 13px; color: #A1A1AA; font-family: ui-monospace, monospace; word-break: break-all; }
   .main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
-  .card { background: #fff; border: 1px solid #E4E2DD; border-radius: 20px; padding: 20px; margin: 0; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin: 0; }
   .join { margin: 0; }
   .card h2 { margin: 0; font-size: 17px; }
   .cardhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
   .devcard { flex: 0 0 360px; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
-  .devices { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .dev { display: flex; flex-direction: column; justify-content: center; gap: 6px; border-radius: 16px; padding: 14px 18px; background: #F1EFEA; min-width: 0; }
-  .dev .r { font-size: 13px; font-weight: 700; color: #3F3F46; }
-  .dev b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dev small { font-size: 13px; color: #52525B; }
-  .dev.resident { background: #F4F7FE; } .dev.resident .r { color: #1B3FA6; }
-  .dev.visitor { background: #FDF0E6; } .dev.visitor .r { color: #9A4A0E; }
-  .dev.wait { background: transparent; border: 1.5px dashed #D4D2CC; justify-content: center; font-size: 14px; color: #52525B; }
+  .devices { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .rcol { display: flex; flex-direction: column; gap: 8px; min-height: 0; border-radius: 16px; padding: 12px; background: var(--accent-bg); }
+  .rcol .rh { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 800; color: var(--accent-ink); padding: 0 2px; }
+  .rcol .rh span { font-size: 13px; font-weight: 700; background: #fff; border-radius: 999px; padding: 2px 9px; }
+  .dev { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; padding: 10px 12px; background: #fff; min-width: 0; }
+  .dev b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev small { font-size: 12px; color: var(--text-2); }
+  .dev.wait { flex: 1; background: transparent; border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, transparent); align-items: center; justify-content: center; font-size: 13px; color: var(--accent-ink); }
+  .dev.more { background: transparent; padding: 2px 4px; font-size: 13px; color: var(--accent-ink); font-weight: 700; }
   .lower { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0; }
   .open { display: flex; flex-direction: column; gap: 10px; }
   .open h2 { margin-bottom: 4px; }
-  .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: #F6F5F2; color: #18181B; text-decoration: none; font-size: 15px; font-weight: 700; }
-  .link.dark { background: #18181B; color: #fff; }
+  .link { display: flex; align-items: center; border-radius: 14px; padding: 14px 16px; min-height: 52px; box-sizing: border-box; background: var(--bg); color: var(--text); text-decoration: none; font-size: 15px; font-weight: 700; }
+  .link.dark { background: var(--text); color: #fff; }
   .settings { display: flex; flex-direction: column; gap: 9px; }
   .shead { display: flex; justify-content: space-between; align-items: baseline; }
-  .shead a { font-size: 13px; color: #57534e; }
+  .shead a { font-size: 13px; color: var(--text-2); }
   .clockrow { display: flex; align-items: center; gap: 10px; }
   .bigclock { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
-  .ctag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: #F1EFEA; color: #57534e; }
+  .ctag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--sunken); color: var(--text-2); }
   .ctag.set { background: #FEF3C7; color: #8A5100; }
   .setrow { display: flex; gap: 6px; align-items: center; }
-  .setrow input { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid #d6d3d1; border-radius: 10px; min-width: 0; }
+  .setrow input { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
   .setrow input[type=date] { flex: 1.2; } .setrow input[type=time] { flex: 1; }
-  .sbtn { font: inherit; font-size: 13px; border: 1px solid #d6d3d1; background: #fff; color: #1c1917; border-radius: 10px; padding: 7px 11px; min-height: 36px; cursor: pointer; white-space: nowrap; }
-  .sbtn.dark { background: #18181B; color: #fff; border-color: #18181B; font-weight: 700; }
-  .sbtn.danger { color: #B42318; border-color: #F3C9C4; font-weight: 700; }
-  .sbtn.danger.sure { background: #B42318; color: #fff; border-color: #B42318; }
+  .sbtn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 10px; padding: 7px 11px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+  .sbtn.dark { background: var(--text); color: #fff; border-color: var(--text); font-weight: 700; }
+  .sbtn.danger { color: var(--no); border-color: #F3C9C4; font-weight: 700; }
+  .sbtn.danger.sure { background: var(--no); color: #fff; border-color: var(--no); }
   .setrow.bottom { margin-top: auto; }
-  .sres { font-size: 12px; color: #57534e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .scen-empty { flex: 1; border: 1.5px dashed #D4D2CC; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #57534e; font-size: 14px; }
+  .sres { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scen-empty { flex: 1; border: 1.5px dashed #D4D2CC; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--text-2); font-size: 14px; }
   .lobbies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .lob { border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: #18181B; }
-  .lob.real { background: #F6F5F2; border: 1.5px solid #18181B; }
+  .lob { border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text); }
+  .lob.real { background: var(--bg); border: 1.5px solid var(--text); }
   .lob.real b { font-size: 14px; }
   .lob.virtual { background: #fff; border: 1.5px dashed #C9C6BF; }
   .lob.virtual b { font-size: 14px; font-weight: 500; color: #71717A; }
-  .lob small { font-size: 11px; font-weight: 700; color: #12805C; }
-  .lob.virtual small { color: #52525B; font-weight: 500; }
-  .lob small.off { color: #B42318; }
+  .lob small { font-size: 11px; font-weight: 700; color: var(--ok); }
+  .lob.virtual small { color: var(--text-2); font-weight: 500; }
+  .lob small.off { color: var(--no); }
   .go { display: flex; flex-direction: column; gap: 12px; }
   .go a, .go button { font: inherit; border: 0; text-align: left; flex: 1; min-height: 0; box-sizing: border-box; border-radius: 20px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; }
-  .go .free { background: #12805C; }
-  .go .scen { background: #2453D6; }
-  .go .inner { background: #B45309; cursor: default; }
+  .go .free { background: var(--office); }
+  .go .scen { background: var(--courier); }
+  .go .inner { background: var(--inner); cursor: default; }
 </style>
 {% endblock %}
 {% block body %}
@@ -113,8 +113,8 @@
 
   <div class="main">
     <section class="card devcard">
-      <div class="cardhead"><h2 id="devTitle">참여한 기기</h2><span class="muted">5초마다 확인</span></div>
-      <div class="devices" id="devices"><div class="dev wait">다음 기기를 기다리는 중…</div></div>
+      <div class="cardhead"><h2 id="devTitle">참여한 기기</h2><span class="muted" id="devOthers">5초마다 확인</span></div>
+      <div class="devices" id="devices"></div>
     </section>
 
     <div class="lower">
@@ -173,10 +173,16 @@
       const { devices } = await (await fetch(`/api/hub/devices?me=${encodeURIComponent(me)}`, { cache: "no-store" })).json();
       const list = devices.filter((d) => !d.me);
       $("devTitle").textContent = `참여한 기기 · ${list.length}대`;
-      const shown = list.slice(0, 5), more = list.length - shown.length;
-      $("devices").innerHTML = shown.map((d) => `<div class="dev ${esc(d.role)}"><span class="r">${esc(d.role_name)}</span>
-        <b>${esc(d.detail || d.role_name)}</b><small>${esc(d.kind)} · ${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
-        + `<div class="dev wait">${more > 0 ? `외 ${more}대 더` : "다음 기기를 기다리는 중…"}</div>`;
+      const cols = [["resident", "입주민"], ["visitor", "방문자"], ["courier", "택배기사"]];
+      const others = list.filter((d) => !cols.some(([r]) => r === d.role)).length;
+      $("devOthers").textContent = others ? `그 밖의 기기 ${others}대` : "5초마다 확인";
+      $("devices").innerHTML = cols.map(([role, name]) => {
+        const mine = list.filter((d) => d.role === role), shown = mine.slice(0, 3), more = mine.length - shown.length;
+        return `<div class="rcol role-${role}"><div class="rh">${name}<span>${mine.length}대</span></div>`
+          + shown.map((d) => `<div class="dev"><b>${esc(d.detail || d.role_name)}</b><small>${esc(d.kind)} · ${d.ago < 6 ? "방금" : d.ago + "초 전"}</small></div>`).join("")
+          + (more > 0 ? `<div class="dev more">외 ${more}대 더</div>` : "")
+          + (mine.length ? "" : `<div class="dev wait">${name} 폰을 기다리는 중…</div>`) + "</div>";
+      }).join("");
     } catch (e) {}
   }
 

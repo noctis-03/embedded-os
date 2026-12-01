@@ -212,7 +212,7 @@ def live():
                for d in cx.DONGS]
     return jsonify(lobbies=lobbies, units=list(units.values()),
                    events=[_event(r) for r in rows], last_id=last_id,
-                   now=now.strftime("%H:%M:%S"))
+                   now=now.strftime("%H:%M:%S"), clock_set=clock.is_set())
 
 
 # ---------------- 발표자 화면 (iPad) ----------------
@@ -796,7 +796,7 @@ def courier_schedule():
     if items is None:
         return jsonify(ok=False, error="택배사 서버에 연결할 수 없어요"), 502
     return jsonify(ok=True, items=items, windows=windows, now=clock.now().strftime("%H:%M"),
-                   today=clock.today().isoformat())
+                   today=clock.today().isoformat(), clock_set=clock.is_set())
 
 
 @app.route("/courier/api/<path:path>", methods=["GET", "POST"])
