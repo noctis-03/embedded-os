@@ -366,12 +366,12 @@ def presenter_stage(mode):
         return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
                                dates=delivery_dates(clock.now()), **_present_context())
     if mode == "inner":
-        return render_template("present_inner.html", role="presenter", role_detail="내부 택배 배달 시연",
+        return render_template("present_inner.html", role="presenter", role_detail="실내 택배 배달 서비스 시연",
                                home={"dong": cx.HOME_DONG, "ho": cx.HOME_HO}, **_present_context())
     abort(404)
 
 
-# ---------------- 내부 택배 배달 (세대 모듈 :8200 과 주고받는다) ----------------
+# ---------------- 실내 택배 배달 서비스 (세대 모듈 :8200 과 주고받는다) ----------------
 
 def home_consent(dong: str, ho: str) -> bool:
     with db() as conn:

@@ -1,4 +1,4 @@
-"""내부 택배 배달(현관 한정 실내 배송): 판정기 · 도어락 QR 확인 · 단지 서버 연동 테스트."""
+"""실내 택배 배달 서비스(현관 한정 실내 배송): 판정기 · 도어락 QR 확인 · 단지 서버 연동 테스트."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -138,7 +138,7 @@ class AptHomeTest(unittest.TestCase):
         self.web.post("/home/101/1203/consent", json={"on": False})
         self.assertFalse(self.web.post("/api/home/verify", json={"dong": "101", "ho": "1203", "key": "CJ:1"}).get_json()["consent"])
         page = self.web.get("/present/inner").get_data(as_text=True)
-        for text in ("내부 택배 배달 시연", "시나리오 보기", "정상 배송", "거실 진입 경보", "/present/api/home/state"):
+        for text in ("실내 택배 배달 서비스 시연", "시나리오 보기", "정상 배송", "거실 진입 경보", "/present/api/home/state"):
             self.assertIn(text, page)
         state = self.web.get("/present/api/home/state").get_json()          # 세대 모듈이 꺼져 있어도 응답
         self.assertFalse(state["home"]["ok"])

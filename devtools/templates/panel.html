@@ -64,7 +64,7 @@
     </div>
     {% endfor %}
     <div class="box">
-      <h2>내부 택배 배달 · {{ home }} 도어락 QR</h2>
+      <h2>실내 택배 배달 서비스 · {{ home }} 도어락 QR</h2>
       <div class="btns">
         {% for key, (label, expect) in home_scans.items() %}
         <button type="button" data-home="scan/{{ key }}">{{ label }}<small>예상: {{ expect }}</small></button>
@@ -72,7 +72,7 @@
       </div>
     </div>
     <div class="box">
-      <h2>내부 택배 배달 · 비상용 센서 값</h2>
+      <h2>실내 택배 배달 서비스 · 비상용 센서 값</h2>
       <p class="muted" style="margin:-4px 0 10px">센서가 없거나 고장 났을 때만 써요. 발표에서는 실제 센서로 시연해요.</p>
       <div class="btns">
         {% for key, (label, values) in home_sensors.items() %}
