@@ -125,6 +125,18 @@ class HomeScanTest(unittest.TestCase):
         self.web.post("/api/alarm/off")
         self.assertFalse(self.web.get("/api/state").get_json()["buzzer"])
 
+    def test_next_delivery_after_violation_once_courier_left(self):
+        self.home.scan(self.token())
+        for values in ({"door_open": True, "zone": "entry", "count": 1}, {"zone": "living"}):
+            self.web.post("/api/sensors", json=values)
+        nxt = self.token(ho="1205", invoice="77")
+        self.assertIn("배송 중", self.home.scan(nxt)["reason"])            # 아직 안에 있음
+        for values in ({"zone": "entry"}, {"zone": "none", "count": 0}, {"door_open": False}):
+            self.web.post("/api/sensors", json=values)
+        res = self.home.scan(nxt)                                           # 나가고 문 닫힘 → 다음 배송
+        self.assertTrue(res["ok"], res["reason"])
+        self.assertEqual(self.home.judge.state, "delivering")
+
 
 class AptHomeTest(unittest.TestCase):
     def setUp(self):

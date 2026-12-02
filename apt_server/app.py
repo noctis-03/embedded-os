@@ -776,9 +776,12 @@ def resident_share(dong, ho, invite_id):
 @app.post("/home/<dong>/<ho>/invites/<invite_id>/cancel")
 def resident_cancel(dong, ho, invite_id):
     dong, ho = unit_or_404(dong, ho)
-    unit_invite_or_404(dong, ho, invite_id)
-    with db() as conn:
-        conn.execute("UPDATE invites SET revoked = 1 WHERE id = ?", (invite_id,))
+    invite = unit_invite_or_404(dong, ho, invite_id)
+    # 이미 들어온(나간) 방문은 취소하지 않는다: 안에 있는 방문자가 '나가기'를 못 하게 되고 기록이 사라진다.
+    # 입장 직후 화면이 새로고침되기 전의 '취소' 버튼으로 눌러도 여기서 막는다.
+    if invite_status(invite, clock.now())[0] in ("sent", "opened", "expired"):
+        with db() as conn:
+            conn.execute("UPDATE invites SET revoked = 1 WHERE id = ?", (invite_id,))
     return redirect(url_for("resident_home", dong=dong, ho=ho))
 
 

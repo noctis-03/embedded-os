@@ -12,7 +12,7 @@
 <a class="back" href="{{ url_for('resident_home', dong=dong, ho=ho) }}">보낸 초대로 돌아가기</a>
 
 <section class="share">
-  <span class="tag info">초대를 만들었어요 · {{ status[1] }}</span>
+  <span class="tag info" id="state">초대를 만들었어요 · {{ status[1] }}</span>
   <h1>{{ (invite.guest ~ "에서") if invite.guest and invite.guest.startswith("방문자 폰") else (invite.guest ~ "님 폰으로") if invite.guest else "방문자 폰으로" }}<br>이 QR을 찍게 하세요</h1>
   <div class="muted" style="font-size:15px">{{ invite.start[5:].replace("T", " ").replace("-", "/") }}–{{ invite.end[11:] }} · {{ dong }}동 {{ ho }}호 방문</div>
   <div class="qrf"><img src="/qr.png?d={{ link | urlencode }}" alt="방문 링크 QR" width="208" height="208"></div>
@@ -24,6 +24,7 @@
   </div>
   <div class="note">이 초대는 <b>처음 연 폰 한 대</b>에서만 쓸 수 있어요. 다른 폰으로 넘겨도 출입 QR이 나오지 않아요.</div>
 </section>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
   const TEXT = {{ link | tojson }};
@@ -54,5 +55,26 @@
     await copy();
     hint.textContent = "이 폰에서는 공유 창을 열 수 없어서 링크를 복사했어요.";
   });
+
+  // 이 화면에 머물러 있어도 방문자가 링크를 열거나 들어오면 알린다 (초대 목록 화면과 같은 알림)
+  const INVITE_ID = {{ invite.id | tojson }}, STATE_URL = {{ url_for('resident_state', dong=dong, ho=ho) | tojson }};
+  let last = {{ status[0] | tojson }};
+  const toast = document.getElementById("toast");
+  setInterval(async () => {
+    try {
+      const { items } = await (await fetch(STATE_URL, { cache: "no-store" })).json();
+      const it = items.find((x) => x.id === INVITE_ID);
+      if (!it || it.status === last) return;
+      last = it.status;
+      document.getElementById("state").textContent = `초대를 만들었어요 · ${it.label}`;
+      const nm = it.guest.startsWith("방문자") ? it.guest : `${it.guest}님`;
+      const text = { opened: `${nm}이 초대 링크를 열었어요`, entered: `${nm}이 공동현관으로 들어왔어요`,
+                     left: `${nm}이 방문을 마치고 나갔어요` }[it.status];
+      if (!text) return;
+      toast.textContent = text; toast.classList.add("show");
+      try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+      setTimeout(() => toast.classList.remove("show"), 5000);
+    } catch (e) { /* 서버가 잠깐 안 될 때는 다음에 */ }
+  }, 3000);
 </script>
 {% endblock %}

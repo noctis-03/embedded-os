@@ -107,7 +107,9 @@ class Home:
         snap = self.devices.read()
         if snap.inner_open:
             return {**info, "ok": False, "reason": "중문이 열려 있어요. 중문이 닫혀야 열려요"}
-        if self.judge.state in ("delivering", "violation"):
+        # 위반이 난 배송도 기사가 나가고 문이 닫혔으면(left_logged) 끝난 배송이다 → 다음 배송을 받는다
+        j = self.judge
+        if j.state == "delivering" or (j.state == "violation" and not (j.delivery and j.delivery.left_logged)):
             return {**info, "ok": False, "reason": "이미 배송 중이에요"}
         self.db.execute("INSERT INTO used (key, at) VALUES (?, ?)", (key, clock.now().isoformat()))
         self.db.commit()

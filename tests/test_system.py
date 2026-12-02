@@ -252,6 +252,15 @@ class SystemTest(unittest.TestCase):
         self.web.post(f"/home/101/1203/invites/{cancelled}/cancel")
         self.assertEqual(self.register(cancelled, FakePhone()).status_code, 410)
 
+    def test_cannot_cancel_after_visitor_entered(self):
+        # 입장 직후 새로고침 전 화면에 남은 '취소' 버튼으로 눌러도 방문 중인 초대는 취소되지 않는다
+        invite_id, phone = self.resident_invite(), FakePhone()
+        self.register(invite_id, phone)
+        self.assertTrue(self.decide(phone.token(invite_id))[0])
+        self.web.post(f"/home/101/1203/invites/{invite_id}/cancel")
+        states = {i["id"]: i["status"] for i in self.web.get("/home/101/1203/state").get_json()["items"]}
+        self.assertEqual(states[invite_id], "entered")
+
     def test_resident_sees_only_own_unit(self):
         invite_id = self.resident_invite()
         self.assertEqual(self.web.get(f"/home/101/1204/invites/{invite_id}").status_code, 404)
