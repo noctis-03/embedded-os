@@ -728,3 +728,14 @@ class SystemTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScheduleSlotTest(unittest.TestCase):
+    def test_window_goes_to_the_slot_it_starts_in(self):
+        # 다른 날 배송 09:00-12:00은 06:00-09:00 칸이 아니라 09:00-12:00 칸에 그린다
+        from courier_server.schedule import _window_of
+        self.assertEqual(_window_of("09:00"), "09:00-12:00")
+        self.assertEqual(_window_of("12:00"), "12:00-15:00")
+        self.assertEqual(_window_of("11:59"), "09:00-12:00")
+        self.assertEqual(_window_of("00:00"), "00:00-06:00")
+        self.assertEqual(_window_of("23:59"), "21:00-23:59")

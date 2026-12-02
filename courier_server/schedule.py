@@ -52,9 +52,10 @@ def session(path=None):
 
 
 def _window_of(time_text: str) -> str | None:
+    # 칸의 끝 시각은 다음 칸의 시작이다 (09:00은 06:00-09:00이 아니라 09:00-12:00 칸). 마지막 칸만 23:59까지 포함
     for window in WINDOWS:
         start, end = window.split("-")
-        if start <= time_text <= end:
+        if start <= time_text < end or (window == WINDOWS[-1] and time_text == end):
             return window
     return None
 
