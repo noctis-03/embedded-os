@@ -109,7 +109,7 @@ class PiScreenTest(unittest.TestCase):
         try:
             app_module._presenter["device"] = "ipadX"
             for detail, stage in (("실내 택배 배달 서비스 시연", "inner"), ("관리사무소 시연", "office"),
-                                  ("택배사 시연", "courier"), ("발표자 홈", "home")):
+                                  ("택배사 서버 시연", "courier"), ("발표자 홈", "home")):
                 app_module._presence["ipadX"] = {"role": "presenter", "seen": _t.monotonic(), "kind": "iPad", "detail": detail}
                 self.assertEqual(web.get("/api/presenter").get_json()["stage"], stage, detail)
         finally:

@@ -7,7 +7,7 @@
   /setup            시연 준비 (Pi 모니터): 발표자 QR → iPad로 찍으면 발표자 기기로 지정 → 로비폰 화면으로
   /present          발표자 홈 (iPad): 참여 QR, 참여한 기기, 상황별 시연(테스트 패널), 두 시연 버튼
   /present/office   관리사무소 시연: 3D 현황 + 출입 기록·방문 초대·택배(폐기)·기기   (예전 /admin)
-  /present/courier  택배사 시연: 배송 일정표 (만드는 중)
+  /present/courier  택배사 서버 시연: 배송 일정표 (만드는 중)
   /visit            방문자 초대함 (시뮬레이션: 받은 초대를 골라 연다)
   /courier          택배기사 단말 (택배사 서버에서 서명된 QR을 받아 보여 준다)
   /home/<동>/<호>   입주민 화면 (폰): 방문자 초대 만들기 → QR로 방문자 폰에 전달, 초대 상태·취소
@@ -432,7 +432,7 @@ def presenter_stage(mode):
         return render_template("present_office.html", role="presenter", role_detail="관리사무소 시연",
                                **_present_context())
     if mode == "courier":
-        return render_template("present_courier.html", role="presenter", role_detail="택배사 시연",
+        return render_template("present_courier.html", role="presenter", role_detail="택배사 서버 시연",
                                dates=delivery_dates(clock.now()), **_present_context())
     if mode == "inner":
         return render_template("present_inner.html", role="presenter", role_detail="실내 택배 배달 서비스 시연",
@@ -1078,7 +1078,7 @@ def resident_cancel_order(dong, ho, invoice):
 
 @app.get("/api/courier/schedule")
 def courier_schedule():
-    """택배사 시연 화면: 배송 일정표."""
+    """택배사 서버 시연 화면: 배송 일정표."""
     date = request.args.get("date", "")
     if date == "today":                              # 폰 시계가 아니라 Pi(서버) 시계 기준
         date = clock.today().isoformat()
