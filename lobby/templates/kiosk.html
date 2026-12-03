@@ -82,14 +82,35 @@
   #checking h1 { font-size: 44px; }
   .spin { animation: spin 1s linear infinite; transform-origin: 60px 60px; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .steps { margin: 0; padding: 0; list-style: none; display: flex; gap: 12px; }
-  .steps li { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 6px; background: #222C42; font-size: 17px; }
-  .steps li.now { background: #2A2312; border: 1px solid #F59E0B; color: #FDE68A; }
+  #checking { gap: 22px; }
+  #checking .spinwrap svg { width: 72px; height: 72px; }
+  /* 판정 단계 체크리스트 (실제 판정 결과로 채운다) */
+  .vsteps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; width: 700px; text-align: left; }
+  .vsteps li { display: grid; grid-template-columns: 34px 190px 1fr; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 6px;
+               background: #222C42; font-size: 19px; transition: background .2s, opacity .2s; }
+  .vsteps li b { font-weight: 700; }
+  .vsteps li span { font-size: 16px; color: #C5CCD8; }
+  .vsteps .ic { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; }
+  .vsteps li.wait .ic { border: 3px dashed #F59E0B; animation: spin 1.6s linear infinite; }
+  .vsteps li.wait { color: #FDE68A; background: #2A2312; }
+  .vsteps li.ok .ic { background: #22C55E; color: #0B1220; }
+  .vsteps li.no { background: #4A1414; } .vsteps li.no .ic { background: #EF4444; color: #fff; } .vsteps li.no span { color: #FECACA; }
+  .vsteps li.pause { background: #3A2A0A; } .vsteps li.pause .ic { background: #F59E0B; color: #0B1220; } .vsteps li.pause span { color: #FDE68A; }
+  .vsteps li.skip { opacity: .45; } .vsteps li.skip .ic { border: 2px solid #5B6474; color: #8F9AAE; }
+  /* 결과 화면 안의 작은 체크리스트 */
+  .vsteps.mini { width: 640px; gap: 4px; }
+  .vsteps.mini li { padding: 5px 12px; font-size: 15px; grid-template-columns: 24px 150px 1fr; background: rgba(0,0,0,.18); }
+  .vsteps.mini li span { font-size: 13px; color: inherit; opacity: .85; }
+  .vsteps.mini .ic { width: 22px; height: 22px; font-size: 13px; }
+  .vsteps.mini li.no { background: rgba(0,0,0,.35); }
 
   /* 허용 · 거부 */
   #allowed, #denied { flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #FFFFFF; padding: 32px 36px; }
-  #allowed { background: #15803D; gap: 22px; }
-  #denied { background: #B42318; gap: 18px; }
+  #allowed { background: #15803D; gap: 16px; }
+  #denied { background: #B42318; gap: 12px; }
+  #allowed.has-steps > svg, #denied.has-steps > svg { width: 72px; height: 72px; }
+  #allowed.has-steps h1 { font-size: 46px; } #denied.has-steps h1 { font-size: 42px; }
+  #denied.has-steps #d-explain { font-size: 17px; }
   #allowed h1 { font-size: 58px; line-height: 1.2; letter-spacing: -1.5px; }
   #denied h1 { font-size: 52px; line-height: 1.2; letter-spacing: -1.5px; }
   .who { display: flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 6px; background: #0F5E2D; font-size: 24px; font-weight: 600; }
@@ -197,16 +218,12 @@
   </main>
 
   <main id="checking">
-    <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="확인 진행 중">
+    <div class="spinwrap"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="확인 진행 중">
       <circle cx="60" cy="60" r="50" fill="none" stroke="#2A2E37" stroke-width="10"></circle>
       <path class="spin" d="M60 10a50 50 0 0 1 50 50" fill="none" stroke="#F59E0B" stroke-width="10" stroke-linecap="round"></path>
-    </svg>
-    <h1>확인 중이에요</h1>
-    <ol class="steps">
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>QR 인식</li>
-      <li><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>서명 확인</li>
-      <li class="now"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-dasharray="4 4"></circle></svg>출입 권한 확인</li>
-    </ol>
+    </svg></div>
+    <h1 id="c-title">확인 중이에요</h1>
+    <ol class="vsteps" id="c-steps"></ol>
     <p class="muted" style="font-size:17px">잠시만 그대로 기다려 주세요</p>
   </main>
 
@@ -226,6 +243,7 @@
       <div class="small-green" id="a-left"></div>
     </div>
     <div class="tiny-green" id="a-reason"></div>
+    <ol class="vsteps mini" id="a-steps"></ol>
   </main>
 
   <main id="denied" role="alert">
@@ -237,6 +255,7 @@
     <div id="d-title"></div>
     <p id="d-explain"></p>
     <div class="chip" id="d-reason"></div>
+    <ol class="vsteps mini" id="d-steps"></ol>
   </main>
 </div>
 
@@ -320,10 +339,42 @@ function render() {
   $("d-title").textContent = st.title || "";
   $("d-explain").textContent = st.explain || "";
   $("d-reason").textContent = st.reason ? "사유: " + st.reason : "";
+  renderSteps();
   window.dispatchEvent(new CustomEvent("lobbystate", { detail: st }));   // 오른쪽 3D가 받는다
 }
 
+// 판정 단계: 확인 중 화면에서는 하나씩 채우고, 결과 화면에서는 한꺼번에 보여 준다
+const ICON = { ok: "✓", no: "✕", pause: "Ⅱ", skip: "–", wait: "" };
+let stepsKey = "", stepsStart = 0;
+function stepsHtml(steps, shown) {
+  return steps.map((step, i) => {
+    const state = i < shown ? step.state : "wait";
+    const detail = state === "wait" ? "확인 중…" : state === "skip" ? "앞에서 멈춰 건너뜀" : step.detail;
+    return `<li class="${state}"><i class="ic">${ICON[state]}</i><b>${esc(step.name)}</b><span>${esc(detail)}</span></li>`;
+  }).join("");
+}
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+function renderSteps() {
+  const steps = st.steps || [];
+  const key = JSON.stringify(steps);
+  if (key !== stepsKey) { stepsKey = key; stepsStart = Date.now(); }
+  const each = (st.step_seconds ?? 0.35) * 1000;
+  const shown = st.status === "checking" && each > 0 ? Math.min(steps.length, Math.floor((Date.now() - stepsStart) / each) + 1) : steps.length;
+  const html = stepsHtml(steps, shown);
+  if ($("c-steps").innerHTML !== html) $("c-steps").innerHTML = html;
+  $("c-title").textContent = st.kind === "parcel" ? "택배 QR 확인 중" : st.kind === "visitor" ? "방문자 QR 확인 중" : "확인 중이에요";
+  const done = stepsHtml(steps, steps.length);
+  for (const id of ["a", "d"]) {
+    if ($(id + "-steps").innerHTML !== done) $(id + "-steps").innerHTML = done;
+  }
+  $("allowed").classList.toggle("has-steps", steps.length > 0);
+  $("denied").classList.toggle("has-steps", steps.length > 0);
+}
+
 function tick() {
+  renderSteps();
   const now = new Date(Date.now() + skew);
   $("clock").textContent = now.toTimeString().slice(0, 5);
   // 접근 감지 타이머: 감지 중이면 가득, 감지가 끝나면 줄어들다가 0이 되면 화면이 어두워진다

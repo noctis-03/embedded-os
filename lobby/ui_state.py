@@ -21,6 +21,8 @@ class UIState:
             "camera_src": "",        # "pi" (Pi 카메라) / "ipad" (발표자 iPad 카메라) / "" (없음)
             "kind": "", "title": "", "explain": "", "label": "", "reason": "",
             "until": 0.0, "duration": 0.0,
+            "steps": [],             # 판정 단계 [{name, state(ok/no/pause/skip), detail}] (확인 중·결과 화면 체크리스트)
+            "step_seconds": 0.35,    # 확인 중 화면에서 단계를 하나씩 채우는 간격
         }
         self.jpeg = None             # 최신 카메라 프레임 (JPEG)
         self._last_frame = 0.0

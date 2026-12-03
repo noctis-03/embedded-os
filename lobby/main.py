@@ -63,10 +63,12 @@ class Lobby:
         self.hardware = hardware
         self.wake = wake          # 판정 직후 동기화 스레드를 깨워 기록을 바로 서버로 보낸다
         self.ui = ui              # 로비폰 화면 상태 (없으면 화면 없이 동작)
+        self.last_steps = []      # 마지막 판정의 단계별 결과 (화면 체크리스트)
 
     # ----- 판정 -----
     def decide(self, text: str, now: dt.datetime):
-        """(허용 여부, 종류, 사유, 안내 문구)"""
+        """(허용 여부, 종류, 사유, 안내 문구). 단계별 결과는 self.last_steps"""
+        self.last_steps = []
         if text.startswith(PARCEL_PREFIX):
             return self._decide_parcel(text, now)
         if text.startswith(VISITOR_PREFIX):
@@ -74,35 +76,64 @@ class Lobby:
         return False, "unknown", "알 수 없는 QR", ""
 
     def _decide_parcel(self, text, now):
+        # 화면에 보여 줄 판정 단계 (실제 결과로 채운다). state: ok · no · pause · skip
+        steps = [{"name": "택배사 서명", "state": "skip", "detail": ""},
+                 {"name": "동·날짜·시간창", "state": "skip", "detail": ""},
+                 {"name": "이 로비폰 기록", "state": "skip", "detail": ""},
+                 {"name": "단지 서버", "state": "skip", "detail": ""}]
+        self.last_steps = steps
+
+        def mark(i, state, detail):
+            steps[i].update(state=state, detail=detail)
+
         try:
             payload = parse_and_verify_parcel(text, self.trusted_keys)
+        except TokenError as error:
+            mark(0, "no", error.reason)
+            return False, "parcel", error.reason, ""
+        mark(0, "ok", f"{payload.get('c')} 공개키로 확인 · 이 기기 안에서")
+        try:
             check_parcel_rules(payload, now, config.LOBBY_DONG)
         except TokenError as error:
+            mark(1, "no", error.reason)
             return False, "parcel", error.reason, ""
+        mark(1, "ok", f"{payload['d']}동 · 오늘 {str(payload.get('w', '')).replace('-', '–')}")
         key = parcel_key(payload)
         label = f"{payload['d']}동 {payload['h']}호 택배"
         if self.store.is_used(key):
+            mark(2, "no", "이미 사용된 QR (재사용 차단)")
             try:      # 판정은 로비폰이 이미 했다. 서버에는 '재사용 시도'만 알린다 (택배사 서버 시연 화면의 빨간 표시)
                 self.client.report_reuse(key)
             except ServerDown:
                 pass
             return False, "parcel", "이미 사용된 QR", label
+        mark(2, "ok", "처음 사용")
         try:
             result = self.client.use_parcel(key)
         except ServerDown:
             self.store.mark_used(key)
             self.store.add_pending(key)
+            mark(3, "pause", "연결 끊김 · 연결되면 맞춰 봐요 (그래도 열림)")
             return True, "parcel", "택배 QR 확인 (오프라인)", label
         self.store.mark_used(key)
         if not result.get("allowed"):
-            return False, "parcel", result.get("reason", "서버 거부"), label
+            reason = result.get("reason", "서버 거부")
+            mark(3, "no", reason)
+            return False, "parcel", reason, label
+        mark(3, "ok", "단지 전체 1회 · 폐기 아님")
         return True, "parcel", "택배 QR 확인 (온라인)", label
 
     def _decide_visitor(self, text):
+        steps = [{"name": "단지 서버", "state": "skip", "detail": ""},
+                 {"name": "방문자 폰 서명 · 초대", "state": "skip", "detail": ""}]
+        self.last_steps = steps
         try:
             result = self.client.verify_visitor(text)
         except ServerDown:
+            steps[0].update(state="no", detail="연결 끊김 · 방문자 QR은 서버에서만 확인돼요")
             return False, "visitor", "서버 연결 안 됨 (방문자 QR은 온라인 확인 필요)", ""
+        steps[0].update(state="ok", detail="연결됨")
+        steps[1].update(state="ok" if result.get("allowed") else "no", detail=result.get("reason", ""))
         invite = result.get("invite") or {}
         label = f"{invite.get('dong', '?')}동 {invite.get('ho', '?')}호 방문" if invite else ""
         return bool(result.get("allowed")), "visitor", result.get("reason", ""), label
@@ -111,10 +142,13 @@ class Lobby:
     def handle(self, text: str, decode_seconds: float = 0.0):
         started = time.monotonic()
         if self.ui:
-            self.ui.update(status="checking")
+            self.ui.update(status="checking", steps=[], kind="")
         if self.hardware:
             self.hardware.processing()
         allowed, kind, reason, label = self.decide(text, clock.now())
+        steps = [dict(step) for step in self.last_steps]
+        if self.ui:      # 확인 중 화면에서 단계가 하나씩 채워진다
+            self.ui.update(steps=steps, kind=kind, step_seconds=config.STEP_SECONDS)
         title, explain = friendly(reason, allowed, config.LOBBY_DONG)
         self.store.log(kind, allowed, reason, label or text[:60])
         if self.wake:
@@ -124,7 +158,8 @@ class Lobby:
               + (f" (인식 {decode_seconds:.2f}초)" if decode_seconds else ""))
         show_seconds = config.DOOR_OPEN_SECONDS if allowed else config.DENIED_SHOW_SECONDS
         if self.ui:
-            time.sleep(max(0.0, config.CHECKING_MIN_SECONDS - (time.monotonic() - started)))
+            reveal = config.CHECKING_MIN_SECONDS + config.STEP_SECONDS * len(steps)
+            time.sleep(max(0.0, reveal - (time.monotonic() - started)))
             self.ui.update(status="allowed" if allowed else "denied", kind=kind, title=title,
                            explain=explain, label=label, reason=reason,
                            until=clock.time() + show_seconds, duration=show_seconds)

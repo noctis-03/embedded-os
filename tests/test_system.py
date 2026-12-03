@@ -174,6 +174,23 @@ class SystemTest(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertTrue(reason.startswith("이미 사용된 QR"))
 
+    def test_parcel_steps_for_the_lobby_screen(self):
+        """파이 화면 체크리스트: 단계마다 실제 결과 (서명 → 동·날짜·시간창 → 로비폰 기록 → 서버)."""
+        states = lambda: [s["state"] for s in self.lobby.last_steps]
+        token = self.parcel("666")
+        self.decide(token)
+        self.assertEqual(states(), ["ok", "ok", "ok", "ok"])
+        self.decide(token)                                   # 다시 찍기 → 로비폰 기록에서 막힘
+        self.assertEqual(states(), ["ok", "ok", "no", "skip"])
+        self.decide(self.parcel("667", dong="102"))          # 다른 동
+        self.assertEqual(states(), ["ok", "no", "skip", "skip"])
+        self.client.down = True                              # 오프라인 → 서버 단계만 보류, 그래도 열림
+        self.assertTrue(self.decide(self.parcel("668"))[0])
+        self.assertEqual(states(), ["ok", "ok", "ok", "pause"])
+        forged = self.parcel("669")[:-6] + ("AAAAAA" if not self.parcel("669").endswith("AAAAAA") else "BBBBBB")
+        self.decide(forged)
+        self.assertEqual(states()[0], "no")
+
     def test_parcel_revoked(self):
         self.web.post("/parcels/revoke", data={"company": "CJ", "invoice": "333"})
         self.assertEqual(self.decide(self.parcel("333"))[2], "폐기된 택배 QR")

@@ -52,4 +52,5 @@ SYNC_INTERVAL_SECONDS = 3    # 서버 연결 확인 + 오프라인 기록 올리
 # 로비폰 화면 (웹). Pi 모니터에서 http://localhost:8000 을 전체 화면으로 연다.
 WEB_PORT = 8000
 CHECKING_MIN_SECONDS = 0.5   # '확인 중' 화면을 최소한 보여 주는 시간
+STEP_SECONDS = 0.35          # 확인 중 화면에서 판정 단계를 하나씩 채우는 간격 (0이면 한꺼번에)
 DENIED_SHOW_SECONDS = 4      # 거부 화면을 보여 주는 시간

@@ -66,7 +66,7 @@ class KioskFlowTest(unittest.TestCase):
             self.updates.append(changes)
             original(**changes)
         self.ui.update = record
-        patcher = mock.patch.multiple(config, CHECKING_MIN_SECONDS=0, DOOR_OPEN_SECONDS=0,
+        patcher = mock.patch.multiple(config, CHECKING_MIN_SECONDS=0, STEP_SECONDS=0, DOOR_OPEN_SECONDS=0,
                                       DENIED_SHOW_SECONDS=0)
         patcher.start()
         self.addCleanup(patcher.stop)
