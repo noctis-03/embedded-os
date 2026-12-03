@@ -20,6 +20,7 @@ PIN_LED_YELLOW = 23
 PIN_LED_RED = 24
 PIN_BUZZER = 5               # 소리 신호선 (스피커 모듈 S 또는 능동 부저 S)
 SOUND = "speaker"            # "speaker": Keyestudio 스피커 모듈 (허용·거부 음이 다름) · "buzzer": 능동 부저 모듈
+SPEAKER_VOLUME = 0.15        # 스피커 음량 0.02~0.5 (PWM 듀티). 0.5가 가장 크다. 모듈의 파란 다이얼과 함께 맞춘다
 
 DOOR_OPEN_SECONDS = 3        # 문 열림 유지 시간
 SAME_QR_IGNORE_SECONDS = 5   # 같은 QR은 카메라 앞에 있는 동안 한 번만. 5초 넘게 안 보였다가 다시 보이면 다시 읽는다
