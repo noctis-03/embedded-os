@@ -204,14 +204,25 @@ def pi_camera_found() -> bool:
 
 
 def presence_loop(ui: UIState, hardware) -> None:
-    """PIR로 로비폰 화면 깨우기: 사람이 다가오면 안내 화면, 없으면 어둡게. PIR이 없으면 아무것도 안 한다."""
+    """PIR로 로비폰 화면 깨우기: 사람이 다가오면 안내 화면, 없으면 어둡게. PIR이 없으면 아무것도 안 한다.
+
+    화면에 남은 시간을 보여 주도록, 감지가 끝난 순간 '어두워질 시각'(presence_until)을 한 번 정해 보낸다.
+    """
     from lobby.hardware import PresenceHold
     hold = PresenceHold(config.PRESENCE_HOLD_SECONDS)
+    ui.update(presence_hold=config.PRESENCE_HOLD_SECONDS)
+    was_motion, until = False, 0.0
     while True:
         motion = hardware.motion()
         if motion is None:
             return
-        ui.update(presence=hold.update(motion, time.monotonic()))
+        present = hold.update(motion, time.monotonic())
+        if motion:
+            until = 0.0                                          # 감지 중: 타이머 가득
+        elif was_motion:
+            until = round(clock.time() + config.PRESENCE_HOLD_SECONDS, 2)   # 방금 감지가 끝남: 카운트다운 시작
+        was_motion = motion
+        ui.update(presence=present, presence_motion=motion, presence_until=until if present else 0.0)
         time.sleep(0.2)
 
 

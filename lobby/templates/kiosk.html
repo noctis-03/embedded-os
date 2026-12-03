@@ -65,6 +65,13 @@
   #sleep p { font-size: 22px; font-weight: 600; }
   .asleep #idle .row { display: none; }
   .asleep #sleep { display: flex; }
+  /* 화면이 어두워지기까지 남은 시간 */
+  #ptimer { display: none; align-items: center; gap: 14px; font-size: 15px; color: #C5CCD8; }
+  #ptimer.on { display: flex; }
+  #ptimer .pbar { flex: 1; height: 6px; border-radius: 999px; background: #2A3550; overflow: hidden; }
+  #ptimer .pbar div { height: 100%; width: 100%; background: #22C55E; border-radius: 999px; transition: width .1s linear; }
+  #ptimer .pdot { width: 10px; height: 10px; border-radius: 50%; background: #22C55E; flex: none; }
+  #ptimer.counting .pbar div, #ptimer.counting .pdot { background: #8F9AAE; }
 
   /* 확인 중 */
   #checking { flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
@@ -181,6 +188,7 @@
         </div>
       </div>
     </div>
+    <div id="ptimer" role="timer" aria-live="off"><span class="pdot"></span><span id="ptxt"></span><div class="pbar"><div id="pfill"></div></div></div>
   </main>
 
   <main id="checking">
@@ -310,6 +318,17 @@ function render() {
 function tick() {
   const now = new Date(Date.now() + skew);
   $("clock").textContent = now.toTimeString().slice(0, 5);
+  // 접근 감지 타이머: 감지 중이면 가득, 감지가 끝나면 줄어들다가 0이 되면 화면이 어두워진다
+  const timerOn = st.presence === true && st.status === "idle";
+  $("ptimer").classList.toggle("on", timerOn);
+  if (timerOn) {
+    const hold = st.presence_hold || 10;
+    const left = st.presence_motion || !st.presence_until ? hold
+      : Math.max(0, st.presence_until * 1000 - now.getTime()) / 1000;
+    $("ptimer").classList.toggle("counting", !st.presence_motion);
+    $("pfill").style.width = (100 * left / hold) + "%";
+    $("ptxt").textContent = st.presence_motion ? "사람 감지됨" : `${Math.ceil(left)}초 뒤 화면이 어두워져요`;
+  }
   if (st.status === "allowed" && st.duration) {
     const left = Math.max(0, st.until * 1000 - now.getTime()) / 1000;
     $("a-bar").style.width = (100 * left / st.duration) + "%";

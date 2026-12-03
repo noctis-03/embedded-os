@@ -14,6 +14,9 @@ class UIState:
             "blocked": False,        # 시연용 네트워크 차단 스위치
             "camera": False,         # 카메라 미리보기 있음
             "presence": None,        # 접근 감지: True 사람 있음 / False 없음(화면 어둡게) / None PIR 없음
+            "presence_motion": False,  # PIR이 지금 감지 중
+            "presence_until": 0.0,   # 화면이 어두워질 시각 (clock.time 기준). 감지 중이면 0
+            "presence_hold": 0.0,    # 마지막 감지 뒤 화면을 켜 두는 시간 (초)
             "camera_src": "",        # "pi" (Pi 카메라) / "ipad" (발표자 iPad 카메라) / "" (없음)
             "kind": "", "title": "", "explain": "", "label": "", "reason": "",
             "until": 0.0, "duration": 0.0,
