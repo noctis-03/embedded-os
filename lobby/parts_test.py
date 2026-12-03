@@ -21,7 +21,7 @@ PARTS = {
 
 
 def main() -> None:
-    names = sys.argv[1:] or list(PARTS)
+    names = sys.argv[1:] or [n for n in PARTS if n != "relay" or getattr(config, "USE_RELAY", True)]
     unknown = [n for n in names if n not in PARTS]
     if unknown:
         sys.exit(f"모르는 부품: {', '.join(unknown)} (가능: {', '.join(PARTS)})")
