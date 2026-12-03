@@ -15,7 +15,7 @@ PARTS = {
     "green": ("신호등 초록", config.PIN_LED_GREEN),
     "yellow": ("신호등 노랑", config.PIN_LED_YELLOW),
     "red": ("신호등 빨강", config.PIN_LED_RED),
-    "buzzer": ("부저", config.PIN_BUZZER),
+    "buzzer": ("스피커" if getattr(config, "SOUND", "buzzer") == "speaker" else "부저", config.PIN_BUZZER),
 }
 
 
@@ -30,6 +30,17 @@ def main() -> None:
         sys.exit("gpiozero가 없어요. Pi에서 실행하세요.")
     for name in names:
         label, pin = PARTS[name]
+        if name == "buzzer":
+            from lobby.hardware import ALLOW_TONE, REJECT_TONE, Sound
+            sound = Sound(config)
+            input(f"[{label}] GPIO{pin} · Enter를 누르면 허용음 → 거부음 ")
+            sound.play(ALLOW_TONE)
+            time.sleep(0.5)
+            sound.play(REJECT_TONE)
+            answer = input("  두 소리가 들렸나요? (y/n) ").strip().lower()
+            print("  ✅ 정상" if answer.startswith("y") else f"  ❌ 확인할 것: GPIO{pin} 선, V·G, 모듈 음량 다이얼")
+            sound.dev.close()
+            continue
         active_high = config.RELAY_ACTIVE_HIGH if name == "relay" else True
         dev = OutputDevice(pin, active_high=active_high, initial_value=False)
         input(f"[{label}] GPIO{pin} · Enter를 누르면 1초 켭니다 ")

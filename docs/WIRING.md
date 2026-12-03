@@ -21,11 +21,12 @@
 |---|---|---|
 | 문 잠금 **릴레이** | Keyestudio 5V Relay Module | VCC → 5V(2) · GND → GND(6) · S/IN → **GPIO27 (13)** |
 | **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · V → 3.3V(17) · GND → GND(14) |
-| **부저** | Keyestudio Active Buzzer (모듈) | V → 3.3V(1) · G → GND(9) · S → **GPIO5 (29)** |
+| **스피커** | Keyestudio Speaker Module | V → 3.3V(1) (소리가 작으면 5V(4)) · G → GND(9) · S → **GPIO5 (29)** |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
 - 릴레이가 평소에 붙어 있다가 QR 허용 때 떨어지면 `lobby/config.py`의 `RELAY_ACTIVE_HIGH = False`.
+- 소리는 `lobby/config.py`의 `SOUND = "speaker"` (허용 "띠-리링", 거부 "삐-삐"). 능동 부저 모듈로 바꾸면 `"buzzer"`. 음량은 모듈의 파란 다이얼.
 - 릴레이 나사 단자(COM·NO)에는 잠금장치가 없으므로 아무것도 안 달아도 된다 (딸깍 + 모듈 LED로 시연).
 
 ## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)
