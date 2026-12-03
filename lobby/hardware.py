@@ -70,7 +70,8 @@ class Hardware:
         if not self.mock:
             try:
                 from gpiozero import LED, OutputDevice
-                self.relay = OutputDevice(cfg.PIN_RELAY, active_high=cfg.RELAY_ACTIVE_HIGH,
+                self.relay = None if not getattr(cfg, "USE_RELAY", True) else OutputDevice(
+                                          cfg.PIN_RELAY, active_high=cfg.RELAY_ACTIVE_HIGH,
                                           initial_value=False)
                 self.green = LED(cfg.PIN_LED_GREEN)
                 self.yellow = LED(cfg.PIN_LED_YELLOW)
@@ -116,11 +117,13 @@ class Hardware:
         self.yellow.off()
         self.green.on()
         self.sound.allow()
-        self.relay.on()
+        if self.relay:
+            self.relay.on()
         if self.door_servo:
             self.door_servo.on()
         time.sleep(seconds)
-        self.relay.off()
+        if self.relay:
+            self.relay.off()
         if self.door_servo:
             self.door_servo.off()
         self.green.off()

@@ -199,6 +199,9 @@
 - h: 상단 줄 개선안 (H-A 채택)
 
 ### 결정 기록 (되돌리지 말 것)
+- **공동현관 릴레이는 뺐다** (2026-12-03). 전기 잠금장치가 없어 릴레이는 딸깍 소리뿐이었다. 문은 9G 서보(GPIO12, Pi 5V)가 연다.
+  `lobby/config.py`의 `USE_RELAY = False` (코드는 남겨 둠). 발표에서는 "실제 구조에서는 릴레이 + 전기 잠금장치"로 설명한다.
+  공동현관에 PIR 접근 감지(GPIO6)도 붙였다: 사람이 없으면 로비폰 화면이 어두워지고, 남은 시간을 막대로 보여 준다.
 - **세대 도어락은 ESP32-WROOM-32E** (2026-12-03). 공동현관은 Pi, 세대 도어락은 ESP32가 Wi-Fi로 Pi 세대 모듈과 연동한다.
   ESP32는 센서·모터만 맡고(리드 2개·서보·부저), QR 확인과 판정은 Pi `home/`가 한다. 통신은 `POST :8200/api/io` 하나.
   스케치 `esp32/doorlock/doorlock.ino`, 배선 `docs/WIRING.md`, Pi 설정 `home/config.py`의 `HOME_IO`.
@@ -217,7 +220,7 @@
 
 ## 5. 남은 일 / 열린 질문
 
-- **공동현관 실물 부품 완료** (2026-12-03): 릴레이(Keyestudio)·신호등(Keyestudio)·스피커(Keyestudio, `SOUND = "speaker"`)를
+- **공동현관 실물 부품 완료** (2026-12-03): 신호등(Keyestudio)·스피커(Keyestudio, `SOUND = "speaker"`)를 (릴레이는 이후 서보로 대체)
   Pi GPIO에 직접 연결해 `run.py --camera` + 테스트 패널로 허용/거부 동작을 확인했다. 배선은 `docs/WIRING.md`, 점검은 `python3 -m lobby.parts_test`.
   스피커 음량은 모듈의 다이얼로 맞춘다 (코드 설정은 두지 않기로 함).
 - **[임시 해결] 카메라**: 발표자 iPad 카메라로 로비·도어락 QR을 읽는다 (`static/ipadcam.js`, `common/remote_camera.py`).

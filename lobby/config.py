@@ -13,9 +13,12 @@ USB_CAMERA_INDEX = 0
 # GPIO (BCM 번호). 보고서 2.1 핀 할당표와 같게 유지.
 # False면 부품 없이 화면 출력만 한다 (부품 연결 전 테스트용).
 USE_GPIO = True
+# 릴레이는 빼기로 함 (2026-12-03): 키트에 전기 잠금장치가 없어 문은 서보가 연다.
+# 실제 구조에서는 이 자리에 릴레이 + 전기 잠금장치. 다시 달면 True.
+USE_RELAY = False
 PIN_RELAY = 27
 RELAY_ACTIVE_HIGH = True     # 릴레이가 반대로 동작하면 False
-# 모형 공동현관 문 서보 (릴레이와 함께 움직인다). 서보 전원 5V는 따로, GND는 Pi와 공통.
+# 모형 공동현관 문 서보. 9G 서보 1개라 전원은 Pi 5V(2번), GND는 6번.
 USE_DOOR_SERVO = True        # 서보를 안 달았으면 False (릴레이만)
 PIN_DOOR_SERVO = 12          # 신호선 → GPIO12 (물리 32번)
 DOOR_SERVO_CLOSED_ANGLE = 0  # 닫힘 각도 (모형에 달고 맞춘다)
