@@ -58,6 +58,14 @@
   body:not(.offline) .only-offline, .offline .only-online { display: none !important; }
   .offline .card.visitor svg { stroke: #6B7280; }
 
+  /* 접근 감지: 사람이 없으면 어둡게 (PIR) */
+  #stage { transition: filter .6s; }
+  .asleep #stage { filter: brightness(.55); }
+  #sleep { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #8F9AAE; }
+  #sleep p { font-size: 22px; font-weight: 600; }
+  .asleep #idle .row { display: none; }
+  .asleep #sleep { display: flex; }
+
   /* 확인 중 */
   #checking { flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
   #checking h1 { font-size: 44px; }
@@ -129,6 +137,10 @@
     <div class="banner" role="status">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2L12 3z"></path><path d="M12 10v5M12 18v.01"></path></svg>
       단지 서버에 연결할 수 없어요. 택배 QR은 이 기기에서 직접 확인하고, 연결되면 기록을 올려요.
+    </div>
+    <div id="sleep" role="status">
+      <svg width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="#8F9AAE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6" r="3"></circle><path d="M12 9v6M8 21l4-6 4 6M7 12h10"></path></svg>
+      <p>가까이 오시면 안내가 켜져요</p>
     </div>
     <div class="row">
       <div class="cam" id="cam">
@@ -274,6 +286,7 @@ function render() {
   $("netbtn").textContent = st.blocked ? "네트워크 차단됨" : "네트워크 차단";
   $("netbtn").setAttribute("aria-pressed", String(!!st.blocked));
 
+  document.body.classList.toggle("asleep", st.status === "idle" && st.presence === false);
   for (const id of ["idle", "checking", "allowed", "denied"]) {
     $(id).classList.toggle("on", st.status === id);
   }

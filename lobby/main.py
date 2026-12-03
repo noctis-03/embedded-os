@@ -203,6 +203,18 @@ def pi_camera_found() -> bool:
         return False
 
 
+def presence_loop(ui: UIState, hardware) -> None:
+    """PIR로 로비폰 화면 깨우기: 사람이 다가오면 안내 화면, 없으면 어둡게. PIR이 없으면 아무것도 안 한다."""
+    from lobby.hardware import PresenceHold
+    hold = PresenceHold(config.PRESENCE_HOLD_SECONDS)
+    while True:
+        motion = hardware.motion()
+        if motion is None:
+            return
+        ui.update(presence=hold.update(motion, time.monotonic()))
+        time.sleep(0.2)
+
+
 def camera_status_loop(ui: UIState, inbox, pi_camera: bool) -> None:
     """로비폰 화면의 카메라 표시: iPad 영상이 들어오는 중이면 iPad, 아니면 Pi 카메라 (없으면 대기)."""
     while True:
@@ -261,7 +273,10 @@ def main() -> None:
         print("단지 서버에 연결할 수 없어요 → 오프라인 모드 (택배 QR만 허용)")
 
     stop, wake = threading.Event(), threading.Event()
-    lobby = Lobby(store, client, trusted_keys, Hardware(config), wake, ui)
+    hardware = Hardware(config)
+    lobby = Lobby(store, client, trusted_keys, hardware, wake, ui)
+    if ui and hardware.pir is not None:
+        threading.Thread(target=presence_loop, args=(ui, hardware), daemon=True).start()
     threading.Thread(target=sync_loop, args=(stop, wake), daemon=True).start()
 
     if args.input == "stdin":

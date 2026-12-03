@@ -13,6 +13,7 @@ class UIState:
             "online": False,         # 단지 서버 연결 여부
             "blocked": False,        # 시연용 네트워크 차단 스위치
             "camera": False,         # 카메라 미리보기 있음
+            "presence": None,        # 접근 감지: True 사람 있음 / False 없음(화면 어둡게) / None PIR 없음
             "camera_src": "",        # "pi" (Pi 카메라) / "ipad" (발표자 iPad 카메라) / "" (없음)
             "kind": "", "title": "", "explain": "", "label": "", "reason": "",
             "until": 0.0, "duration": 0.0,

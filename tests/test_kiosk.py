@@ -160,3 +160,23 @@ class KioskWebTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PresenceTest(unittest.TestCase):
+    """접근 감지 PIR: 사람이 다가오면 화면을 켜고, 마지막 감지 뒤 일정 시간 지나면 어둡게."""
+
+    def test_hold_keeps_screen_on_after_motion_stops(self):
+        from lobby.hardware import PresenceHold
+        hold = PresenceHold(10)
+        self.assertFalse(hold.update(False, 0))        # 아직 아무도 안 옴
+        self.assertTrue(hold.update(True, 1))          # 감지
+        self.assertTrue(hold.update(False, 10.5))      # PIR은 꺼졌지만 10초 안
+        self.assertFalse(hold.update(False, 11.5))     # 10초 지남 → 어둡게
+
+    def test_no_pir_leaves_presence_unknown(self):
+        self.assertIsNone(UIState("101동 로비").snapshot()[1]["presence"])   # None이면 화면은 늘 켜짐
+
+    def test_kiosk_dims_only_when_idle_and_nobody(self):
+        page = (Path(__file__).resolve().parent.parent / "lobby" / "templates" / "kiosk.html").read_text()
+        self.assertIn('st.status === "idle" && st.presence === false', page)
+        self.assertIn('id="sleep"', page)

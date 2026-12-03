@@ -19,6 +19,10 @@ PIN_LED_GREEN = 22
 PIN_LED_YELLOW = 23
 PIN_LED_RED = 24
 PIN_BUZZER = 5               # 소리 신호선 (스피커 모듈 S 또는 능동 부저 S)
+# 접근 감지 PIR (SunFounder Motion Sensor, HC-SR501). 사람이 다가오면 로비폰 화면이 켜진다.
+USE_PIR = True               # PIR을 안 달았으면 False (화면은 늘 켜져 있음)
+PIN_PIR = 6                  # OUT → GPIO6 (물리 31번). VCC는 5V, 출력은 3.3V라 Pi에 안전
+PRESENCE_HOLD_SECONDS = 10   # 마지막 감지 뒤 이만큼은 화면을 켜 둔다 (깜빡임 방지)
 SOUND = "speaker"            # "speaker": Keyestudio 스피커 모듈 (허용·거부 음이 다름) · "buzzer": 능동 부저 모듈
 
 DOOR_OPEN_SECONDS = 3        # 문 열림 유지 시간

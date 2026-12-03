@@ -1,4 +1,4 @@
-"""문(릴레이)·신호등·부저·안내 문구.
+"""문(릴레이)·신호등·소리·접근 감지(PIR)·안내 문구.
 
 GPIO를 못 쓰는 환경(부품 연결 전, 다른 컴퓨터)에서는 자동으로 화면 출력 모드가 된다.
 OLED 안내 문구는 다음 단계에서 show()에 붙인다.
@@ -49,9 +49,23 @@ class Sound:
             self.play([(1, 0.15), (0, 0.1), (1, 0.15), (0, 0.1)])
 
 
+class PresenceHold:
+    """PIR 감지를 '사람 있음'으로 바꾼다. 마지막 감지 뒤 hold초 동안은 계속 있음 (PIR이 잠깐 꺼져도 화면이 깜빡이지 않게)."""
+
+    def __init__(self, hold_seconds: float):
+        self.hold = hold_seconds
+        self.last_seen = None
+
+    def update(self, motion: bool, now: float) -> bool:
+        if motion:
+            self.last_seen = now
+        return self.last_seen is not None and now - self.last_seen < self.hold
+
+
 class Hardware:
     def __init__(self, cfg):
         self.mock = not cfg.USE_GPIO
+        self.pir = None
         if not self.mock:
             try:
                 from gpiozero import LED, OutputDevice
@@ -64,6 +78,19 @@ class Hardware:
             except Exception as error:
                 print(f"[하드웨어] GPIO를 쓸 수 없어 화면 출력 모드로 실행합니다: {error}")
                 self.mock = True
+        if not self.mock and getattr(cfg, "USE_PIR", False):
+            try:
+                from gpiozero import MotionSensor
+                self.pir = MotionSensor(cfg.PIN_PIR)
+                print(f"[하드웨어] 접근 감지 PIR GPIO{cfg.PIN_PIR} (켠 뒤 1분쯤은 안정화 중)")
+            except Exception as error:
+                print(f"[하드웨어] PIR을 쓸 수 없어요 (화면은 늘 켜 둠): {error}")
+
+    def motion(self):
+        """PIR 감지 여부. PIR이 없으면 None."""
+        if self.pir is None:
+            return None
+        return bool(self.pir.motion_detected)
 
     def show(self, line1: str, line2: str = "") -> None:
         print(f"[안내] {line1}" + (f" / {line2}" if line2 else ""))
