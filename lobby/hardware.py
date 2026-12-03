@@ -22,7 +22,6 @@ class Sound:
         else:
             from gpiozero import Buzzer
             self.dev = Buzzer(cfg.PIN_BUZZER)
-        self.volume = min(0.5, max(0.02, float(getattr(cfg, "SPEAKER_VOLUME", 0.5))))
         self._lock = threading.Lock()
 
     def play(self, tones) -> None:
@@ -32,7 +31,7 @@ class Sound:
                     self.dev.off()
                 elif self.kind == "speaker":
                     self.dev.frequency = hz
-                    self.dev.value = self.volume
+                    self.dev.value = 0.5
                 else:
                     self.dev.on()
                 time.sleep(seconds)
