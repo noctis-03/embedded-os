@@ -500,6 +500,30 @@ class SystemTest(unittest.TestCase):
             state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
         self.assertEqual((state["state"], state["reused"]), ("passed", 2))
 
+    def test_courier_qr_is_short_lived(self):
+        """택배사 서버 QR: 유효시간 = min(시간창 끝, 발급 + QR_VALID_MINUTES). 취소된 배송은 발급 거부."""
+        from courier_server import web as courier_web
+        from courier_server.web import create_app as courier_app
+        from common.tokens import load_trusted_keys, parcel_expires, parse_and_verify_parcel
+        from courier_server.keygen import TRUSTED_DIR
+        api = courier_app(Path(self.tmp.name) / "courier.db").test_client()
+        today = dt.date.today().isoformat()
+        d = api.post("/api/orders", json={"dong": "101", "ho": "1203", "item": "물", "date": today}).get_json()
+        qr = api.post(f"/api/deliveries/{d['invoice']}/qr").get_json()
+        expires = parcel_expires(parse_and_verify_parcel(qr["token"], load_trusted_keys(TRUSTED_DIR)))
+        window_end = dt.datetime.combine(dt.date.today(), dt.time.fromisoformat(d["window"].split("-")[1]))
+        self.assertLessEqual(expires, window_end)
+        self.assertLessEqual(qr["valid_seconds"], courier_web.QR_VALID_MINUTES * 60)
+        self.assertGreater(qr["valid_seconds"], 0)
+        lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
+        later = dt.datetime.now() + dt.timedelta(minutes=courier_web.QR_VALID_MINUTES + 2)
+        if later.date() == dt.date.today() and later <= window_end:
+            self.assertEqual(lobby.decide(qr["token"], later)[2], "택배 QR 유효시간 지남")
+        self.assertTrue(lobby.decide(qr["token"], dt.datetime.now())[0])
+        self.assertIn("남음", lobby.last_steps[1]["detail"])          # 로비폰 체크리스트에 남은 시간
+        api.post(f"/api/deliveries/{d['invoice']}/cancel")
+        self.assertEqual(api.post(f"/api/deliveries/{d['invoice']}/qr").status_code, 409)
+
     def test_driver_list_and_cancel_revokes_qr(self):
         today = dt.date.today().isoformat()
         from common.tokens import load_trusted_keys

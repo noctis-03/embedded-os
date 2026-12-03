@@ -1,7 +1,11 @@
 """택배 QR 토큰: 만들기(택배사 서버)와 검증(로비폰).
 
 형식:  "P1." + base64url( JSON 본문 + Ed25519 서명 64바이트 )
-본문 예: {"v":1,"c":"CJ","d":"101","h":"1203","dt":"2026-11-25","w":"09:00-18:00","inv":"1234567890"}
+본문 예: {"v":1,"c":"CJ","d":"101","h":"1203","dt":"2026-11-25","w":"09:00-18:00","inv":"1234567890",
+         "exp":"2026-11-25T09:40:00"}
+exp(유효시간 끝)는 택배사 서버가 발급할 때 넣는다: min(시간창 끝, 발급 + N분). 기사가 들어가기 직전에 받는 짧은 QR이라
+취소된 배송은 발급 단계에서 걸러지고, 발급 뒤 취소돼도 빈틈은 최대 N분이다 (docs/COURIER_QR_WHY_ONE_TIME.md).
+exp가 없는 QR(테스트 패널·issue.py)은 시간창만 본다.
 """
 import base64
 import datetime as dt
@@ -58,9 +62,11 @@ def load_trusted_keys(directory) -> dict:
 # ---------- 만들기 (택배사 서버) ----------
 
 def make_parcel_token(private_key: Ed25519PrivateKey, company: str, dong: str, ho: str,
-                      date: str, window: str, invoice: str) -> str:
+                      date: str, window: str, invoice: str, expires: dt.datetime | None = None) -> str:
     payload = {"v": 1, "c": company, "d": dong, "h": ho,
                "dt": date, "w": window, "inv": invoice}
+    if expires is not None:
+        payload["exp"] = expires.isoformat(timespec="seconds")
     body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     signature = private_key.sign(body)
     return PARCEL_PREFIX + b64u_encode(body + signature)
@@ -96,8 +102,18 @@ def parse_and_verify_parcel(token: str, trusted_keys: dict) -> dict:
     return payload
 
 
+CLOCK_SKEW_SECONDS = 60     # 택배사 서버와 로비폰 시계 차이 허용 (이만큼 빈틈도 늘어난다)
+
+
+def parcel_expires(payload: dict) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(payload["exp"]) if payload.get("exp") else None
+    except (TypeError, ValueError):
+        raise TokenError("QR 유효시간 형식 오류")
+
+
 def check_parcel_rules(payload: dict, now: dt.datetime, lobby_dong: str) -> None:
-    """동·날짜·시간창 확인. 시각은 Pi 시계(오프라인일 땐 RTC) 기준."""
+    """동·날짜·시간창·유효시간 확인. 시각은 Pi 시계(오프라인일 땐 RTC) 기준."""
     if payload.get("d") != lobby_dong:
         raise TokenError(f"다른 동({payload.get('d')}동) 택배")
     if payload.get("dt") != now.date().isoformat():
@@ -110,6 +126,9 @@ def check_parcel_rules(payload: dict, now: dt.datetime, lobby_dong: str) -> None
         raise TokenError("시간창 형식 오류")
     if not (start <= now.time() <= end):
         raise TokenError("배송 시간창 밖")
+    expires = parcel_expires(payload)
+    if expires is not None and now > expires + dt.timedelta(seconds=CLOCK_SKEW_SECONDS):
+        raise TokenError("택배 QR 유효시간 지남")
 
 
 def parcel_key(payload: dict) -> str:

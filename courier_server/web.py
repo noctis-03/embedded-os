@@ -7,7 +7,7 @@
 API
   POST /api/orders                  쇼핑몰 → 배송 요청 {"shop","item","dong","ho","date"} (시간창은 택배사가 정함)
   GET  /api/schedule?date=&dong=&ho= 배송 일정
-  POST /api/deliveries/<운송장>/qr    그 배송의 서명된 QR 발급 (기사 단말)
+  POST /api/deliveries/<운송장>/qr    그 배송의 서명된 QR 발급 (기사 단말). 짧은 QR: QR_VALID_MINUTES 뒤 만료
   POST /api/deliveries/<운송장>/cancel 배송 취소 (주문 취소)
   POST /api/issue                   일정 없이 직접 QR 발급 {"dong","ho","window": "now2h"|"today"|"HH:MM-HH:MM"}
   GET  /api/deliveries              오늘 QR을 발급한 배송 (QR 문자열 포함)
@@ -16,6 +16,7 @@ API
 """
 import datetime as dt
 import logging
+import os
 import re
 
 from flask import Flask, jsonify, request
@@ -29,6 +30,15 @@ COMPANY = "CJ"
 PORT = 7000
 WINDOW_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$")
 MAX_DAYS_AHEAD = 7
+# 짧은 QR: 기사가 그 동에 들어가기 직전에 받는다. 유효시간 = min(시간창 끝, 발급 + 이 시간).
+# 실제 운영 권장 5분, 시연은 설명할 시간을 두고 10분. 환경변수 QR_VALID_MINUTES로 바꿀 수 있다 (만료 시연: 1).
+QR_VALID_MINUTES = float(os.environ.get("QR_VALID_MINUTES", "10"))
+
+
+def qr_expires(d: dict, now: dt.datetime) -> dt.datetime:
+    end = dt.datetime.combine(dt.date.fromisoformat(d["date"]),
+                              dt.time.fromisoformat(d["window"].split("-")[1]))
+    return min(end, now + dt.timedelta(minutes=QR_VALID_MINUTES)).replace(microsecond=0)
 
 
 def delivery_window(choice: str, now: dt.datetime) -> str:
@@ -50,8 +60,13 @@ def create_app(db_path=None) -> Flask:
     app = Flask(__name__)
     db = lambda: schedule.session(db_path)
 
-    def sign(d: dict) -> str:
-        return make_parcel_token(key, d["company"], d["dong"], d["ho"], d["date"], d["window"], d["invoice"])
+    def sign(d: dict) -> dict:
+        """서명된 QR + 유효시간. valid_seconds는 서버 시계 기준 남은 시간 (기사 폰 시계와 무관하게 카운트다운)."""
+        now = clock.now()
+        expires = qr_expires(d, now)
+        token = make_parcel_token(key, d["company"], d["dong"], d["ho"], d["date"], d["window"], d["invoice"], expires)
+        return {"token": token, "expires": expires.isoformat(timespec="seconds"),
+                "valid_seconds": max(0, int((expires - now).total_seconds()))}
 
     @app.post("/api/orders")
     def order():
@@ -92,7 +107,7 @@ def create_app(db_path=None) -> Flask:
                 conn.execute("UPDATE deliveries SET status = 'issued', issued_at = ? WHERE invoice = ?",
                              (clock.now().isoformat(timespec="seconds"), invoice))
                 d = schedule.get(conn, invoice)
-        return jsonify({**d, "token": sign(d)})
+        return jsonify({**d, **sign(d)})
 
     @app.post("/api/deliveries/<invoice>/cancel")
     def delivery_cancel(invoice):
@@ -117,7 +132,7 @@ def create_app(db_path=None) -> Flask:
             d = schedule.create(conn, company=COMPANY, shop="직접 발급", item="택배", dong=dong, ho=ho,
                                 date=now.date().isoformat(), now=now, status="issued",
                                 window=delivery_window(str(data.get("window", "")), now))
-        return jsonify({**d, "token": sign(d), "issued": now.strftime("%H:%M:%S")})
+        return jsonify({**d, **sign(d), "issued": now.strftime("%H:%M:%S")})
 
     @app.get("/api/deliveries")
     def list_deliveries():
@@ -125,7 +140,7 @@ def create_app(db_path=None) -> Flask:
         with db() as conn:
             items = [d for d in schedule.listing(conn, today) if d["status"] == "issued"]
         items.sort(key=lambda d: d["issued_at"] or "", reverse=True)
-        return jsonify(items=[{**d, "token": sign(d), "issued": (d["issued_at"] or "")[11:19]}
+        return jsonify(items=[{**d, **sign(d), "issued": (d["issued_at"] or "")[11:19]}
                               for d in items])
 
     @app.post("/api/reset")

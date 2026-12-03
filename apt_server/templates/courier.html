@@ -39,7 +39,7 @@
   .void { position: absolute; inset: 0; background: rgba(255,255,255,.94); display: none; flex-direction: column;
           align-items: center; justify-content: center; gap: 6px; color: var(--no); font-weight: 700; font-size: 22px; }
   .void.on { display: flex; }
-  .void small { color: var(--text-2); font-weight: 400; font-size: 15px; }
+  .void small { color: var(--text-2); font-weight: 400; font-size: 15px; text-align: center; padding: 0 28px; line-height: 1.5; }
   .error { color: var(--no); font-size: 14px; text-align: center; min-height: 1.2em; margin: 0; }
   details summary { cursor: pointer; font-size: 14px; color: var(--text-2); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -54,6 +54,13 @@
   .passnote[hidden] { display: none; }
   .pass .frame.done { border-color: var(--ok); }            /* 배송 완료: 흐리게 하지 않고 테두리만 초록 */
   .dl .act.door { background: var(--accent); color: #fff; }
+  /* 짧은 QR: 남은 유효시간 (택배사 서버 시계 기준) */
+  .valid { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  .valid .vbar { height: 8px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
+  .valid .vbar div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .5s linear; }
+  .valid small { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .valid.low .vbar div { background: #D97706; } .valid.low small { color: #B45309; font-weight: 700; }
+  .void .btn { margin-top: 10px; }
 </style>
 {% endblock %}
 {% block body %}
@@ -64,13 +71,16 @@
     <p class="passnote" id="qPassed" hidden></p>
     <h1 id="qStep">로비 카메라에 이 화면을 보여 주세요</h1>
     <div class="frame" id="qFrame"><img id="qr" alt="택배 QR"></div>
+    <div class="valid" id="qValid"><div class="vbar"><div id="qVbar"></div></div><small id="qVtxt"></small></div>
     <div class="conds"><span class="tag info" id="qWin"></span><span class="tag" id="qOnce">한 번 쓰면 끝</span></div>
-    <p class="muted" style="margin:0; font-size:14px; line-height:1.55; color:#3F4654">택배사가 서명한 QR이라 서버가 꺼져 있어도 로비가 스스로 확인해요.</p>
+    <p class="muted" style="margin:0; font-size:14px; line-height:1.55; color:#3F4654">택배사가 서명한 QR이라 서버가 꺼져 있어도 로비가 스스로 확인해요.<br>들어가기 직전에 받는 짧은 QR이라 잠시 뒤 스스로 무효가 돼요.</p>
     <span class="muted num" id="qInv"></span>
     <button class="btn" id="back" type="button">오늘 배송 목록</button>
     <details><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
   </div>
   <div class="void" id="void">배송이 취소됐어요<small>이 QR로는 문이 열리지 않아요</small></div>
+  <div class="void" id="expired">QR 시간이 지났어요<small>들어가기 직전에 다시 받아 주세요 (같은 배송이라 한 번 쓴 곳은 다시 못 들어가요)</small>
+    <button class="btn" id="reissue" type="button">QR 다시 받기</button></div>
 </section>
 
 <div id="listBox" style="display:flex; flex-direction:column; gap:12px">
@@ -145,11 +155,30 @@
     $("qr").src = "/qr.png?d=" + encodeURIComponent(d.token);
     $("token").textContent = d.token;
     $("void").classList.remove("on");
+    $("expired").classList.remove("on");
+    validUntil = d.valid_seconds != null ? performance.now() + d.valid_seconds * 1000 : null;
+    validTotal = d.valid_seconds || 1;
+    $("qValid").style.display = validUntil ? "" : "none";
+    tickValid();
     $("qrBox").style.display = "";
     $("listBox").style.display = "none";
     $("manualBox").style.display = "none";
     window.scrollTo(0, 0);
   }
+  // 남은 유효시간: 서버가 준 valid_seconds로 센다 (폰 시계·시연 시계와 무관)
+  let validUntil = null, validTotal = 1;
+  function tickValid() {
+    if (!showing || !validUntil) return;
+    const left = Math.max(0, (validUntil - performance.now()) / 1000);
+    $("qVbar").style.width = (100 * left / validTotal) + "%";
+    const m = Math.floor(left / 60), sec = Math.floor(left % 60);
+    $("qVtxt").textContent = left > 0 ? `이 QR은 ${m}분 ${String(sec).padStart(2, "0")}초 동안 쓸 수 있어요` : "QR 시간이 지났어요";
+    $("qValid").classList.toggle("low", left < 60);
+    $("expired").classList.toggle("on", left <= 0 && !$("void").classList.contains("on"));
+  }
+  setInterval(tickValid, 500);
+  $("reissue").addEventListener("click", () => showing && open(showing));
+
   function showList() {
     showing = null;
     $("qrBox").style.display = "none";
