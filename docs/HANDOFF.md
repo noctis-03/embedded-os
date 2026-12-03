@@ -199,6 +199,11 @@
 - h: 상단 줄 개선안 (H-A 채택)
 
 ### 결정 기록 (되돌리지 말 것)
+- **세대 도어락은 ESP32-WROOM-32E** (2026-12-03). 공동현관은 Pi, 세대 도어락은 ESP32가 Wi-Fi로 Pi 세대 모듈과 연동한다.
+  ESP32는 센서·모터만 맡고(리드 2개·서보·부저), QR 확인과 판정은 Pi `home/`가 한다. 통신은 `POST :8200/api/io` 하나.
+  스케치 `esp32/doorlock/doorlock.ino`, 배선 `docs/WIRING.md`, Pi 설정 `home/config.py`의 `HOME_IO`.
+  솔레노이드 잠금장치가 없어서 도어락은 서보(SunFounder Metal Gear Pro Servo), 릴레이(Keyestudio 모듈)는 공동현관.
+  레이더·무게 매트는 아직 정하지 않았다 (테스트 패널 비상용 값으로).
 - **Fusion HAT+는 쓰지 않는다** (2026-12-03). 키트에 HAT 전용 3핀 배터리(18650 2S)가 없고, 18650 셀·WAGO로 만든 대체 배터리도 쓰지 않기로 했다.
   HAT를 Pi에서 빼고 모든 부품(릴레이·LED·부저·리드·LD2410C·HX711)을 Pi GPIO에 직접 연결한다. Pi 전원은 USB-C 5V 3A.
   코드는 원래 gpiozero로 Pi GPIO만 쓰므로 바꿀 것이 없다. 아날로그 센서가 필요해지면 아두이노 우노를 USB 시리얼로 붙인다.
@@ -216,7 +221,8 @@
   로비 카메라(OV5647) 인식 문제는 아직 남아 있다. 고치면 `run.py --camera`가 자동으로 Pi 카메라를 쓴다.
   도어락 전용 카메라(USB 웹캠 등)는 아직 없다.
 - **실물 배선**
-  - 세대 모듈 센서를 Pi GPIO에 배선 (HAT 안 씀).
+  - 세대 도어락 ESP32 배선·업로드 (`docs/WIRING.md`). 스케치는 이 환경에서 컴파일해 보지 못했다: 첫 업로드 때 확인.
+  - 레이더·무게 매트를 무엇으로 할지 (초음파·박막 압력 센서 + ESP32 ADC 등).
   - `RADAR_ENTRY_MIN_CM`(지금 180)은 모형에서 실측해 정한다.
   - LD2410C를 쓰려면 `raspi-config`에서 시리얼 포트를 켠다.
 - **CrowPanel 펌웨어** (이전에 미뤄 둔 일).
@@ -231,7 +237,7 @@
 
 ```
 python3 run.py                      # 전체 실행 (브라우저 자동)
-python3 -m unittest                 # 테스트 (83개)
+python3 -m unittest                 # 테스트 (87개)
 python3 -m home.main                # 세대 모듈만 (가상 센서)
 ```
 캡처: Playwright(chromium)로 `/present/office#free`, `/present/inner#scenario` 같은 주소를 1280×800으로 찍는다.

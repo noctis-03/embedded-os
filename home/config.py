@@ -24,6 +24,12 @@ RELAY_OPEN_SECONDS = 3           # 도어락을 열어 두는 시간 (릴레이�
 RADAR_PORT = "/dev/serial0"      # Pi UART (TX=GPIO14, RX=GPIO15), 115200bps
 RADAR_ENTRY_MIN_CM = 180         # 레이더에서 이보다 멀면 현관, 가까우면 거실
 
+# ---- 세대 부품을 누가 맡나 ----
+# "esp32": 세대 도어락 ESP32가 Wi-Fi로 리드 스위치·서보·부저를 맡는다 (esp32/doorlock/). 기본.
+# "gpio" : Pi GPIO에 직접 (python3 -m home.main --gpio 일 때만). 아래 핀 설정을 쓴다.
+HOME_IO = "esp32"
+ESP32_TIMEOUT_SECONDS = 3        # 이 시간 동안 ESP32 연락이 없으면 끊긴 것으로 본다
+
 # ---- GPIO (BCM) · 로비 부품(릴레이 27, LED 22·23·24, 부저 5)·UART 14/15·I2C 2/3과 겹치지 않게 ----
 DOOR_REED_PIN = 17               # 현관문 리드 스위치 (닫힘 = 자석 붙음 = LOW)
 INNER_REED_PIN = 26              # 중문 리드 스위치

@@ -1,8 +1,8 @@
-# 배선표 (Fusion HAT+ 없이 Pi GPIO에 직접)
+# 배선표 (공동현관 Pi · 세대 도어락 ESP32)
 
 > 2026-12-03 기준. 가진 키트: **Keyestudio ESP32 37 in 1 (KS5006, ESP32 미포함)** · **SunFounder AI Fusion Lab Kit**.
 > Fusion HAT+는 쓰지 않는다 (`docs/HANDOFF.md` 결정 기록). 핀 번호는 BCM, 괄호 안은 Pi 헤더의 물리 핀 번호.
-> 코드의 핀 설정: 로비 `lobby/config.py`, 세대 `home/config.py`.
+> 공동현관은 **Pi**, 세대 도어락은 **ESP32**(Wi-Fi). 핀 설정: 로비 `lobby/config.py`, 세대 `esp32/doorlock/doorlock.ino`.
 
 ## Pi 전원·공통 핀
 
@@ -12,8 +12,8 @@
 | 3.3V | 1, 17 |
 | GND | 6, 9, 14, 20, 25, 30, 34, 39 |
 
-**센서 모듈(리드·신호등·부저 모듈)은 VCC를 3.3V에 연결한다.** 그래야 출력 신호도 3.3V라 Pi가 안전하다.
-5V가 꼭 필요한 것은 릴레이 모듈(VCC)과 LD2410C뿐이다.
+**센서 모듈(리드·신호등·부저 모듈)은 VCC를 3.3V(ESP32는 3V3)에 연결한다.** 그래야 출력 신호도 3.3V라 Pi가 안전하다.
+5V가 꼭 필요한 것은 릴레이 모듈(VCC)뿐이다.
 
 ## 101동 공동현관 (로비)
 
@@ -21,39 +21,54 @@
 |---|---|---|
 | 문 잠금 **릴레이** | Keyestudio 5V Relay Module | VCC → 5V(2) · GND → GND(6) · S/IN → **GPIO27 (13)** |
 | **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · GND → GND(14) |
-| **부저** | Keyestudio Active Buzzer (모듈, 트랜지스터 내장) | VCC → 3.3V(1) · GND → GND(9) · S → **GPIO5 (29)** |
+| **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO5 (29)** |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 릴레이가 평소에 붙어 있다가 QR 허용 때 떨어지면 `lobby/config.py`의 `RELAY_ACTIVE_HIGH = False`.
 - 릴레이 나사 단자(COM·NO)에는 잠금장치가 없으므로 아무것도 안 달아도 된다 (딸깍 + 모듈 LED로 시연).
-
-## 101동 1203호 세대 (실내 배송)
-
-| 부품 | 키트 | 모듈 핀 → Pi |
-|---|---|---|
-| **도어락 서보** | SunFounder Metal Gear Pro Servo | 주황(신호) → **GPIO16 (36)** · 빨강 → **외부 5V** · 갈색 → 외부 GND **+ Pi GND(34)** |
-| **현관문 리드** | Keyestudio Reed Switch Sensor | VCC → 3.3V(17) · GND → GND(20) · S → **GPIO17 (11)** |
-| **중문 리드** | SunFounder Reed Switch Module | VCC → 3.3V(17) · GND → GND(25) · DO → **GPIO26 (37)** |
-| **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO20 (38)** |
-| 레이더 HLK-LD2410C | (키트에 없음) | VCC → 5V(4) · GND → GND(39) · TX → **GPIO15/RX (10)** · RX → **GPIO14/TX (8)** |
-| 무게 매트 HX711 | (키트에 없음) | VCC → 3.3V · GND · DT → **GPIO19 (35)** · SCK → **GPIO13 (33)** |
-
-- `home/config.py`는 `DOORLOCK_KIND = "servo"`. 각도는 `SERVO_LOCKED_ANGLE` / `SERVO_OPEN_ANGLE`(0° / 90°)을 모형에 맞춰 고친다.
-- **서보 전원은 따로** (5V 2A 어댑터나 USB 보조배터리). Pi 5V에 물리지 않는다.
-  Keyestudio 6구 AA 홀더는 약 9V라 **서보에 쓰면 안 된다.**
-- 리드 스위치는 코드에서 "닫힘 = LOW"로 읽는다. 화면에서 열림/닫힘이 반대로 나오면 알려 줄 것 (설정 추가).
-- 레이더·무게 매트가 없으면 세대 모듈은 그 값만 테스트 패널의 **비상용 센서 값**으로 넣는다.
 
 ### 부품만 있는 부저(SunFounder) 구동 회로
 
 Pi 핀은 전류가 약해서(약 16mA) 부저를 직접 울리지 않는다. 키트의 S8050과 1kΩ로:
 
 ```
-GPIO20 ── 1kΩ ── S8050 B(가운데)
-                 S8050 E ── GND
+GPIO5 ── 1kΩ ── S8050 B(가운데)
+                S8050 E ── GND
 3.3V(또는 5V) ── 부저 + ── 부저 − ── S8050 C
 ```
 S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
+
+## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)
+
+세대 도어락은 **ESP32-WROOM-32E**가 맡는다 (`esp32/doorlock/doorlock.ino`). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
+ESP32는 0.2초마다 `POST http://<Pi>:8200/api/io`로 리드 스위치 값을 보내고 돌아온 `locked`·`buzzer`대로 서보·부저를 움직인다.
+Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의 `HOME_IO = "esp32"`(기본).
+
+| 부품 | 키트 | 모듈 핀 → ESP32 |
+|---|---|---|
+| **도어락 서보** | SunFounder Metal Gear Pro Servo | 주황(신호) → **GPIO13** · 빨강 → **외부 5V** · 갈색 → 외부 GND **+ ESP32 GND** |
+| **현관문 리드** | Keyestudio Reed Switch Sensor | VCC → 3V3 · GND → GND · S → **GPIO25** |
+| **중문 리드** | SunFounder Reed Switch Module | VCC → 3V3 · GND → GND · DO → **GPIO26** |
+| **부저** | Keyestudio Active Buzzer (모듈) | VCC → 3V3 · GND → GND · S → **GPIO27** |
+| ESP32 전원 | — | USB (보조배터리나 Pi USB 포트) |
+
+- 핀을 바꾸면 스케치 위쪽 `PIN_...`만 고친다. GPIO 0·2·5·12·15(부팅 핀)와 34~39(입력 전용)는 출력에 쓰지 않는다.
+- 서보 각도는 스케치의 `SERVO_LOCKED_ANGLE` / `SERVO_OPEN_ANGLE`(0° / 90°)을 모형에 맞춘다.
+- **서보 전원은 따로** (5V 2A 어댑터나 USB 보조배터리). ESP32 3V3·5V 핀에 물리지 않는다.
+  Keyestudio 6구 AA 홀더는 약 9V라 **서보에 쓰면 안 된다.**
+- 리드 스위치는 "자석 붙음(닫힘) = LOW"로 읽는다. 화면에서 열림/닫힘이 반대면 스케치의 `REED_CLOSED_LEVEL`을 `HIGH`로.
+- 레이더(구역)·무게 매트는 아직 정하지 않았다. 그 값은 테스트 패널의 **비상용 센서 값**으로 넣는다.
+  ESP32가 붙어 있는 동안 현관문·중문 값은 ESP32가 0.2초마다 덮어쓰므로 패널로 바꿔도 곧 돌아온다.
+
+### 처음 연결하기
+
+1. Arduino IDE → 보드 매니저에서 **esp32 (Espressif)** 설치, 보드는 **ESP32 Dev Module**.
+2. 라이브러리 매니저에서 **ESP32Servo** (Kevin Harrington) 설치.
+3. 스케치 위쪽 `WIFI_SSID`·`WIFI_PASSWORD`·`PI_HOST`를 맞춘다.
+   `run.py --hotspot`이면 기본값(`DEADLOCK-DEMO` / `deadlock1234` / `10.42.0.1`) 그대로.
+   학교 와이파이면 Pi에서 `hostname -I`로 본 주소를 `PI_HOST`에.
+4. 업로드 → 시리얼 모니터(115200)에 `[와이파이] 연결됨`이 뜨고, 발표자 화면 실내 배송 센서 칸의 "(가상)"이 사라지면 연결된 것.
+5. Pi에서 `python3 run.py`를 켠 상태로 테스트 패널에서 도어락 택배 QR → 서보가 3초 열렸다 잠긴다.
 
 ## 남는 부품 (예비)
 

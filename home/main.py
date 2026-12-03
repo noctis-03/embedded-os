@@ -1,7 +1,9 @@
 """세대 모듈 실행: 도어락 QR 확인 + 센서 판정 + 웹(:8200).
 
     python3 -m home.main              # 부품 없이 (테스트 패널로 센서 값 넣기)
-    python3 -m home.main --gpio       # Pi: 레이더·리드 스위치·릴레이·부저·무게 매트
+    python3 -m home.main --gpio       # Pi: 레이더·리드 스위치·릴레이·부저·무게 매트 (config.HOME_IO = "gpio"일 때)
+
+config.HOME_IO = "esp32"(기본)이면 세대 도어락 ESP32가 /api/io 로 붙는다 (esp32/doorlock/).
 
 도어락 QR은 카메라 대신 /api/scan 으로도 받는다 (테스트 패널, 다른 카메라 프로그램).
 택배 QR 확인은 로비와 같은 오프라인 서명 검증 + 호수 일치 + 도어락 단계 1회 소진.
@@ -22,7 +24,7 @@ from common import clock
 from common.tokens import TokenError, check_parcel_rules, load_trusted_keys, parcel_key, parse_and_verify_parcel
 from home import config
 from home.judge import Delivery, Judge
-from home.sensors import HardwareDevices, VirtualDevices
+from home.sensors import HardwareDevices, RemoteDevices, VirtualDevices
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 log = logging.getLogger("home")
@@ -199,6 +201,16 @@ def create_app(home: Home, inbox=None) -> Flask:
         home.tick()
         return jsonify(ok=True, sensors=home.devices.read().as_dict())
 
+    @app.post("/api/io")
+    def io():
+        """세대 도어락 ESP32: 리드 스위치 값을 받고, 도어락(locked)·부저(buzzer) 상태를 돌려준다."""
+        if not isinstance(home.devices, RemoteDevices):
+            return jsonify(ok=False, reason="세대 부품이 ESP32 모드가 아니에요 (config.HOME_IO)"), 409
+        body = request.get_json(silent=True) or {}
+        out = home.devices.report(body.get("door_open", False), body.get("inner_open", False))
+        home.tick()
+        return jsonify(ok=True, **out)
+
     @app.post("/api/alarm/off")
     def alarm_off():
         home.alarm_off()
@@ -242,7 +254,12 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    devices = HardwareDevices() if args.gpio else VirtualDevices()
+    if args.gpio and config.HOME_IO == "gpio":
+        devices = HardwareDevices()
+    elif config.HOME_IO == "esp32":
+        devices = RemoteDevices()
+    else:
+        devices = VirtualDevices()
     home = Home(devices, load_trusted_keys(config.TRUSTED_KEYS_DIR))
     stop = threading.Event()
     threading.Thread(target=run_loop, args=(home, stop), daemon=True).start()
@@ -250,7 +267,9 @@ def main() -> None:
     from common.remote_camera import FrameInbox
     inbox = FrameInbox()
     threading.Thread(target=door_camera_loop, args=(home, inbox, stop), daemon=True).start()
-    print(f"세대 모듈 {config.DONG}동 {config.HO}호 · {'부품 사용' if devices.real else '부품 없음(테스트 패널로 센서 값)'} · :{args.port}")
+    mode = ("ESP32 기다리는 중 (/api/io)" if isinstance(devices, RemoteDevices)
+            else "부품 사용" if devices.real else "부품 없음(테스트 패널로 센서 값)")
+    print(f"세대 모듈 {config.DONG}동 {config.HO}호 · {mode} · :{args.port}")
     try:
         create_app(home, inbox).run(host="0.0.0.0", port=args.port, threaded=True, use_reloader=False)
     finally:

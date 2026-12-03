@@ -11,7 +11,7 @@ from common.tokens import make_parcel_token
 from home import config
 from home.judge import Delivery, Judge, Snapshot
 from home.main import Home, create_app
-from home.sensors import LD2410C, VirtualDevices
+from home.sensors import LD2410C, RemoteDevices, VirtualDevices
 
 
 class JudgeTest(unittest.TestCase):
@@ -173,3 +173,40 @@ class AptHomeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Esp32IoTest(unittest.TestCase):
+    """세대 도어락 ESP32: /api/io 로 리드 스위치 값을 보내고 도어락·부저 상태를 받는다."""
+
+    def setUp(self):
+        self.courier = Ed25519PrivateKey.generate()
+        self.devices = RemoteDevices()
+        self.home = Home(self.devices, {"CJ": self.courier.public_key()}, db_path=":memory:", apt_url="http://127.0.0.1:9")
+        self.web = create_app(self.home).test_client()
+
+    def test_waits_like_virtual_until_esp32_reports(self):
+        self.assertFalse(self.devices.real)
+        self.assertEqual(self.home.state()["devices"], "virtual")
+        res = self.web.post("/api/io", json={"door_open": True, "inner_open": False}).get_json()
+        self.assertEqual(res, {"ok": True, "locked": True, "buzzer": False})
+        state = self.home.state()
+        self.assertEqual(state["devices"], "hardware")
+        self.assertTrue(state["sensors"]["door_open"] and state["parts"]["relay"])
+
+    def test_unlock_and_open_inner_door_reach_esp32(self):
+        self.web.post("/api/io", json={"door_open": False, "inner_open": True})
+        token = make_parcel_token(self.courier, "CJ", config.DONG, config.HO, clock.today().isoformat(), "00:00-23:59", "77")
+        self.assertIn("중문", self.home.scan(token)["reason"])               # ESP32가 보낸 중문 열림으로 거부
+        self.web.post("/api/io", json={"door_open": False, "inner_open": False})
+        self.assertTrue(self.home.scan(token)["ok"])
+        self.assertFalse(self.web.post("/api/io", json={}).get_json()["locked"])   # ESP32는 서보를 연다
+
+    def test_marks_esp32_gone_after_timeout(self):
+        self.web.post("/api/io", json={})
+        self.devices.last_seen -= config.ESP32_TIMEOUT_SECONDS + 1
+        self.assertEqual(self.home.state()["devices"], "virtual")
+        self.assertEqual(self.home.state()["parts"], {})
+
+    def test_io_refused_when_not_esp32_mode(self):
+        web = create_app(Home(VirtualDevices(), {}, db_path=":memory:", apt_url="http://127.0.0.1:9")).test_client()
+        self.assertEqual(web.post("/api/io", json={}).status_code, 409)

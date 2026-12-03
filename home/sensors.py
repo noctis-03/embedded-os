@@ -1,6 +1,8 @@
 """세대 센서·출력 장치.
 
 VirtualDevices : 부품 없이 (개발 컴퓨터, 부품을 아직 안 붙인 Pi). 값은 테스트 패널이 /api/sensors 로 넣는다.
+RemoteDevices  : 세대 도어락 ESP32 (Wi-Fi). ESP32가 /api/io 로 리드 스위치 값을 보내고 도어락·부저 상태를 받아 간다.
+                 ESP32가 안 붙어 있으면 VirtualDevices와 똑같다.
 HardwareDevices: Pi + 부품. 없는 부품은 건너뛰고 그 값만 가상으로 둔다 (부분 연결 가능).
   - HLK-LD2410C 레이더 (UART) → 현관/거실 구역
   - 리드 스위치 2개 (현관문·중문)
@@ -58,6 +60,33 @@ class VirtualDevices:
 
     def close(self) -> None:
         pass
+
+
+class RemoteDevices(VirtualDevices):
+    """ESP32 세대 도어락. 최근 ESP32_TIMEOUT_SECONDS 안에 연락이 있으면 실제 부품으로 본다."""
+    REMOTE_PARTS = ("door", "inner", "relay", "buzzer")    # ESP32가 맡는 부품 (relay = 화면의 '도어락')
+
+    def __init__(self):
+        super().__init__()
+        self.last_seen = None
+
+    @property
+    def real(self) -> bool:
+        return self.last_seen is not None and time.monotonic() - self.last_seen < config.ESP32_TIMEOUT_SECONDS
+
+    def report(self, door_open: bool, inner_open: bool) -> dict:
+        """ESP32가 보낸 리드 스위치 값. 돌려주는 값으로 ESP32가 서보·부저를 움직인다."""
+        with self.lock:
+            self.snap.door_open = bool(door_open)
+            self.snap.inner_open = bool(inner_open)
+        self.last_seen = time.monotonic()
+        self.parts.update({part: True for part in self.REMOTE_PARTS})
+        return {"locked": self.locked, "buzzer": self.buzzer}
+
+    def read(self) -> Snapshot:
+        if not self.real and self.parts:
+            self.parts.clear()                               # ESP32가 끊기면 화면에 '(가상)' 표시
+        return super().read()
 
 
 class HardwareDevices(VirtualDevices):
