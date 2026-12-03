@@ -4,7 +4,7 @@ VirtualDevices : 부품 없이 (개발 컴퓨터, 부품을 아직 안 붙인 Pi
 HardwareDevices: Pi + 부품. 없는 부품은 건너뛰고 그 값만 가상으로 둔다 (부분 연결 가능).
   - HLK-LD2410C 레이더 (UART) → 현관/거실 구역
   - 리드 스위치 2개 (현관문·중문)
-  - 도어락 릴레이, 능동 부저
+  - 도어락 (서보 또는 릴레이, config.DOORLOCK_KIND), 능동 부저
   - 무게 매트 HX711 (선택)
 """
 import logging
@@ -73,11 +73,18 @@ class HardwareDevices(VirtualDevices):
             from gpiozero import Button, OutputDevice, Buzzer
             self._door = Button(config.DOOR_REED_PIN, pull_up=True)     # 닫힘 = 눌림(LOW)
             self._inner = Button(config.INNER_REED_PIN, pull_up=True)
-            self._relay = OutputDevice(config.DOORLOCK_RELAY_PIN, active_high=True, initial_value=False)
             self._buzzer = Buzzer(config.BUZZER_PIN)
-            self.parts.update(door=True, inner=True, relay=True, buzzer=True)
+            self.parts.update(door=True, inner=True, buzzer=True)
         except Exception as error:                                       # gpiozero 없음 · 권한 · 핀 사용 중
             log.warning("GPIO 부품을 쓸 수 없어요: %s", error)
+        try:
+            if config.DOORLOCK_KIND == "servo":
+                self._relay = ServoLock(config.DOORLOCK_RELAY_PIN)
+            else:
+                self._relay = OutputDevice(config.DOORLOCK_RELAY_PIN, active_high=True, initial_value=False)
+            self.parts["relay"] = True                                   # 화면에서는 '도어락'
+        except Exception as error:
+            log.warning("도어락(%s)을 쓸 수 없어요: %s", config.DOORLOCK_KIND, error)
         try:
             import serial
             self._radar = LD2410C(serial.Serial(config.RADAR_PORT, 115200, timeout=0.1))
@@ -126,6 +133,40 @@ class HardwareDevices(VirtualDevices):
                 part and part.close()
             except Exception:
                 pass
+
+
+class ServoLock:
+    """서보 도어락. on() = 열림 각도, off() = 잠김 각도. 릴레이(OutputDevice)와 같은 모양으로 쓴다.
+
+    움직인 뒤 신호를 끊어(detach) 소프트웨어 PWM 떨림과 전류를 줄인다.
+    """
+    SETTLE_SECONDS = 0.6
+
+    def __init__(self, pin):
+        from gpiozero import AngularServo
+        self._servo = AngularServo(pin, min_angle=0, max_angle=180,
+                                   min_pulse_width=0.0005, max_pulse_width=0.0025)
+        self._timer = None
+        self.off()
+
+    def _move(self, angle):
+        if self._timer:
+            self._timer.cancel()
+        self._servo.angle = angle
+        self._timer = threading.Timer(self.SETTLE_SECONDS, self._servo.detach)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def on(self):
+        self._move(config.SERVO_OPEN_ANGLE)
+
+    def off(self):
+        self._move(config.SERVO_LOCKED_ANGLE)
+
+    def close(self):
+        if self._timer:
+            self._timer.cancel()
+        self._servo.close()
 
 
 class LD2410C:

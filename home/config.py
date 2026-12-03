@@ -18,7 +18,7 @@ DWELL_WARN_SECONDS = 60          # 현관 체류가 이보다 길면 '주의'
 DOOR_LEFT_OPEN_SECONDS = 10      # 기사가 나갔는데 문이 이만큼 열려 있으면 '문 열림 방치'
 UNLOCK_TIMEOUT_SECONDS = 60      # 도어락이 열렸는데 이 시간 안에 문을 안 열면 다시 잠금
 PLACED_MIN_GRAMS = 200           # 무게 매트가 이 이상 늘면 '택배 놓임'
-RELAY_OPEN_SECONDS = 3           # 도어락 릴레이를 당기는 시간
+RELAY_OPEN_SECONDS = 3           # 도어락을 열어 두는 시간 (릴레이·서보 공통)
 
 # ---- 레이더 HLK-LD2410C (거실 벽에 현관을 바라보게 설치) ----
 RADAR_PORT = "/dev/serial0"      # Pi UART (TX=GPIO14, RX=GPIO15), 115200bps
@@ -27,7 +27,12 @@ RADAR_ENTRY_MIN_CM = 180         # 레이더에서 이보다 멀면 현관, 가�
 # ---- GPIO (BCM) · 로비 부품(릴레이 27, LED 22·23·24, 부저 5)·UART 14/15·I2C 2/3과 겹치지 않게 ----
 DOOR_REED_PIN = 17               # 현관문 리드 스위치 (닫힘 = 자석 붙음 = LOW)
 INNER_REED_PIN = 26              # 중문 리드 스위치
-DOORLOCK_RELAY_PIN = 16          # 모형 도어락 (릴레이/서보, 별도 전원 · GND 공통)
+DOORLOCK_RELAY_PIN = 16          # 모형 도어락 신호선 (릴레이 IN 또는 서보 신호선)
+# 릴레이 모듈 2개: 하나는 공동현관(로비 GPIO27), 하나는 세대 도어락. 서보로 바꾸려면 "servo".
+DOORLOCK_KIND = "relay"          # "relay" 또는 "servo"
+SERVO_LOCKED_ANGLE = 0           # (서보일 때) 잠김 각도 (모형에 달고 맞춘다)
+SERVO_OPEN_ANGLE = 90            # (서보일 때) 열림 각도
+# 서보 전원(5V)은 따로 주고 GND만 Pi와 묶는다. SG90 1개면 Pi 5V + 470~1000µF 콘덴서도 가능.
 BUZZER_PIN = 20                  # 능동 부저
 HX711_DOUT_PIN = 19              # 무게 매트 로드셀 앰프 (선택)
 HX711_SCK_PIN = 13
