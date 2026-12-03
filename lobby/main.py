@@ -82,6 +82,10 @@ class Lobby:
         key = parcel_key(payload)
         label = f"{payload['d']}동 {payload['h']}호 택배"
         if self.store.is_used(key):
+            try:      # 판정은 로비폰이 이미 했다. 서버에는 '재사용 시도'만 알린다 (택배사 서버 시연 화면의 빨간 표시)
+                self.client.report_reuse(key)
+            except ServerDown:
+                pass
             return False, "parcel", "이미 사용된 QR", label
         try:
             result = self.client.use_parcel(key)

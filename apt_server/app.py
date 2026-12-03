@@ -19,6 +19,7 @@ API (로비폰이 호출)
   POST /api/visitor/verify   방문자 QR 검증 + 1회 사용 처리
   POST /api/parcel/use       택배 QR 단지 전체 1회 사용·폐기 확인
   POST /api/parcel/sync      오프라인 동안 쓴 택배 QR 동기화 (중복 사용 찾기)
+  POST /api/parcel/reuse     로비폰이 스스로 막은 재사용 알림 (횟수만 센다)
   POST /api/log              로비폰의 판정 결과 기록
 """
 import datetime as dt
@@ -986,13 +987,17 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
             for row in conn.execute(f"SELECT * FROM parcels WHERE key IN ({marks})", keys):
                 used[row["key"]] = row
     # 실내 배송(세대 도어락) 대상: 입주민이 동의한 세대 (모형 현관은 찍은 QR의 세대). 도어락 단계는 세대 모듈 사건으로 안다
-    door = {}
+    door, door_reuse = {}, {}
     invoices = [d["invoice"] for d in data["items"]]
     if invoices:
         with db() as conn:
             marks = ",".join("?" * len(invoices))
-            for ev in conn.execute(f"SELECT kind, invoice FROM home_events WHERE invoice IN ({marks}) "
-                                   "AND kind IN ('unlock', 'done') ORDER BY id", invoices):
+            for ev in conn.execute(f"SELECT kind, text, invoice FROM home_events WHERE invoice IN ({marks}) "
+                                   "AND kind IN ('unlock', 'done', 'rejected') ORDER BY id", invoices):
+                if ev["kind"] == "rejected":       # 도어락에서 이미 쓴 QR을 다시 찍음
+                    if "이미 쓴" in ev["text"]:
+                        door_reuse[ev["invoice"]] = door_reuse.get(ev["invoice"], 0) + 1
+                    continue
                 door[ev["invoice"]] = "done" if ev["kind"] == "done" else door.get(ev["invoice"], "unlocked")
     items = []
     for d in data["items"]:
@@ -1006,7 +1011,9 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
                       "passed_at": (row["used_at"] or "")[11:16] if row is not None else "",
                       "passed_by": (row["used_by"] or "") if row is not None else "",
                       "inner": home_consent(d["dong"], d["ho"]),      # 모든 세대: 입주민이 실내 배송에 동의했으면
-                      "door": door.get(d["invoice"], "")})         # "" / unlocked(도어락 열림) / done(배송 완료)
+                      "door": door.get(d["invoice"], ""),          # "" / unlocked(도어락 열림) / done(배송 완료)
+                      # 캡처본 등으로 이미 쓴 QR을 다시 찍은 횟수 (공동현관 + 도어락)
+                      "reused": (row["reuse_count"] if row is not None else 0) + door_reuse.get(d["invoice"], 0)})
     return items, data.get("windows", [])
 
 
@@ -1222,6 +1229,7 @@ def use_parcel():
         if row and row["revoked"]:
             return jsonify(allowed=False, reason="폐기된 택배 QR")
         if row and row["used_at"]:
+            conn.execute("UPDATE parcels SET reuse_count = reuse_count + 1 WHERE key = ?", (key,))
             return jsonify(allowed=False, reason=f"이미 사용된 QR ({row['used_by']})")
         conn.execute("INSERT INTO parcels (key, used_at, used_by) VALUES (?, ?, ?) "
                      "ON CONFLICT(key) DO UPDATE SET used_at = excluded.used_at, "
@@ -1242,6 +1250,7 @@ def sync_parcels():
             row = conn.execute("SELECT * FROM parcels WHERE key = ?", (key,)).fetchone()
             if row and (row["used_at"] or row["revoked"]):
                 duplicates.append(key)
+                conn.execute("UPDATE parcels SET reuse_count = reuse_count + 1 WHERE key = ?", (key,))
                 conn.execute(
                     "INSERT INTO access_log (ts, lobby, kind, allowed, reason, detail) "
                     "VALUES (?, ?, 'parcel', 0, ?, ?)",
@@ -1251,6 +1260,18 @@ def sync_parcels():
                              "ON CONFLICT(key) DO UPDATE SET used_at = excluded.used_at, "
                              "used_by = excluded.used_by", (key, ts, lobby_id))
     return jsonify(ok=True, duplicates=duplicates)
+
+
+@app.post("/api/parcel/reuse")
+def report_parcel_reuse():
+    """로비폰이 '이미 사용된 QR'을 스스로 막았을 때. 사용 여부는 바꾸지 않고 재사용 시도 횟수만 센다."""
+    key = str((request.get_json(silent=True) or {}).get("key", ""))
+    if not key:
+        return jsonify(ok=False), 400
+    with db() as conn:
+        conn.execute("INSERT INTO parcels (key, reuse_count) VALUES (?, 1) "
+                     "ON CONFLICT(key) DO UPDATE SET reuse_count = reuse_count + 1", (key,))
+    return jsonify(ok=True)
 
 
 @app.post("/api/log")

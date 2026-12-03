@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS parcels (
     key TEXT PRIMARY KEY,         -- 택배사:운송장번호
     used_at TEXT,
     used_by TEXT,
-    revoked INTEGER NOT NULL DEFAULT 0
+    revoked INTEGER NOT NULL DEFAULT 0,
+    reuse_count INTEGER NOT NULL DEFAULT 0   -- 이미 쓴 QR을 다시 찍은 횟수 (캡처본 시도)
 );
 CREATE TABLE IF NOT EXISTS home_events (    -- 세대 모듈(현관 한정 실내 배송)의 판정 사건
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,6 +86,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE invites ADD COLUMN for_device TEXT")
     if "left_at" not in columns:
         conn.execute("ALTER TABLE invites ADD COLUMN left_at TEXT")
+    parcel_columns = {row["name"] for row in conn.execute("PRAGMA table_info(parcels)")}
+    if "reuse_count" not in parcel_columns:
+        conn.execute("ALTER TABLE parcels ADD COLUMN reuse_count INTEGER NOT NULL DEFAULT 0")
     conn.commit()
 
 

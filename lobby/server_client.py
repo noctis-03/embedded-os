@@ -66,6 +66,9 @@ class AptClient:
     def use_parcel(self, key: str) -> dict:
         return self._post("/api/parcel/use", {"key": key, "lobby_id": self.lobby_id})
 
+    def report_reuse(self, key: str) -> dict:
+        return self._post("/api/parcel/reuse", {"key": key, "lobby_id": self.lobby_id})
+
     def sync_parcels(self, items: list) -> dict:
         return self._post("/api/parcel/sync", {"items": items})
 

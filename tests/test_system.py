@@ -288,6 +288,17 @@ class SystemTest(unittest.TestCase):
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(invites)")}
         self.assertTrue({"guest", "revoked"} <= cols)
 
+    def test_old_parcels_table_gets_reuse_count(self):
+        import sqlite3
+        path = Path(self.tmp.name) / "old2.db"
+        old = sqlite3.connect(path)
+        old.execute("CREATE TABLE parcels (key TEXT PRIMARY KEY, used_at TEXT, used_by TEXT, "
+                    "revoked INTEGER NOT NULL DEFAULT 0)")
+        old.commit(); old.close()
+        with session(path) as conn:
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(parcels)")}
+        self.assertIn("reuse_count", cols)
+
 
     # ---------- 역할 선택 (기기 하나의 주소로 접속) ----------
     def test_hub_lists_every_role(self):
@@ -442,6 +453,35 @@ class SystemTest(unittest.TestCase):
             self.assertTrue(lobby.decide(token, dt.datetime.now())[0])
             state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
         self.assertEqual((state["state"], state["label"]), ("passed", "공동현관 통과"))
+
+    def test_schedule_counts_qr_reuse(self):
+        """택배사 서버 시연 화면의 칩: 이미 쓴 QR을 다시 찍으면 재사용 차단 횟수가 오른다."""
+        today = dt.date.today().isoformat()
+        with self.fake_courier():
+            d = self.web.post("/home/101/1203/shop/order", json={"item": "water", "date": today}).get_json()["delivery"]
+            from courier_server.web import create_app as courier_app
+            token = courier_app(Path(self.tmp.name) / "courier.db").test_client() \
+                .post(f"/api/deliveries/{d['invoice']}/qr").get_json()["token"]
+            from common.tokens import load_trusted_keys
+            from courier_server.keygen import TRUSTED_DIR
+            keys = load_trusted_keys(TRUSTED_DIR)
+            lobby = Lobby(self.store, self.client, keys)
+            state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
+            self.assertEqual((state["state"], state["reused"]), ("issued", 0))
+            self.assertTrue(lobby.decide(token, dt.datetime.now())[0])
+            # 같은 로비폰에서 다시 (로컬에서 막고 서버에 알림)
+            self.assertEqual(lobby.decide(token, dt.datetime.now())[2], "이미 사용된 QR")
+            # 다른 로비폰에서 (서버가 막음)
+            other_store = Store(Path(self.tmp.name) / "other.db")
+            other = Lobby(other_store, self.client, keys)
+            self.assertFalse(other.decide(token, dt.datetime.now())[0])
+            other_store.db.close()
+            # 서버가 꺼져 있을 때 다시 찍으면 막기만 하고 세지 못한다
+            self.client.down = True
+            self.assertEqual(lobby.decide(token, dt.datetime.now())[2], "이미 사용된 QR")
+            self.client.down = False
+            state = self.web.get("/home/101/1203/parcels.json").get_json()["items"][0]
+        self.assertEqual((state["state"], state["reused"]), ("passed", 2))
 
     def test_driver_list_and_cancel_revokes_qr(self):
         today = dt.date.today().isoformat()

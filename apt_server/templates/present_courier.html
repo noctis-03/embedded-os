@@ -33,6 +33,13 @@
   .card.passed { background: var(--ok-bg); border-color: var(--ok-bg); } .card.passed .st { background: var(--ok); color: #fff; }
   .card.cancelled { background: var(--sunken); border-color: var(--sunken); color: var(--text-3); } .card.cancelled .unit { text-decoration: line-through; }
   .card.cancelled .st { background: var(--no-bg); color: var(--no-ink); }
+  .qchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: flex-start; align-content: flex-start; }
+  .qchip { font-size: 11px; font-weight: 700; border-radius: var(--r-sm); padding: 1px 6px; border: 1px solid #D5DAE1; color: #6B7280; background: #fff; white-space: nowrap; }
+  .qchip.done { border-color: var(--ok); color: var(--ok); }
+  .qchip.wait { border-style: dashed; }
+  .qchip.off { color: var(--no-ink); border-color: var(--no-bg); background: var(--no-bg); }
+  .qchip.reuse { color: #fff; background: #D93A3A; border-color: #D93A3A; }
+  .card.cancelled .qchip { opacity: .7; }
   .card.new { animation: pop 2s ease-out; }
   .card.focus { box-shadow: 0 0 0 4px #DDD2F7; border: 3px solid var(--accent); }
   body.scenario.has-focus .card:not(.focus) { opacity: .45; }
@@ -90,6 +97,8 @@ document.querySelectorAll("#dates button").forEach((b) => b.addEventListener("cl
   load();
 }));
 
+const sig = (d) => `${d.invoice}|${d.state}|${d.door}|${d.reused}`;   // 바뀌면 카드가 반짝인다
+
 function card(d, fresh) {
   const when = date ? "" : `${d.date.slice(5).replace("-", "/")} · `;
   const label = d.state === "passed" && d.passed_at ? `공동현관 통과 ${d.passed_at}` : d.state === "cancelled" ? "주문 취소 · QR 폐기" : d.label;
@@ -97,7 +106,18 @@ function card(d, fresh) {
     <span class="unit">${esc(d.dong)}동 ${esc(d.ho)}호</span>
     <span class="what">${esc(when)}${d.window !== d.slot ? `${esc(d.window.replace("-", "–"))} · ` : ""}${esc(d.item)} · ${esc(d.shop)}</span>
     <span class="what muted">${esc(d.company)} ${esc(d.invoice)}</span>
-    <span class="st">${esc(label)}</span></div>`;
+    <span class="st">${esc(label)}</span>${chips(d)}</div>`;
+}
+
+// QR 사용 현황: 택배사 서명 · 지점마다 1회(공동현관 · 도어락) · 재사용 차단
+function chips(d) {
+  const c = (cls, text) => `<span class="qchip ${cls}">${text}</span>`;
+  const sign = d.state === "scheduled" ? c("wait", "서명 전") : d.state === "cancelled" ? c("off", "QR 폐기") : c("done", "✓ 택배사 서명");
+  const lobby = d.state === "passed" ? c("done", "✓ 공동현관 1/1") : c(d.state === "cancelled" ? "off" : "wait", "공동현관 0/1");
+  const used = d.door === "unlocked" || d.door === "done";
+  const door = d.inner ? (used ? c("done", "✓ 도어락 1/1") : c(d.state === "cancelled" ? "off" : "wait", "도어락 0/1")) : "";
+  const reuse = d.reused > 0 ? c("reuse", `⛔ 재사용 차단 ${d.reused}회`) : "";
+  return `<div class="qchips">${sign}${lobby}${door}${reuse}</div>`;
 }
 
 async function load() {
@@ -105,8 +125,8 @@ async function load() {
     const body = await (await fetch(`/api/courier/schedule?date=${encodeURIComponent(date)}`, { cache: "no-store" })).json();
     if (!body.ok) throw new Error(body.error);
     const items = body.items;
-    const fresh = new Set(known ? items.filter((d) => !known.has(d.invoice + d.state)).map((d) => d.invoice) : []);
-    known = new Set(items.map((d) => d.invoice + d.state));
+    const fresh = new Set(known ? items.filter((d) => !known.has(sig(d))).map((d) => d.invoice) : []);
+    known = new Set(items.map(sig));
     const n = (s) => items.filter((d) => d.state === s).length;
     $("counts").innerHTML = `<span>배송 예정<b>${n("scheduled")}</b></span><span>배송 출발<b>${n("issued")}</b></span>
       <span>공동현관 통과<b>${n("passed")}</b></span><span>취소<b>${n("cancelled")}</b></span>`;
