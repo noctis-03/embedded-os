@@ -15,6 +15,7 @@ PARTS = {
     "green": ("신호등 초록", config.PIN_LED_GREEN),
     "yellow": ("신호등 노랑", config.PIN_LED_YELLOW),
     "red": ("신호등 빨강", config.PIN_LED_RED),
+    "servo": ("문 서보 (열림 → 닫힘)", config.PIN_DOOR_SERVO),
     "buzzer": ("스피커" if getattr(config, "SOUND", "buzzer") == "speaker" else "부저", config.PIN_BUZZER),
 }
 
@@ -30,6 +31,18 @@ def main() -> None:
         sys.exit("gpiozero가 없어요. Pi에서 실행하세요.")
     for name in names:
         label, pin = PARTS[name]
+        if name == "servo":
+            from common.servo import ServoDoor
+            servo = ServoDoor(pin, config.DOOR_SERVO_CLOSED_ANGLE, config.DOOR_SERVO_OPEN_ANGLE)
+            input(f"[{label}] GPIO{pin} · Enter를 누르면 {config.DOOR_SERVO_OPEN_ANGLE}°로 열고 2초 뒤 {config.DOOR_SERVO_CLOSED_ANGLE}°로 닫습니다 ")
+            servo.on()
+            time.sleep(2)
+            servo.off()
+            time.sleep(0.8)
+            answer = input("  움직였나요? (y/n) ").strip().lower()
+            print("  ✅ 정상" if answer.startswith("y") else f"  ❌ 확인할 것: 신호선 GPIO{pin}, 서보 5V 전원, GND 공통")
+            servo.close()
+            continue
         if name == "buzzer":
             from lobby.hardware import ALLOW_TONE, REJECT_TONE, Sound
             sound = Sound(config)

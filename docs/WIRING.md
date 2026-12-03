@@ -23,6 +23,7 @@
 | **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · V → 3.3V(17) · GND → GND(14) |
 | **스피커** | Keyestudio Speaker Module | V → 3.3V(1) (소리가 작으면 5V(4)) · G → GND(9) · S → **GPIO5 (29)** |
 | **접근 감지 PIR** | SunFounder Motion Sensor (HC-SR501) | VCC → 5V(4) · GND → GND(25) · OUT → **GPIO6 (31)** |
+| **문 서보** | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → **GPIO12 (32)** · 빨강 → 5V (아래 전원 참고) · 갈색 → GND(30) |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
@@ -32,6 +33,11 @@
   화면 아래 막대: 감지 중이면 초록으로 가득, 감지가 끝나면 "N초 뒤 화면이 어두워져요"와 함께 줄어든다. 안 달았으면 `USE_PIR = False`.
   감지 거리는 최대 약 7m라 책상 모형에는 너무 멀다: 감도 다이얼(Sx)을 최소로, 돔 둘레를 종이 원통으로 가려 앞만 보게 한다.
   유지 다이얼(Tx)도 최소(약 3초), 점퍼는 H(반복 감지). 켠 뒤 1분쯤은 안정화 중이라 아무렇게나 감지할 수 있다.
+- 문 서보: QR 허용 때 릴레이와 함께 열림 각도로 돌고 3초 뒤 닫힌다. 각도는 `DOOR_SERVO_CLOSED_ANGLE` / `DOOR_SERVO_OPEN_ANGLE`(0° / 90°),
+  안 달았으면 `USE_DOOR_SERVO = False`. 점검: `python3 -m lobby.parts_test servo`.
+  전원: Pi 5V 핀(2·4번)은 릴레이·PIR이 쓰고 있다. **외부 5V**(보조배터리 USB 등)를 쓰고 GND를 Pi와 묶는 게 안전하다.
+  9G 서보 1개라면 브레드보드 +줄에 Pi 4번(5V)을 연결해 PIR과 나눠 써도 되지만, 움직일 때 Pi가 재부팅되면 외부 전원으로 바꾼다.
+  (브레드보드는 같은 번호 열의 세로 5칸이 이어져 있으니 커넥터를 세로로 꽂지 않는다.)
 - 릴레이 나사 단자(COM·NO)에는 잠금장치가 없으므로 아무것도 안 달아도 된다 (딸깍 + 모듈 LED로 시연).
 
 ## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)

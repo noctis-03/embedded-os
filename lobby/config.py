@@ -15,6 +15,11 @@ USB_CAMERA_INDEX = 0
 USE_GPIO = True
 PIN_RELAY = 27
 RELAY_ACTIVE_HIGH = True     # 릴레이가 반대로 동작하면 False
+# 모형 공동현관 문 서보 (릴레이와 함께 움직인다). 서보 전원 5V는 따로, GND는 Pi와 공통.
+USE_DOOR_SERVO = True        # 서보를 안 달았으면 False (릴레이만)
+PIN_DOOR_SERVO = 12          # 신호선 → GPIO12 (물리 32번)
+DOOR_SERVO_CLOSED_ANGLE = 0  # 닫힘 각도 (모형에 달고 맞춘다)
+DOOR_SERVO_OPEN_ANGLE = 90   # 열림 각도
 PIN_LED_GREEN = 22
 PIN_LED_YELLOW = 23
 PIN_LED_RED = 24

@@ -1,4 +1,4 @@
-"""문(릴레이)·신호등·소리·접근 감지(PIR)·안내 문구.
+"""문(릴레이·서보)·신호등·소리·접근 감지(PIR)·안내 문구.
 
 GPIO를 못 쓰는 환경(부품 연결 전, 다른 컴퓨터)에서는 자동으로 화면 출력 모드가 된다.
 OLED 안내 문구는 다음 단계에서 show()에 붙인다.
@@ -66,6 +66,7 @@ class Hardware:
     def __init__(self, cfg):
         self.mock = not cfg.USE_GPIO
         self.pir = None
+        self.door_servo = None
         if not self.mock:
             try:
                 from gpiozero import LED, OutputDevice
@@ -78,6 +79,13 @@ class Hardware:
             except Exception as error:
                 print(f"[하드웨어] GPIO를 쓸 수 없어 화면 출력 모드로 실행합니다: {error}")
                 self.mock = True
+        if not self.mock and getattr(cfg, "USE_DOOR_SERVO", False):
+            try:
+                from common.servo import ServoDoor
+                self.door_servo = ServoDoor(cfg.PIN_DOOR_SERVO, cfg.DOOR_SERVO_CLOSED_ANGLE, cfg.DOOR_SERVO_OPEN_ANGLE)
+                print(f"[하드웨어] 공동현관 문 서보 GPIO{cfg.PIN_DOOR_SERVO}")
+            except Exception as error:
+                print(f"[하드웨어] 문 서보를 쓸 수 없어요 (릴레이만): {error}")
         if not self.mock and getattr(cfg, "USE_PIR", False):
             try:
                 from gpiozero import MotionSensor
@@ -109,8 +117,12 @@ class Hardware:
         self.green.on()
         self.sound.allow()
         self.relay.on()
+        if self.door_servo:
+            self.door_servo.on()
         time.sleep(seconds)
         self.relay.off()
+        if self.door_servo:
+            self.door_servo.off()
         self.green.off()
 
     def reject(self) -> None:
