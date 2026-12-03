@@ -20,24 +20,13 @@
 | 부품 | 키트 | 모듈 핀 → Pi |
 |---|---|---|
 | 문 잠금 **릴레이** | Keyestudio 5V Relay Module | VCC → 5V(2) · GND → GND(6) · S/IN → **GPIO27 (13)** |
-| **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · GND → GND(14) |
-| **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO5 (29)** |
+| **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · V → 3.3V(17) · GND → GND(14) |
+| **부저** | Keyestudio Active Buzzer (모듈) | V → 3.3V(1) · G → GND(9) · S → **GPIO5 (29)** |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
 - 릴레이가 평소에 붙어 있다가 QR 허용 때 떨어지면 `lobby/config.py`의 `RELAY_ACTIVE_HIGH = False`.
 - 릴레이 나사 단자(COM·NO)에는 잠금장치가 없으므로 아무것도 안 달아도 된다 (딸깍 + 모듈 LED로 시연).
-
-### 부품만 있는 부저(SunFounder) 구동 회로
-
-Pi 핀은 전류가 약해서(약 16mA) 부저를 직접 울리지 않는다. 키트의 S8050과 1kΩ로:
-
-```
-GPIO5 ── 1kΩ ── S8050 B(가운데)
-                S8050 E ── GND
-3.3V(또는 5V) ── 부저 + ── 부저 − ── S8050 C
-```
-S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 
 ## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)
 
@@ -50,7 +39,7 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 | **도어락 서보** | SunFounder Metal Gear Pro Servo | 주황(신호) → **GPIO13** · 빨강 → **외부 5V** · 갈색 → 외부 GND **+ ESP32 GND** |
 | **현관문 리드** | Keyestudio Reed Switch Sensor | VCC → 3V3 · GND → GND · S → **GPIO25** |
 | **중문 리드** | SunFounder Reed Switch Module | VCC → 3V3 · GND → GND · DO → **GPIO26** |
-| **부저** | Keyestudio Active Buzzer (모듈) | VCC → 3V3 · GND → GND · S → **GPIO27** |
+| **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO27** |
 | ESP32 전원 | — | USB (보조배터리나 Pi USB 포트) |
 
 - 핀을 바꾸면 스케치 위쪽 `PIN_...`만 고친다. GPIO 0·2·5·12·15(부팅 핀)와 34~39(입력 전용)는 출력에 쓰지 않는다.
@@ -60,6 +49,17 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 - 리드 스위치는 "자석 붙음(닫힘) = LOW"로 읽는다. 화면에서 열림/닫힘이 반대면 스케치의 `REED_CLOSED_LEVEL`을 `HIGH`로.
 - 레이더(구역)·무게 매트는 아직 정하지 않았다. 그 값은 테스트 패널의 **비상용 센서 값**으로 넣는다.
   ESP32가 붙어 있는 동안 현관문·중문 값은 ESP32가 0.2초마다 덮어쓰므로 패널로 바꿔도 곧 돌아온다.
+
+### 부품만 있는 부저(SunFounder) 구동 회로
+
+ESP32 핀은 전류가 약해서 부저를 직접 울리지 않는다. 키트의 S8050과 1kΩ로:
+
+```
+GPIO27 ── 1kΩ ── S8050 B(가운데)
+                 S8050 E ── GND
+3V3(또는 5V) ── 부저 + ── 부저 − ── S8050 C
+```
+S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 
 ### 처음 연결하기
 
