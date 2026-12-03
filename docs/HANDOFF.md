@@ -223,6 +223,7 @@
 - **공동현관 실물 부품 완료** (2026-12-03): 신호등(Keyestudio)·스피커(Keyestudio, `SOUND = "speaker"`)를 (릴레이는 이후 서보로 대체)
   Pi GPIO에 직접 연결해 `run.py --camera` + 테스트 패널로 허용/거부 동작을 확인했다. 배선은 `docs/WIRING.md`, 점검은 `python3 -m lobby.parts_test`.
   스피커 음량은 모듈의 다이얼로 맞춘다 (코드 설정은 두지 않기로 함).
+  이후 릴레이 대신 9G 문 서보(GPIO12, Pi 5V 직접)와 PIR(GPIO6)을 붙여 Pi에서 확인했다. Pi 5V로 서보를 돌려도 전압 문제 없음.
 - **[임시 해결] 카메라**: 발표자 iPad 카메라로 로비·도어락 QR을 읽는다 (`static/ipadcam.js`, `common/remote_camera.py`).
   로비 카메라(OV5647) 인식 문제의 원인은 **케이블**로 보인다: 쓰던 케이블이 한쪽이 좁은 Pi 5용(22핀↔15핀)이었다.
   Pi 4에는 양쪽 15핀 케이블이 필요하다 (키트 카메라 봉투에 있는지 확인, 없으면 구매). 고치면 `run.py --camera`가 자동으로 Pi 카메라를 쓴다.
