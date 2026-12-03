@@ -28,11 +28,12 @@ RADAR_ENTRY_MIN_CM = 180         # 레이더에서 이보다 멀면 현관, 가�
 DOOR_REED_PIN = 17               # 현관문 리드 스위치 (닫힘 = 자석 붙음 = LOW)
 INNER_REED_PIN = 26              # 중문 리드 스위치
 DOORLOCK_RELAY_PIN = 16          # 모형 도어락 신호선 (릴레이 IN 또는 서보 신호선)
-# 릴레이 모듈 2개: 하나는 공동현관(로비 GPIO27), 하나는 세대 도어락. 서보로 바꾸려면 "servo".
-DOORLOCK_KIND = "relay"          # "relay" 또는 "servo"
+# 공동현관 = Keyestudio 릴레이 모듈(로비 GPIO27). 솔레노이드 잠금장치가 없어서 세대 도어락은 서보
+# (SunFounder Metal Gear Pro Servo). 릴레이로 바꾸려면 "relay".
+DOORLOCK_KIND = "servo"          # "servo" 또는 "relay"
 SERVO_LOCKED_ANGLE = 0           # (서보일 때) 잠김 각도 (모형에 달고 맞춘다)
 SERVO_OPEN_ANGLE = 90            # (서보일 때) 열림 각도
-# 서보 전원(5V)은 따로 주고 GND만 Pi와 묶는다. SG90 1개면 Pi 5V + 470~1000µF 콘덴서도 가능.
+# 서보 전원(5V)은 따로 주고 GND만 Pi와 묶는다. 금속 기어 서보는 전류가 커서 Pi 5V에 물리지 않는다.
 BUZZER_PIN = 20                  # 능동 부저
 HX711_DOUT_PIN = 19              # 무게 매트 로드셀 앰프 (선택)
 HX711_SCK_PIN = 13
