@@ -180,3 +180,19 @@ class PresenceTest(unittest.TestCase):
         page = (Path(__file__).resolve().parent.parent / "lobby" / "templates" / "kiosk.html").read_text()
         self.assertIn('st.status === "idle" && st.presence === false', page)
         self.assertIn('id="sleep"', page)
+
+
+class PresencePauseTest(unittest.TestCase):
+    """로비폰 화면의 '자동 꺼짐 멈춤' 버튼."""
+
+    def test_pause_toggles_state(self):
+        state = UIState("101동 로비")
+        web = create_app(state).test_client()
+        self.assertFalse(state.data["presence_paused"])
+        self.assertTrue(web.post("/api/presence/pause", json={"paused": True}).get_json()["paused"])
+        self.assertTrue(state.data["presence_paused"])
+        self.assertFalse(web.post("/api/presence/pause", json={}).get_json()["paused"])   # 값 없으면 반대로
+
+    def test_kiosk_never_dims_while_paused(self):
+        page = (Path(__file__).resolve().parent.parent / "lobby" / "templates" / "kiosk.html").read_text()
+        self.assertIn("st.presence === false && !st.presence_paused", page)

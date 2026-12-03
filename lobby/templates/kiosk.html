@@ -22,6 +22,9 @@
   #clock { font-size: 22px; font-weight: 600; color: #FFFFFF; min-width: 60px; font-variant-numeric: tabular-nums; }
   #netbtn { font: inherit; font-size: 13px; color: #9AA1AC; background: transparent; border: 1px solid #34405A; border-radius: 6px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
   #netbtn[aria-pressed="true"] { color: #FDE68A; background: #3A2A0A; border-color: #F59E0B; }
+  #pausebtn { display: none; font: inherit; font-size: 13px; color: #9AA1AC; background: transparent; border: 1px solid #34405A; border-radius: 6px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+  #pausebtn.on { display: block; }
+  #pausebtn[aria-pressed="true"] { color: #BFDBFE; background: #172554; border-color: #3B82F6; }
   main { flex: 1; box-sizing: border-box; display: none; }
   main.on { display: flex; }
   h1 { margin: 0; font-weight: 700; }
@@ -72,6 +75,7 @@
   #ptimer .pbar div { height: 100%; width: 100%; background: #22C55E; border-radius: 999px; transition: width .1s linear; }
   #ptimer .pdot { width: 10px; height: 10px; border-radius: 50%; background: #22C55E; flex: none; }
   #ptimer.counting .pbar div, #ptimer.counting .pdot { background: #8F9AAE; }
+  #ptimer.paused .pbar div, #ptimer.paused .pdot { background: #3B82F6; }
 
   /* 확인 중 */
   #checking { flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
@@ -136,6 +140,7 @@
     <div class="right">
       <div class="pill"><span class="dot"></span><span id="net">연결 확인 중</span></div>
       <div id="clock"></div>
+      <button type="button" id="pausebtn" aria-pressed="false">자동 꺼짐 멈춤</button>
       <button type="button" id="netbtn" aria-pressed="false">네트워크 차단</button>
     </div>
   </header>
@@ -294,7 +299,10 @@ function render() {
   $("netbtn").textContent = st.blocked ? "네트워크 차단됨" : "네트워크 차단";
   $("netbtn").setAttribute("aria-pressed", String(!!st.blocked));
 
-  document.body.classList.toggle("asleep", st.status === "idle" && st.presence === false);
+  document.body.classList.toggle("asleep", st.status === "idle" && st.presence === false && !st.presence_paused);
+  $("pausebtn").classList.toggle("on", st.presence !== null && st.presence !== undefined);
+  $("pausebtn").textContent = st.presence_paused ? "자동 꺼짐 다시 켜기" : "자동 꺼짐 멈춤";
+  $("pausebtn").setAttribute("aria-pressed", String(!!st.presence_paused));
   for (const id of ["idle", "checking", "allowed", "denied"]) {
     $(id).classList.toggle("on", st.status === id);
   }
@@ -319,9 +327,13 @@ function tick() {
   const now = new Date(Date.now() + skew);
   $("clock").textContent = now.toTimeString().slice(0, 5);
   // 접근 감지 타이머: 감지 중이면 가득, 감지가 끝나면 줄어들다가 0이 되면 화면이 어두워진다
-  const timerOn = st.presence === true && st.status === "idle";
+  const timerOn = st.status === "idle" && (st.presence === true || (st.presence === false && st.presence_paused));
   $("ptimer").classList.toggle("on", timerOn);
-  if (timerOn) {
+  $("ptimer").classList.toggle("paused", !!st.presence_paused);
+  if (timerOn && st.presence_paused) {
+    $("pfill").style.width = "100%";
+    $("ptxt").textContent = "자동 꺼짐 멈춤 · 화면을 계속 켜 둬요";
+  } else if (timerOn) {
     const hold = st.presence_hold || 10;
     const left = st.presence_motion || !st.presence_until ? hold
       : Math.max(0, st.presence_until * 1000 - now.getTime()) / 1000;
@@ -345,6 +357,13 @@ function connect() {
   };
   es.onerror = () => { $("net").textContent = "로비폰 연결 끊김"; };
 }
+
+$("pausebtn").addEventListener("click", () => {
+  fetch("/api/presence/pause", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paused: !st.presence_paused }),
+  });
+});
 
 $("netbtn").addEventListener("click", () => {
   fetch("/api/network", {

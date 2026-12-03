@@ -121,6 +121,14 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         state.update(blocked=blocked, online=False if blocked else state.data["online"])
         return jsonify(blocked=blocked)
 
+    @app.post("/api/presence/pause")
+    def pause_presence():
+        """로비폰 화면 버튼: PIR 자동 꺼짐 멈춤/다시 켜기 (시연·설치 중에 화면을 계속 켜 두기)."""
+        body = request.get_json(silent=True) or {}
+        paused = bool(body.get("paused", not state.data.get("presence_paused")))
+        state.update(presence_paused=paused)
+        return jsonify(paused=paused)
+
     @app.post("/api/reset")
     def reset():
         """시연용 전체 초기화: 이 로비폰의 기록(사용한 QR·오프라인 대기·출입 기록)을 지운다."""
