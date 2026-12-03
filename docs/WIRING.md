@@ -24,6 +24,7 @@
 | **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO5 (29)** |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
+- 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
 - 릴레이가 평소에 붙어 있다가 QR 허용 때 떨어지면 `lobby/config.py`의 `RELAY_ACTIVE_HIGH = False`.
 - 릴레이 나사 단자(COM·NO)에는 잠금장치가 없으므로 아무것도 안 달아도 된다 (딸깍 + 모듈 LED로 시연).
 

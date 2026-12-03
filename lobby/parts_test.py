@@ -1,0 +1,46 @@
+"""공동현관 부품 하나씩 확인 (배선 점검용). Pi에서만.
+
+    python3 -m lobby.parts_test            # 전부 차례로
+    python3 -m lobby.parts_test relay      # 릴레이만 (relay · green · yellow · red · buzzer)
+
+각 부품을 1초 켰다 끈다. 핀은 lobby/config.py 그대로 쓴다.
+"""
+import sys
+import time
+
+from lobby import config
+
+PARTS = {
+    "relay": ("릴레이 (딸깍 + 모듈 LED)", config.PIN_RELAY),
+    "green": ("신호등 초록", config.PIN_LED_GREEN),
+    "yellow": ("신호등 노랑", config.PIN_LED_YELLOW),
+    "red": ("신호등 빨강", config.PIN_LED_RED),
+    "buzzer": ("부저", config.PIN_BUZZER),
+}
+
+
+def main() -> None:
+    names = sys.argv[1:] or list(PARTS)
+    unknown = [n for n in names if n not in PARTS]
+    if unknown:
+        sys.exit(f"모르는 부품: {', '.join(unknown)} (가능: {', '.join(PARTS)})")
+    try:
+        from gpiozero import OutputDevice
+    except ImportError:
+        sys.exit("gpiozero가 없어요. Pi에서 실행하세요.")
+    for name in names:
+        label, pin = PARTS[name]
+        active_high = config.RELAY_ACTIVE_HIGH if name == "relay" else True
+        dev = OutputDevice(pin, active_high=active_high, initial_value=False)
+        input(f"[{label}] GPIO{pin} · Enter를 누르면 1초 켭니다 ")
+        dev.on()
+        time.sleep(1)
+        dev.off()
+        answer = input("  동작했나요? (y/n) ").strip().lower()
+        print("  ✅ 정상" if answer.startswith("y") else f"  ❌ 확인할 것: GPIO{pin} 선, VCC·GND, 모듈 방향")
+        dev.close()
+    print("끝.")
+
+
+if __name__ == "__main__":
+    main()
