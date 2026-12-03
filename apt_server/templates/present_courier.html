@@ -38,6 +38,7 @@
   .qchip.done { border-color: var(--ok); color: var(--ok); }
   .qchip.wait { border-style: dashed; }
   .qchip.off { color: var(--no-ink); border-color: var(--no-bg); background: var(--no-bg); }
+  .qchip.offsch { color: #8A5100; background: #FEF3C7; border-color: #F5C77E; }
   .qchip.reuse { color: #fff; background: #D93A3A; border-color: #D93A3A; }
   .card.cancelled .qchip { opacity: .7; }
   .card.new { animation: pop 2s ease-out; }
@@ -117,7 +118,8 @@ function chips(d) {
   const used = d.door === "unlocked" || d.door === "done";
   const door = d.inner ? (used ? c("done", "✓ 도어락 1/1") : c(d.state === "cancelled" ? "off" : "wait", "도어락 0/1")) : "";
   const reuse = d.reused > 0 ? c("reuse", `⛔ 재사용 차단 ${d.reused}회`) : "";
-  return `<div class="qchips">${sign}${lobby}${door}${reuse}</div>`;
+  const off = d.off_schedule ? c("offsch", "예정 외 출입") : "";      // 예정 시간은 안내라 막지 않고 표시만
+  return `<div class="qchips">${sign}${lobby}${door}${reuse}${off}</div>`;
 }
 
 async function load() {

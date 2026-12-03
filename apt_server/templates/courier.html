@@ -72,7 +72,7 @@
     <h1 id="qStep">로비 카메라에 이 화면을 보여 주세요</h1>
     <div class="frame" id="qFrame"><img id="qr" alt="택배 QR"></div>
     <div class="valid" id="qValid"><div class="vbar"><div id="qVbar"></div></div><small id="qVtxt"></small></div>
-    <div class="conds"><span class="tag info" id="qWin"></span><span class="tag" id="qOnce">한 번 쓰면 끝</span></div>
+    <div class="conds"><span class="tag" id="qWin"></span><span class="tag" id="qOnce">한 번 쓰면 끝</span></div>
     <span class="muted num" id="qInv"></span>
     <button class="btn" id="back" type="button">오늘 배송 목록</button>
     <details><summary>테스트용 QR 문자열</summary><p><code id="token"></code></p></details>
@@ -86,7 +86,7 @@
   <div class="head"><h1>오늘 배송</h1><span class="muted" id="count" style="font-size:14px"></span></div>
   <div id="list" style="display:flex; flex-direction:column; gap:12px"><p class="empty">불러오는 중…</p></div>
   <p class="error" id="error" role="status"></p>
-  <p class="muted" style="text-align:center; margin:0">배송 시간 안에만 QR을 받을 수 있어요</p>
+  <p class="muted" style="text-align:center; margin:0">들어가기 직전에 QR을 받아 주세요 · 받은 뒤 잠깐만 쓸 수 있어요</p>
 </div>
 
 <section id="manualBox">
@@ -149,7 +149,7 @@
     $("qDong").textContent = d.dong;
     $("qHo").textContent = `동 ${d.ho}호`;
     $("qItem").textContent = d.item ? `${d.item}${d.shop ? " · " + d.shop : ""}` : "직접 받은 QR";
-    $("qWin").textContent = `${d.date === TODAY ? "오늘" : d.date.slice(5).replace("-", "/")} ${d.window.replace("-", "–")}에만 열려요`;
+    $("qWin").textContent = `예정 ${d.window.replace("-", "–")}`;      // 안내일 뿐 (늦어도 들어갈 수 있다)
     $("qInv").textContent = `운송장 ${d.invoice}`;
     $("qr").src = "/qr.png?d=" + encodeURIComponent(d.token);
     $("token").textContent = d.token;
@@ -176,7 +176,7 @@
     $("expired").classList.toggle("on", left <= 0 && !$("void").classList.contains("on"));
   }
   setInterval(tickValid, 500);
-  $("reissue").addEventListener("click", () => showing && open(showing));
+  $("reissue").addEventListener("click", () => showing && open(showing, true));
 
   function showList() {
     showing = null;
@@ -186,15 +186,26 @@
   }
   $("back").addEventListener("click", showList);
 
-  async function open(invoice) {
+  // 받은 QR은 유효시간 동안 다시 보여 준다 (볼 때마다 새로 받으면 하루 발급 횟수가 줄어드니까)
+  const held = {};
+  async function open(invoice, fresh = false) {
     $("error").textContent = "";
+    const keep = held[invoice];
+    if (!fresh && keep && keep.until - performance.now() > 30000) {
+      showQr({ ...keep.body, valid_seconds: Math.floor((keep.until - performance.now()) / 1000) });
+      return;
+    }
     try {
       const res = await fetch(`/courier/api/deliveries/${invoice}/qr`, { method: "POST" });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "QR을 받지 못했어요");
+      held[invoice] = { body, until: performance.now() + body.valid_seconds * 1000 };
       showQr(body);
       load();
-    } catch (e) { $("error").textContent = e.message; }
+    } catch (e) {
+      $("error").textContent = e.message;
+      if (showing) alert(e.message);
+    }
   }
 
   async function load() {

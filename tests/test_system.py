@@ -86,8 +86,7 @@ class SystemTest(unittest.TestCase):
         return self.web.post(f"/api/visitor/{invite_id}/register", json={"pub": phone.spki_b64()})
 
     def parcel(self, invoice="111", dong="101"):
-        return make_parcel_token(self.courier, "CJ", dong, "1203",
-                                 dt.date.today().isoformat(), "00:00-23:59", invoice)
+        return make_parcel_token(self.courier, "CJ", dong, "1203", invoice)
 
     def decide(self, text):
         return self.lobby.decide(text, dt.datetime.now())
@@ -501,28 +500,42 @@ class SystemTest(unittest.TestCase):
         self.assertEqual((state["state"], state["reused"]), ("passed", 2))
 
     def test_courier_qr_is_short_lived(self):
-        """택배사 서버 QR: 유효시간 = min(시간창 끝, 발급 + QR_VALID_MINUTES). 취소된 배송은 발급 거부."""
+        """택배사 서버 QR: 받은 순간 ~ QR_VALID_MINUTES (배송 예정 시간과 무관).
+        발급 조건: 취소 안 됨 · 배송일이 오늘 · 하루 MAX_QR_ISSUES번."""
         from courier_server import web as courier_web
         from courier_server.web import create_app as courier_app
-        from common.tokens import load_trusted_keys, parcel_expires, parse_and_verify_parcel
+        from common.tokens import load_trusted_keys, parcel_validity, parse_and_verify_parcel
         from courier_server.keygen import TRUSTED_DIR
         api = courier_app(Path(self.tmp.name) / "courier.db").test_client()
         today = dt.date.today().isoformat()
         d = api.post("/api/orders", json={"dong": "101", "ho": "1203", "item": "물", "date": today}).get_json()
         qr = api.post(f"/api/deliveries/{d['invoice']}/qr").get_json()
-        expires = parcel_expires(parse_and_verify_parcel(qr["token"], load_trusted_keys(TRUSTED_DIR)))
-        window_end = dt.datetime.combine(dt.date.today(), dt.time.fromisoformat(d["window"].split("-")[1]))
-        self.assertLessEqual(expires, window_end)
-        self.assertLessEqual(qr["valid_seconds"], courier_web.QR_VALID_MINUTES * 60)
-        self.assertGreater(qr["valid_seconds"], 0)
+        nbf, exp = parcel_validity(parse_and_verify_parcel(qr["token"], load_trusted_keys(TRUSTED_DIR)))
+        self.assertEqual(exp - nbf, dt.timedelta(minutes=courier_web.QR_VALID_MINUTES))
+        self.assertEqual(qr["valid_seconds"], courier_web.QR_VALID_MINUTES * 60)
         lobby = Lobby(self.store, self.client, load_trusted_keys(TRUSTED_DIR))
-        later = dt.datetime.now() + dt.timedelta(minutes=courier_web.QR_VALID_MINUTES + 2)
-        if later.date() == dt.date.today() and later <= window_end:
-            self.assertEqual(lobby.decide(qr["token"], later)[2], "택배 QR 유효시간 지남")
-        self.assertTrue(lobby.decide(qr["token"], dt.datetime.now())[0])
+        # 예정 시간이 지난 뒤(늦게 온 기사)라도 유효시간 안이면 들어간다 — 예정 시간은 QR에 없다
+        self.assertEqual(lobby.decide(qr["token"], exp + dt.timedelta(minutes=2))[2], "택배 QR 유효시간 지남")
+        self.assertTrue(lobby.decide(qr["token"], nbf + dt.timedelta(minutes=1))[0])
         self.assertIn("남음", lobby.last_steps[1]["detail"])          # 로비폰 체크리스트에 남은 시간
-        api.post(f"/api/deliveries/{d['invoice']}/cancel")
-        self.assertEqual(api.post(f"/api/deliveries/{d['invoice']}/qr").status_code, 409)
+        # 하루 발급 횟수 (이미 1번 받음)
+        for _ in range(courier_web.MAX_QR_ISSUES - 1):
+            self.assertEqual(api.post(f"/api/deliveries/{d['invoice']}/qr").status_code, 200)
+        self.assertEqual(api.post(f"/api/deliveries/{d['invoice']}/qr").status_code, 429)
+        # 다른 날 배송은 그날에만, 취소된 배송은 발급 거부
+        tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+        t = api.post("/api/orders", json={"dong": "101", "ho": "1203", "item": "물", "date": tomorrow}).get_json()
+        self.assertEqual(api.post(f"/api/deliveries/{t['invoice']}/qr").status_code, 409)
+        api.post(f"/api/deliveries/{t['invoice']}/cancel")
+        self.assertIn("취소", api.post(f"/api/deliveries/{t['invoice']}/qr").get_json()["error"])
+
+    def test_off_schedule_entry_is_marked_not_blocked(self):
+        from apt_server.app import off_schedule
+        d = {"date": "2026-12-03", "window": "13:00-14:00"}
+        self.assertFalse(off_schedule(d, "2026-12-03T15:30:00"))          # 1시간 30분 늦음: 표시 안 함
+        self.assertTrue(off_schedule(d, "2026-12-03T16:30:00"))           # 2시간 넘게 늦음: 예정 외 출입
+        self.assertTrue(off_schedule(d, "2026-12-03T10:00:00"))
+        self.assertFalse(off_schedule(d, None))
 
     def test_driver_list_and_cancel_revokes_qr(self):
         today = dt.date.today().isoformat()

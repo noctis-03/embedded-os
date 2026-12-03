@@ -974,6 +974,22 @@ def courier_call(method: str, path: str, **kwargs):
         return None, 502
 
 
+OFF_SCHEDULE_HOURS = 2      # 예정 시간과 실제 공동현관 통과가 이만큼 어긋나면 '예정 외 출입' 표시 (막지는 않음)
+
+
+def off_schedule(d: dict, used_at: str | None) -> bool:
+    """예정 시간(안내)과 실제 출입이 크게 어긋났나. 예정은 규칙이 아니라서 기록에 표시만 한다."""
+    if not used_at:
+        return False
+    try:
+        start, end = (dt.datetime.fromisoformat(f"{d['date']}T{t}") for t in d["window"].split("-"))
+        used = dt.datetime.fromisoformat(used_at)
+    except (KeyError, ValueError):
+        return False
+    margin = dt.timedelta(hours=OFF_SCHEDULE_HOURS)
+    return not (start - margin <= used <= end + margin)
+
+
 def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None]:
     """택배사 배송 일정 + 단지 서버가 아는 것(공동현관 통과·폐기). (일정, 시간창 목록)"""
     data, _ = courier_call("GET", "/api/schedule", params=params)
@@ -1013,7 +1029,8 @@ def merged_schedule(**params) -> tuple[list[dict], list[str]] | tuple[None, None
                       "inner": home_consent(d["dong"], d["ho"]),      # 모든 세대: 입주민이 실내 배송에 동의했으면
                       "door": door.get(d["invoice"], ""),          # "" / unlocked(도어락 열림) / done(배송 완료)
                       # 캡처본 등으로 이미 쓴 QR을 다시 찍은 횟수 (공동현관 + 도어락)
-                      "reused": (row["reuse_count"] if row is not None else 0) + door_reuse.get(d["invoice"], 0)})
+                      "reused": (row["reuse_count"] if row is not None else 0) + door_reuse.get(d["invoice"], 0),
+                      "off_schedule": off_schedule(d, row["used_at"] if row is not None else None)})
     return items, data.get("windows", [])
 
 

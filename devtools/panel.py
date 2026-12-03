@@ -36,7 +36,7 @@ SCENARIOS = {
     "parcel_ok": ("택배", "정상 택배", "허용"),
     "parcel_reuse": ("택배", "같은 QR 다시", "거부: 이미 사용됨"),
     "parcel_other_dong": ("택배", "다른 동 택배", "거부"),
-    "parcel_late": ("택배", "배송 시간 지남", "거부"),
+    "parcel_late": ("택배", "QR 유효시간 지남", "거부"),
     "parcel_forged": ("택배", "위조 (호수 몰래 변경)", "거부: 서명 불일치"),
     "parcel_unknown": ("택배", "등록 안 된 택배사", "거부"),
     "visitor_ok": ("방문자", "정상 방문자", "허용"),
@@ -103,12 +103,13 @@ class Panel:
         self.dong = dong
         self.lobby_url = f"http://127.0.0.1:{cx.LOBBY_PORTS[dong]}"
 
-    def parcel(self, dong=None, window="00:00-23:59", company="CJ", key=None) -> str:
+    def parcel(self, dong=None, expired=False, company="CJ", key=None) -> str:
+        """택배사 서버처럼 '받은 순간부터 10분' QR. expired면 20분 전에 받아 10분 전에 끝난 QR."""
         dong = dong or self.dong
         key = key or load_private_key(KEYS_DIR / "CJ.pem")
         invoice = "".join(random.choices("0123456789", k=10))
-        return make_parcel_token(key, company, dong, "1203", clock.today().isoformat(),
-                                 window, invoice)
+        start = clock.now() - dt.timedelta(minutes=20) if expired else None
+        return make_parcel_token(key, company, dong, "1203", invoice, not_before=start)
 
     def invite(self, start_h: float = -1, end_h: float = 2) -> str:
         now = clock.now()
@@ -136,7 +137,7 @@ class Panel:
         if name == "parcel_other_dong":
             return self.parcel(dong=next(d for d in cx.DONGS if d != self.dong))
         if name == "parcel_late":
-            return self.parcel(window="00:00-00:01")
+            return self.parcel(expired=True)
         if name == "parcel_forged":
             return tamper(self.parcel())
         if name == "parcel_unknown":
@@ -163,12 +164,11 @@ class Panel:
     def home_scan(self, name: str) -> dict:
         if name == "door_ok":
             self.last_door = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, cx.HOME_HO,
-                                               clock.today().isoformat(), "00:00-23:59",
                                                "".join(random.choices("0123456789", k=10)))
             token = self.last_door
         elif name == "door_other":                   # 모형 현관은 찍은 QR의 세대라서 503호로 열린다
             self.last_door = token = make_parcel_token(load_private_key(KEYS_DIR / "CJ.pem"), "CJ", cx.HOME_DONG, "503",
-                                      clock.today().isoformat(), "00:00-23:59", "".join(random.choices("0123456789", k=10)))
+                                                       "".join(random.choices("0123456789", k=10)))
         elif name == "door_reuse":
             if not getattr(self, "last_door", None):
                 raise LookupError("먼저 '정상 택배'를 눌러 주세요")

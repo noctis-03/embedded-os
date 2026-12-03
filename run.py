@@ -131,7 +131,7 @@ def main() -> None:
     parser.add_argument("--one-lobby", action="store_true", help="102·103동 가상 로비폰 끄기")
     parser.add_argument("--hotspot", action="store_true", help="Pi가 와이파이(핫스팟)를 직접 만든다 (시연용)")
     parser.add_argument("--ssid", default="DEADLOCK-DEMO", help="핫스팟 이름")
-    parser.add_argument("--wifi-password", default="deadlock1234", help="핫스팟 비밀번호 (8자 이상)")
+    parser.add_argument("--wifi-password", default="12345678", help="핫스팟 비밀번호 (8자 이상)")
     args = parser.parse_args()
     if args.hotspot and len(args.wifi_password) < 8:
         parser.error("핫스팟 비밀번호는 8자 이상이어야 해요")

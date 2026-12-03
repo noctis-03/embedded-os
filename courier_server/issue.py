@@ -1,12 +1,11 @@
 """택배 QR 발급 (택배사 서버 역할).
 
-    python3 -m courier_server.issue --dong 101 --ho 1203
-    python3 -m courier_server.issue --dong 101 --ho 1203 --window 09:00-18:00 --date 2026-11-25
+    python3 -m courier_server.issue --dong 101 --ho 1203                # 지금부터 10분 유효
+    python3 -m courier_server.issue --dong 101 --ho 1203 --minutes 60   # 인쇄해서 쓸 때는 길게
 
 결과: courier_server/out/<운송장번호>.png (QR 이미지) 와 .txt (QR 문자열)
 """
 import argparse
-import datetime as dt
 import random
 import sys
 from pathlib import Path
@@ -23,10 +22,8 @@ def main() -> None:
     parser.add_argument("--company", default="CJ", help="택배사 코드 (기본 CJ)")
     parser.add_argument("--dong", required=True, help="동 (예: 101)")
     parser.add_argument("--ho", required=True, help="호수 (예: 1203)")
-    parser.add_argument("--date", default=dt.date.today().isoformat(),
-                        help="배송 날짜 YYYY-MM-DD (기본 오늘)")
-    parser.add_argument("--window", default="00:00-23:59",
-                        help="배송 시간창 HH:MM-HH:MM (기본 하루 종일)")
+    parser.add_argument("--minutes", type=float, default=10,
+                        help="유효시간: 지금부터 몇 분 (기본 10)")
     parser.add_argument("--invoice", help="운송장번호 (기본 무작위 10자리)")
     parser.add_argument("--ascii", action="store_true", help="터미널에도 QR 출력")
     args = parser.parse_args()
@@ -38,7 +35,7 @@ def main() -> None:
 
     invoice = args.invoice or "".join(random.choices("0123456789", k=10))
     token = make_parcel_token(load_private_key(private_path), args.company,
-                              args.dong, args.ho, args.date, args.window, invoice)
+                              args.dong, args.ho, invoice, minutes=args.minutes)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / f"{invoice}.txt").write_text(token + "\n", encoding="utf-8")
@@ -51,7 +48,7 @@ def main() -> None:
     qr.make_image().save(OUT_DIR / f"{invoice}.png")
 
     print(f"택배 QR 발급: {args.company} {args.dong}동 {args.ho}호, "
-          f"{args.date} {args.window}, 운송장 {invoice}")
+          f"지금부터 {args.minutes:g}분 유효, 운송장 {invoice}")
     print(f"QR 버전 {qr.version}, 문자열 {len(token)}자")
     print(f"이미지: {OUT_DIR / (invoice + '.png')}")
     print(f"문자열: {token}")

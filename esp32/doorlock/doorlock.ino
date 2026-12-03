@@ -20,7 +20,7 @@
 
 // ---------- 네트워크 ----------
 const char* WIFI_SSID     = "DEADLOCK-DEMO";   // run.py --hotspot 기본 핫스팟 이름
-const char* WIFI_PASSWORD = "deadlock1234";    // run.py --hotspot 기본 비밀번호
+const char* WIFI_PASSWORD = "12345678";    // run.py --hotspot 기본 비밀번호
 const char* PI_HOST       = "10.42.0.1";       // 핫스팟일 때 Pi 주소. 학교 와이파이면 Pi의 IP로 바꾼다
 const int   PI_PORT       = 8200;              // 세대 모듈 포트
 

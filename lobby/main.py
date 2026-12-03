@@ -25,7 +25,7 @@ from common.tokens import (
     check_parcel_rules,
     load_trusted_keys,
     parcel_key,
-    parcel_expires,
+    parcel_validity,
     parse_and_verify_parcel,
 )
 from common.visitor_token import VISITOR_PREFIX
@@ -79,7 +79,7 @@ class Lobby:
     def _decide_parcel(self, text, now):
         # 화면에 보여 줄 판정 단계 (실제 결과로 채운다). state: ok · no · pause · skip
         steps = [{"name": "택배사 서명", "state": "skip", "detail": ""},
-                 {"name": "동·시간·유효시간", "state": "skip", "detail": ""},
+                 {"name": "동·유효시간", "state": "skip", "detail": ""},
                  {"name": "이 로비폰 기록", "state": "skip", "detail": ""},
                  {"name": "단지 서버", "state": "skip", "detail": ""}]
         self.last_steps = steps
@@ -98,12 +98,10 @@ class Lobby:
         except TokenError as error:
             mark(1, "no", error.reason)
             return False, "parcel", error.reason, ""
-        scope = f"{payload['d']}동 · 오늘 {str(payload.get('w', '')).replace('-', '–')}"
-        expires = parcel_expires(payload)
-        if expires is not None:     # 짧은 QR: 남은 유효시간
-            left = max(0, int((expires - now).total_seconds()))
-            scope += f" · QR {left // 60}분 {left % 60:02d}초 남음" if left else " · QR 만료 직전 (시계 오차 허용)"
-        mark(1, "ok", scope)
+        nbf, exp = parcel_validity(payload)       # QR 안의 유일한 시간 규칙: 받은 순간 ~ N분
+        left = max(0, int((exp - now).total_seconds()))
+        mark(1, "ok", f"{payload['d']}동 · {nbf:%H:%M:%S}–{exp:%H:%M:%S} · "
+                      + (f"{left // 60}분 {left % 60:02d}초 남음" if left else "만료 직전 (시계 오차 허용)"))
         key = parcel_key(payload)
         label = f"{payload['d']}동 {payload['h']}호 택배"
         if self.store.is_used(key):

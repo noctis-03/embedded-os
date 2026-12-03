@@ -77,8 +77,7 @@ class KioskFlowTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def parcel(self, invoice):
-        return make_parcel_token(self.courier, "CJ", "101", "1203",
-                                 dt.date.today().isoformat(), "00:00-23:59", invoice)
+        return make_parcel_token(self.courier, "CJ", "101", "1203", invoice)
 
     def statuses(self):
         return [u["status"] for u in self.updates if "status" in u]

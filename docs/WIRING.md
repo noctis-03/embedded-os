@@ -76,7 +76,7 @@ S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 1. Arduino IDE → 보드 매니저에서 **esp32 (Espressif)** 설치, 보드는 **ESP32 Dev Module**.
 2. 라이브러리 매니저에서 **ESP32Servo** (Kevin Harrington) 설치.
 3. 스케치 위쪽 `WIFI_SSID`·`WIFI_PASSWORD`·`PI_HOST`를 맞춘다.
-   `run.py --hotspot`이면 기본값(`DEADLOCK-DEMO` / `deadlock1234` / `10.42.0.1`) 그대로.
+   `run.py --hotspot`이면 기본값(`DEADLOCK-DEMO` / `12345678` / `10.42.0.1`) 그대로.
    학교 와이파이면 Pi에서 `hostname -I`로 본 주소를 `PI_HOST`에.
 4. 업로드 → 시리얼 모니터(115200)에 `[와이파이] 연결됨`이 뜨고, 발표자 화면 실내 배송 센서 칸의 "(가상)"이 사라지면 연결된 것.
 5. Pi에서 `python3 run.py`를 켠 상태로 테스트 패널에서 도어락 택배 QR → 서보가 3초 열렸다 잠긴다.

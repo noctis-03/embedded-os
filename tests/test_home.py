@@ -1,4 +1,5 @@
 """실내 택배 배달 서비스(현관 한정 실내 배송): 판정기 · 도어락 QR 확인 · 단지 서버 연동 테스트."""
+import datetime as dt
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,8 +86,9 @@ class HomeScanTest(unittest.TestCase):
         self.home = Home(self.devices, {"CJ": self.courier.public_key()}, db_path=":memory:", apt_url="http://127.0.0.1:9")
         self.web = create_app(self.home).test_client()
 
-    def token(self, ho=config.HO, window="00:00-23:59", invoice="5368025335"):
-        return make_parcel_token(self.courier, "CJ", config.DONG, ho, clock.today().isoformat(), window, invoice)
+    def token(self, ho=config.HO, expired=False, invoice="5368025335"):
+        start = clock.now() - dt.timedelta(minutes=20) if expired else None
+        return make_parcel_token(self.courier, "CJ", config.DONG, ho, invoice, not_before=start)
 
     def test_doorlock_accepts_this_unit_once(self):
         t = self.token()
@@ -99,7 +101,7 @@ class HomeScanTest(unittest.TestCase):
 
     def test_doorlock_takes_the_qr_unit_rejects_visitor_and_open_inner_door(self):
         self.assertIn("공동현관", self.home.scan("V1.abc.1.sig")["reason"])
-        self.assertIn("배송 시간", self.home.scan(self.token(window="00:00-00:01", invoice="1"))["reason"])
+        self.assertIn("유효시간", self.home.scan(self.token(expired=True, invoice="1"))["reason"])
         self.devices.set(inner_open=True)
         self.assertIn("중문", self.home.scan(self.token(invoice="2"))["reason"])
         self.devices.set(inner_open=False)
@@ -195,7 +197,7 @@ class Esp32IoTest(unittest.TestCase):
 
     def test_unlock_and_open_inner_door_reach_esp32(self):
         self.web.post("/api/io", json={"door_open": False, "inner_open": True})
-        token = make_parcel_token(self.courier, "CJ", config.DONG, config.HO, clock.today().isoformat(), "00:00-23:59", "77")
+        token = make_parcel_token(self.courier, "CJ", config.DONG, config.HO, "77")
         self.assertIn("중문", self.home.scan(token)["reason"])               # ESP32가 보낸 중문 열림으로 거부
         self.web.post("/api/io", json={"door_open": False, "inner_open": False})
         self.assertTrue(self.home.scan(token)["ok"])

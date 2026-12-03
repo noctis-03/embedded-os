@@ -2,6 +2,8 @@
 
 > 다른 사람(또는 AI)에게 의견을 묻기 위한 정리. 어느 쪽이 낫다는 결론은 일부러 적지 않았다.
 > 앞선 질문과 답: `docs/QUESTION_PARCEL_CANCEL.md`, `docs/ANSWER_PARCEL_CANCEL.md` (결론: 짧은 QR 채택).
+>
+> **결정 (2026-12-03): 변경안 채택** (공동현관). 받은 답변 `docs/ANSWER_PARCEL_WINDOW.md`. 세대 도어락은 보류.
 
 ## 1. 배경 (요약)
 

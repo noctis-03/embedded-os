@@ -3,6 +3,9 @@
 쇼핑몰에서 주문이 들어오면 배송 일정이 생긴다. 입주민은 배송일만 고르고,
 시간창은 택배사가 정한다 (계획서: 택배사가 '배송 예정 정보'로 QR을 발급).
 
+window는 '배송 예정 시간'(입주민 안내)이다. 출입 규칙이 아니어서 QR에 넣지 않는다.
+QR은 기사가 들어가기 직전에 받고, 받은 순간부터 N분만 유효하다 (common/tokens.py).
+
 상태: scheduled(배송 예정) → issued(기사에게 QR 발급) / cancelled(취소)
       공동현관 통과 여부는 단지 서버가 안다 (택배 QR 사용 기록).
 """
@@ -33,6 +36,12 @@ CREATE TABLE IF NOT EXISTS deliveries (
     created TEXT NOT NULL,
     issued_at TEXT,
     cancelled_at TEXT
+);
+CREATE TABLE IF NOT EXISTS qr_issues (      -- QR 발급 기록 (누가 · 언제). 운송장당 하루 발급 횟수 제한에도 쓴다
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice TEXT NOT NULL,
+    ts TEXT NOT NULL,
+    who TEXT
 );
 """
 
