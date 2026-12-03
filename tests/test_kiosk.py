@@ -24,7 +24,8 @@ from tests.test_system import TestClient
 class MessagesTest(unittest.TestCase):
     def test_known_reasons(self):
         self.assertEqual(friendly("만료된 QR (캡처 의심)", False)[0], "이 QR은 만료됐어요")
-        self.assertEqual(friendly("이미 사용된 QR (102동 로비)", False)[0], "이미 사용된 QR이에요")
+        self.assertEqual(friendly("이미 사용된 QR (102동 로비)", False)[0], "이미 사용된 택배 QR이에요")
+        self.assertIn("새 링크", friendly("이미 사용된 초대", False)[1])        # 방문자는 그대로
         self.assertEqual(friendly("서명 불일치 (위조 의심)", False)[0], "확인할 수 없는 QR이에요")
         self.assertIn("102동", friendly("다른 동(101동) 택배", False, "102")[1])
         self.assertEqual(friendly("택배 QR 확인 (온라인)", True), ("문이 열렸어요", ""))
