@@ -1,7 +1,8 @@
 """공동현관 부품 하나씩 확인 (배선 점검용). Pi에서만.
 
     python3 -m lobby.parts_test            # 전부 차례로
-    python3 -m lobby.parts_test relay      # 릴레이만 (relay · green · yellow · red · buzzer)
+    python3 -m lobby.parts_test relay      # 릴레이만 (relay · green · yellow · red · servo · motor · buzzer)
+    python3 -m lobby.parts_test motor      # 문 모터 맞추기 (세기·시간을 바꿔 가며)
 
 각 부품을 1초 켰다 끈다. 핀은 lobby/config.py 그대로 쓴다.
 """
@@ -16,12 +17,59 @@ PARTS = {
     "yellow": ("신호등 노랑", config.PIN_LED_YELLOW),
     "red": ("신호등 빨강", config.PIN_LED_RED),
     "servo": ("문 서보 (열림 → 닫힘)", config.PIN_DOOR_SERVO),
+    "motor": ("문 모터 (열기 → 닫기)", getattr(config, "PIN_DOOR_MOTOR_A", 12)),
     "buzzer": ("스피커" if getattr(config, "SOUND", "buzzer") == "speaker" else "부저", config.PIN_BUZZER),
 }
 
 
+def motor_tune() -> None:
+    """문 모터 맞추기: 열기·닫기를 돌려 보고 세기·시간을 바꿔 가며 맞춘다. 맞춘 값은 lobby/config.py에 적는다."""
+    from common.motor_door import MotorDoor
+    speed, open_s, close_s = config.MOTOR_SPEED, config.MOTOR_OPEN_SECONDS, config.MOTOR_CLOSE_SECONDS
+    reverse = config.MOTOR_REVERSE
+    print(f"[문 모터] IN+ GPIO{config.PIN_DOOR_MOTOR_A} · IN- GPIO{config.PIN_DOOR_MOTOR_B}")
+    print("  o 열기 · c 닫기 · s 0.5 세기 · t 0.3 여는 시간 · u 0.3 닫는 시간 · r 방향 바꾸기 · q 끝")
+    door = MotorDoor(config.PIN_DOOR_MOTOR_A, config.PIN_DOOR_MOTOR_B, speed, open_s, close_s,
+                     config.MOTOR_KICK_SECONDS, reverse, close_at_start=False)
+    while True:
+        print(f"  지금: 세기 {speed} · 열기 {open_s}초 · 닫기 {close_s}초 · 방향 바꿈 {reverse}")
+        cmd = input("  > ").strip().split()
+        if not cmd:
+            continue
+        if cmd[0] == "q":
+            break
+        try:
+            if cmd[0] == "o":
+                door.on()
+            elif cmd[0] == "c":
+                door.off()
+            elif cmd[0] == "s":
+                speed = door.speed = float(cmd[1])
+            elif cmd[0] == "t":
+                open_s = door.open_seconds = float(cmd[1])
+            elif cmd[0] == "u":
+                close_s = door.close_seconds = float(cmd[1])
+            elif cmd[0] == "r":
+                reverse = not reverse
+                door.close()
+                door = MotorDoor(config.PIN_DOOR_MOTOR_A, config.PIN_DOOR_MOTOR_B, speed, open_s, close_s,
+                                 config.MOTOR_KICK_SECONDS, reverse, close_at_start=False)
+        except (IndexError, ValueError):
+            print("  숫자를 같이 적어 주세요 (예: s 0.5)")
+        time.sleep(0.1)
+    door.close()
+    print("  lobby/config.py에 적을 값:")
+    print(f"    MOTOR_SPEED = {speed}\n    MOTOR_OPEN_SECONDS = {open_s}\n    MOTOR_CLOSE_SECONDS = {close_s}\n"
+          f"    MOTOR_REVERSE = {reverse}")
+    print("  ❌ 안 돌면: 선(G·V·IN+·IN-), 세기 올리기(s 0.7), 출발 세게(MOTOR_KICK_SECONDS)")
+
+
 def main() -> None:
-    names = sys.argv[1:] or [n for n in PARTS if n != "relay" or getattr(config, "USE_RELAY", True)]
+    from lobby.hardware import door_kind
+    kind = door_kind(config)
+    names = sys.argv[1:] or [n for n in PARTS
+                             if (n != "relay" or getattr(config, "USE_RELAY", True))
+                             and (n not in ("servo", "motor") or n == kind)]
     unknown = [n for n in names if n not in PARTS]
     if unknown:
         sys.exit(f"모르는 부품: {', '.join(unknown)} (가능: {', '.join(PARTS)})")
@@ -31,6 +79,9 @@ def main() -> None:
         sys.exit("gpiozero가 없어요. Pi에서 실행하세요.")
     for name in names:
         label, pin = PARTS[name]
+        if name == "motor":
+            motor_tune()
+            continue
         if name == "servo":
             from common.servo import ServoDoor
             servo = ServoDoor(pin, config.DOOR_SERVO_CLOSED_ANGLE, config.DOOR_SERVO_OPEN_ANGLE)

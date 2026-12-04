@@ -18,8 +18,20 @@ USE_GPIO = True
 USE_RELAY = False
 PIN_RELAY = 27
 RELAY_ACTIVE_HIGH = True     # 릴레이가 반대로 동작하면 False
-# 모형 공동현관 문 서보. 9G 서보 1개라 전원은 Pi 5V(2번), GND는 6번.
-USE_DOOR_SERVO = True        # 서보를 안 달았으면 False (릴레이만)
+# 모형 공동현관 문: "motor"(130 모터 + 드라이버, 2026-12-04~) · "servo"(9G 서보) · "none"
+DOOR_KIND = "motor"
+# 130 모터 모듈(Keyestudio KS0347): G → GND(6) · V → 5V(2) · IN+ → GPIO12(32) · IN- → GPIO13(33)
+# 각도를 못 정해서 '정해진 시간만큼' 돌린다. 문이 열림·닫힘 위치에서 멈춤턱에 닿게 만들고 아래 값을 맞춘다:
+#   python3 -m lobby.parts_test motor
+PIN_DOOR_MOTOR_A = 12        # IN+
+PIN_DOOR_MOTOR_B = 13        # IN-
+MOTOR_SPEED = 0.4            # 미는 세기 0~1 (너무 빠르면 낮추고, 안 움직이면 높인다)
+MOTOR_OPEN_SECONDS = 0.2     # 여는 시간 (턱까지 안 가면 늘린다)
+MOTOR_CLOSE_SECONDS = 0.2    # 닫는 시간
+MOTOR_KICK_SECONDS = 0.03    # 출발할 때 세게 미는 시간 (약하게 주면 출발을 못 해서)
+MOTOR_REVERSE = False        # 열기·닫기 방향이 반대면 True
+# 서보로 돌아갈 때 (DOOR_KIND = "servo"). 9G 서보: 전원 Pi 5V(2번), GND 6번.
+USE_DOOR_SERVO = True        # (예전 설정) DOOR_KIND가 없을 때만 본다
 PIN_DOOR_SERVO = 12          # 신호선 → GPIO12 (물리 32번)
 DOOR_SERVO_CLOSED_ANGLE = 0  # 닫힘 각도 (모형에 달고 맞춘다)
 DOOR_SERVO_OPEN_ANGLE = 90   # 열림 각도

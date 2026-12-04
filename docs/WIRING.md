@@ -22,7 +22,8 @@
 | **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · V → 3.3V(17) · GND → GND(14) |
 | **스피커** | Keyestudio Speaker Module | V → 3.3V(1) (소리가 작으면 5V(4)) · G → GND(9) · S → **GPIO5 (29)** |
 | **접근 감지 PIR** | SunFounder Motion Sensor (HC-SR501) | VCC → 5V(4) · GND → GND(25) · OUT → **GPIO6 (31)** |
-| **문 서보** | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → **GPIO12 (32)** · 빨강 → 5V(2) · 갈색 → GND(6) |
+| **문 모터** | Keyestudio 130 Motor 모듈 (KS0347, HR1124S 드라이버) | G → GND(6) · V → 5V(2) · IN+ → **GPIO12 (32)** · IN- → **GPIO13 (33)** |
+| (문 서보, 예전) | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → GPIO12 (32) · 빨강 → 5V(2) · 갈색 → GND(6) — `DOOR_KIND = "servo"` |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
@@ -34,7 +35,15 @@
   로비폰 화면 위쪽 **자동 꺼짐 멈춤** 버튼: 누르면 사람이 없어도 화면을 켜 둔다 (파란 막대). 다시 누르면 원래대로. 로비폰을 다시 켜면 풀린다.
   감지 거리는 최대 약 7m라 책상 모형에는 너무 멀다: 감도 다이얼(Sx)을 최소로, 돔 둘레를 종이 원통으로 가려 앞만 보게 한다.
   유지 다이얼(Tx)도 최소(약 3초), 점퍼는 H(반복 감지). 켠 뒤 1분쯤은 안정화 중이라 아무렇게나 감지할 수 있다.
-- 문 서보: QR 허용 때 열림 각도로 돌고 3초 뒤 닫힌다. 각도는 `DOOR_SERVO_CLOSED_ANGLE` / `DOOR_SERVO_OPEN_ANGLE`(0° / 90°),
+- **문 모터** (2026-12-04~, `DOOR_KIND = "motor"`): 130 모터가 기어로 문 축을 돌린다. 각도를 못 정해서
+  **정해진 시간만큼** 돌린다: 출발 때 0.03초 세게(`MOTOR_KICK_SECONDS`) → 세기 `MOTOR_SPEED`로 `MOTOR_OPEN_SECONDS` → 멈춤.
+  3초 뒤 반대 방향으로 `MOTOR_CLOSE_SECONDS`. Pi를 켤 때 한 번 닫는 쪽으로 밀어 위치를 맞춘다.
+  - 지금 기어는 큰 기어가 모터 쪽이라 문 축이 모터보다 약 2.5배 빠르다. 그래서 **멈춤턱**(열림·닫힘 위치에 볼트·금속판)을 달고,
+    약하게 살짝 길게 밀어 턱에 닿게 한다. 그러면 몇 바퀴를 돌든 같은 자리에 멈춘다.
+  - 맞추기: `python3 -m lobby.parts_test motor` (o 열기 · c 닫기 · s 세기 · t 여는 시간 · u 닫는 시간 · r 방향). 끝나면 적을 값을 보여 준다.
+  - 너무 빠르면 세기를 낮추거나 V를 3.3V로 (1·17번은 스피커·신호등이 써서 브레드보드로 나눠 씀). 움직일 때 Pi가 재부팅되면 외부 5V + GND 공통.
+  - 위치가 자꾸 어긋나면 예비 Keyestudio 홀 센서 + 자석으로 닫힘 위치를 감지하게 바꿀 수 있다 (아직 없음).
+- 문 서보 (예전, `DOOR_KIND = "servo"`): QR 허용 때 열림 각도로 돌고 3초 뒤 닫힌다. 각도는 `DOOR_SERVO_CLOSED_ANGLE` / `DOOR_SERVO_OPEN_ANGLE`(0° / 90°),
   안 달았으면 `USE_DOOR_SERVO = False`. 점검: `python3 -m lobby.parts_test servo`.
   9G 서보 1개는 Pi 5V(2번)로 충분하다. 움직일 때 Pi가 재부팅되면 외부 5V로 바꾸고 GND만 Pi와 묶는다.
 
@@ -83,7 +92,7 @@ S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 
 ## 남는 부품 (예비)
 
-SunFounder 릴레이(부품만, 구동 회로 필요) · SunFounder 서보 1개 · Keyestudio 9G 서보 ·
+SunFounder 릴레이(부품만, 구동 회로 필요) · SunFounder 서보 1개 · Keyestudio 9G 서보 (공동현관에서 뺀 것 포함) ·
 Keyestudio 홀 센서(리드 대용) · PIR 2개 · 초음파(SR01, HC-SR04) · 박막 압력 센서(아날로그, ADC 필요) ·
 DS1307 시계 · RFID(기존 카드 방식 비교 시연용).
 

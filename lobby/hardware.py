@@ -62,6 +62,14 @@ class PresenceHold:
         return self.last_seen is not None and now - self.last_seen < self.hold
 
 
+def door_kind(cfg) -> str:
+    """문을 무엇이 여나: motor · servo · none. (DOOR_KIND가 없던 예전 설정은 USE_DOOR_SERVO로)"""
+    kind = getattr(cfg, "DOOR_KIND", None)
+    if kind is None:
+        kind = "servo" if getattr(cfg, "USE_DOOR_SERVO", False) else "none"
+    return kind
+
+
 class Hardware:
     def __init__(self, cfg):
         self.mock = not cfg.USE_GPIO
@@ -80,13 +88,21 @@ class Hardware:
             except Exception as error:
                 print(f"[하드웨어] GPIO를 쓸 수 없어 화면 출력 모드로 실행합니다: {error}")
                 self.mock = True
-        if not self.mock and getattr(cfg, "USE_DOOR_SERVO", False):
+        kind = door_kind(cfg)
+        if not self.mock and kind == "servo":
             try:
                 from common.servo import ServoDoor
                 self.door_servo = ServoDoor(cfg.PIN_DOOR_SERVO, cfg.DOOR_SERVO_CLOSED_ANGLE, cfg.DOOR_SERVO_OPEN_ANGLE)
                 print(f"[하드웨어] 공동현관 문 서보 GPIO{cfg.PIN_DOOR_SERVO}")
             except Exception as error:
-                print(f"[하드웨어] 문 서보를 쓸 수 없어요 (릴레이만): {error}")
+                print(f"[하드웨어] 문 서보를 쓸 수 없어요: {error}")
+        if not self.mock and kind == "motor":
+            try:
+                from common.motor_door import from_config
+                self.door_servo = from_config(cfg)          # 서보와 같은 on()/off()
+                print(f"[하드웨어] 공동현관 문 모터 IN+ GPIO{cfg.PIN_DOOR_MOTOR_A} · IN- GPIO{cfg.PIN_DOOR_MOTOR_B}")
+            except Exception as error:
+                print(f"[하드웨어] 문 모터를 쓸 수 없어요: {error}")
         if not self.mock and getattr(cfg, "USE_PIR", False):
             try:
                 from gpiozero import MotionSensor

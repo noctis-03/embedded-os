@@ -196,3 +196,59 @@ class PresencePauseTest(unittest.TestCase):
     def test_kiosk_never_dims_while_paused(self):
         page = (Path(__file__).resolve().parent.parent / "lobby" / "templates" / "kiosk.html").read_text()
         self.assertIn("st.presence === false && !st.presence_paused", page)
+
+
+class MotorDoorTest(unittest.TestCase):
+    """공동현관 문 모터 (130 모터 + 드라이버): 열기 = IN+ 쪽, 닫기 = IN- 쪽, 정해진 시간 뒤 멈춤."""
+
+    def setUp(self):
+        try:
+            from gpiozero import Device
+            from gpiozero.pins.mock import MockFactory, MockPWMPin
+        except ImportError:
+            self.skipTest("gpiozero 없음")
+        Device.pin_factory = MockFactory(pin_class=MockPWMPin)
+        self.factory = Device.pin_factory
+
+    def tearDown(self):
+        self.factory.reset()
+
+    def test_open_close_and_stop(self):
+        import time as _t
+        from common.motor_door import MotorDoor
+        door = MotorDoor(12, 13, speed=0.4, open_seconds=0.15, close_seconds=0.15, kick_seconds=0.03,
+                         close_at_start=False)
+        a, b = self.factory.pin(12), self.factory.pin(13)
+        door.on()
+        _t.sleep(0.01)
+        self.assertEqual((a.state, b.state), (1.0, 0))             # 출발: 세게
+        _t.sleep(0.06)
+        self.assertAlmostEqual(a.state, 0.4)                        # 이어서 약하게
+        _t.sleep(0.2)
+        self.assertEqual((a.state, b.state), (0, 0))               # 멈춤
+        door.off()
+        _t.sleep(0.08)
+        self.assertEqual(a.state, 0)
+        self.assertAlmostEqual(b.state, 0.4)                        # 닫기는 반대쪽
+        door.on()                                                   # 닫는 중에 열기 → 닫기를 끊고 열기
+        _t.sleep(0.01)
+        self.assertEqual((a.state, b.state), (1.0, 0))
+        _t.sleep(0.25)
+        door.close()
+
+    def test_reverse_swaps_direction(self):
+        import time as _t
+        from common.motor_door import MotorDoor
+        door = MotorDoor(12, 13, open_seconds=0.1, reverse=True, close_at_start=False)
+        door.on()
+        _t.sleep(0.01)
+        self.assertEqual(self.factory.pin(13).state, 1.0)
+        _t.sleep(0.2)
+        door.close()
+
+    def test_door_kind_from_config(self):
+        from types import SimpleNamespace
+        from lobby.hardware import door_kind
+        self.assertEqual(door_kind(SimpleNamespace(DOOR_KIND="motor")), "motor")
+        self.assertEqual(door_kind(SimpleNamespace(USE_DOOR_SERVO=True)), "servo")     # 예전 설정
+        self.assertEqual(door_kind(SimpleNamespace()), "none")
