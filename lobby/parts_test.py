@@ -27,12 +27,14 @@ def motor_tune() -> None:
     from common.motor_door import MotorDoor
     speed, open_s, close_s = config.MOTOR_SPEED, config.MOTOR_OPEN_SECONDS, config.MOTOR_CLOSE_SECONDS
     reverse = config.MOTOR_REVERSE
+    hz = getattr(config, "MOTOR_PWM_HZ", 100)
     print(f"[문 모터] IN+ GPIO{config.PIN_DOOR_MOTOR_A} · IN- GPIO{config.PIN_DOOR_MOTOR_B}")
-    print("  o 열기 · c 닫기 · s 0.5 세기 · t 0.3 여는 시간 · u 0.3 닫는 시간 · r 방향 바꾸기 · q 끝")
+    print("  o 열기 · c 닫기 · s 0.5 세기 · t 0.3 여는 시간 · u 0.3 닫는 시간 · f 1000 깜빡임(Hz) · r 방향 바꾸기 · q 끝")
+    print("  세기 1.0 미만에서 '삐~' 소리가 나면: s 1 + 시간 줄이기, 또는 f 1000")
     door = MotorDoor(config.PIN_DOOR_MOTOR_A, config.PIN_DOOR_MOTOR_B, speed, open_s, close_s,
-                     config.MOTOR_KICK_SECONDS, reverse, close_at_start=False)
+                     config.MOTOR_KICK_SECONDS, reverse, close_at_start=False, pwm_hz=hz)
     while True:
-        print(f"  지금: 세기 {speed} · 열기 {open_s}초 · 닫기 {close_s}초 · 방향 바꿈 {reverse}")
+        print(f"  지금: 세기 {speed} · 열기 {open_s}초 · 닫기 {close_s}초 · 깜빡임 {hz:g}Hz · 방향 바꿈 {reverse}")
         cmd = input("  > ").strip().split()
         if not cmd:
             continue
@@ -49,18 +51,21 @@ def motor_tune() -> None:
                 open_s = door.open_seconds = float(cmd[1])
             elif cmd[0] == "u":
                 close_s = door.close_seconds = float(cmd[1])
+            elif cmd[0] == "f":
+                hz = float(cmd[1])
+                door.set_pwm_hz(hz)
             elif cmd[0] == "r":
                 reverse = not reverse
                 door.close()
                 door = MotorDoor(config.PIN_DOOR_MOTOR_A, config.PIN_DOOR_MOTOR_B, speed, open_s, close_s,
-                                 config.MOTOR_KICK_SECONDS, reverse, close_at_start=False)
+                                 config.MOTOR_KICK_SECONDS, reverse, close_at_start=False, pwm_hz=hz)
         except (IndexError, ValueError):
             print("  숫자를 같이 적어 주세요 (예: s 0.5)")
         time.sleep(0.1)
     door.close()
     print("  lobby/config.py에 적을 값:")
     print(f"    MOTOR_SPEED = {speed}\n    MOTOR_OPEN_SECONDS = {open_s}\n    MOTOR_CLOSE_SECONDS = {close_s}\n"
-          f"    MOTOR_REVERSE = {reverse}")
+          f"    MOTOR_REVERSE = {reverse}\n    MOTOR_PWM_HZ = {hz:g}")
     print("  ❌ 안 돌면: 선(G·V·IN+·IN-), 세기 올리기(s 0.7), 출발 세게(MOTOR_KICK_SECONDS)")
 
 

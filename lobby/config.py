@@ -30,6 +30,7 @@ MOTOR_OPEN_SECONDS = 0.2     # 여는 시간 (턱까지 안 가면 늘린다)
 MOTOR_CLOSE_SECONDS = 0.2    # 닫는 시간
 MOTOR_KICK_SECONDS = 0.03    # 출발할 때 세게 미는 시간 (약하게 주면 출발을 못 해서)
 MOTOR_REVERSE = False        # 열기·닫기 방향이 반대면 True
+MOTOR_PWM_HZ = 100           # 세기 1.0 미만일 때 깜빡임 속도. '삐~' 소리가 거슬리면 올려 본다 (예: 1000). 1.0은 조용함
 # 서보로 돌아갈 때 (DOOR_KIND = "servo"). 9G 서보: 전원 Pi 5V(2번), GND 6번.
 USE_DOOR_SERVO = True        # (예전 설정) DOOR_KIND가 없을 때만 본다
 PIN_DOOR_SERVO = 12          # 신호선 → GPIO12 (물리 32번)

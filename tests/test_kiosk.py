@@ -252,3 +252,13 @@ class MotorDoorTest(unittest.TestCase):
         self.assertEqual(door_kind(SimpleNamespace(DOOR_KIND="motor")), "motor")
         self.assertEqual(door_kind(SimpleNamespace(USE_DOOR_SERVO=True)), "servo")     # 예전 설정
         self.assertEqual(door_kind(SimpleNamespace()), "none")
+
+
+class MotorPwmTest(MotorDoorTest):
+    def test_pwm_frequency_can_change(self):
+        from common.motor_door import MotorDoor
+        door = MotorDoor(12, 13, close_at_start=False, pwm_hz=1000)
+        self.assertEqual(self.factory.pin(12).frequency, 1000)
+        door.set_pwm_hz(500)
+        self.assertEqual(self.factory.pin(13).frequency, 500)
+        door.close()
