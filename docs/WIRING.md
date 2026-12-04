@@ -22,7 +22,7 @@
 | **신호등** | Keyestudio Traffic Lights Module (저항 내장) | G → **GPIO22 (15)** · Y → **GPIO23 (16)** · R → **GPIO24 (18)** · V → 3.3V(17) · GND → GND(14) |
 | **스피커** | Keyestudio Speaker Module | V → 3.3V(1) (소리가 작으면 5V(4)) · G → GND(9) · S → **GPIO5 (29)** |
 | **접근 감지 PIR** | SunFounder Motion Sensor (HC-SR501) | VCC → 5V(4) · GND → GND(25) · OUT → **GPIO6 (31)** |
-| **문 서보** | SunFounder Metal Gear Pro Servo (SF006PRO) | 주황(신호) → **GPIO12 (32)** · 빨강 → 5V(2) 또는 외부 5V · 갈색 → GND(6) |
+| **문 서보** | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → **GPIO12 (32)** · 빨강 → 5V(2) · 갈색 → GND(6) |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
 - 배선 점검: `python3 -m lobby.parts_test` (부품을 하나씩 1초 켬. `relay`처럼 이름을 주면 그것만).
@@ -36,11 +36,7 @@
   유지 다이얼(Tx)도 최소(약 3초), 점퍼는 H(반복 감지). 켠 뒤 1분쯤은 안정화 중이라 아무렇게나 감지할 수 있다.
 - 문 서보: QR 허용 때 열림 각도로 돌고 3초 뒤 닫힌다. 각도는 `DOOR_SERVO_CLOSED_ANGLE` / `DOOR_SERVO_OPEN_ANGLE`(0° / 90°),
   안 달았으면 `USE_DOOR_SERVO = False`. 점검: `python3 -m lobby.parts_test servo`.
-  처음에는 Keyestudio 9G였고, 2026-12-04에 SunFounder 메탈기어 서보(SF006PRO)로 바꿨다. 배선·핀·코드는 그대로다
-  (코드는 0~180° = 0.5~2.5ms로 보내는데 SF006PRO 사양과 같다).
-  SF006PRO는 걸렸을 때 최대 1.2A까지 먹는다 (9G보다 많다). Pi 5V(2번)로 먼저 해 보고, 움직일 때 Pi가 재부팅되거나
-  화면이 깜빡이거나 서보가 떨리면 **외부 5V**(5V 2A 어댑터·USB 보조배터리)로 바꾸고 GND만 Pi와 묶는다.
-  문이 끝에 닿은 채 계속 밀면 전류가 커지니 각도를 모형에 맞춰 덜 돌게 한다. 각도를 바꾸면 `lobby/config.py`만 고친다.
+  9G 서보 1개는 Pi 5V(2번)로 충분하다. 움직일 때 Pi가 재부팅되면 외부 5V로 바꾸고 GND만 Pi와 묶는다.
 
 ## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)
 
@@ -87,7 +83,7 @@ S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 
 ## 남는 부품 (예비)
 
-SunFounder 릴레이(부품만, 구동 회로 필요) · Keyestudio 9G 서보 (공동현관에서 뺀 것 포함) ·
+SunFounder 릴레이(부품만, 구동 회로 필요) · SunFounder 서보 1개 · Keyestudio 9G 서보 ·
 Keyestudio 홀 센서(리드 대용) · PIR 2개 · 초음파(SR01, HC-SR04) · 박막 압력 센서(아날로그, ADC 필요) ·
 DS1307 시계 · RFID(기존 카드 방식 비교 시연용).
 
