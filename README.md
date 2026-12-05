@@ -135,7 +135,10 @@ Pi에 모니터(HDMI)·카메라를 연결하고, Pi 화면의 터미널에서:
 cd ~/embedded-os && source .venv/bin/activate   # venv를 쓰는 경우
 python3 run.py --camera --kiosk --hotspot
 ```
-- **키보드 없이 시작하기**: 한 번만 `bash tools/make_desktop_shortcut.sh` → 바탕화면 **시연 시작** 아이콘을 두 번 누르면 위 명령이 실행된다.
+- **키보드 없이 쓰기**: 한 번만 `bash tools/make_desktop_shortcut.sh` → 바탕화면에 아이콘 두 개.
+  - **데드락 메뉴** (`tools/menu.py`): 버튼 모음. 시연 시작(핫스팟 / 지금 와이파이) · 시연 끄기 · 핫스팟 끄기,
+    부품 바로 시험(신호등 · 소리 · 문 · OLED · PIR, `lobby/quick_test.py`), 온도·전원 · Pi 주소 · I²C · 최신으로 받기, 다시 시작 · 전원 끄기.
+  - **시연 시작**: 위 명령을 바로 실행.
 - Pi가 와이파이 `DEADLOCK-DEMO` (비밀번호 `12345678`)를 만든다. 바꾸려면 `--ssid 이름 --wifi-password 비번`.
 - 터미널에 **와이파이 QR**과 **역할 선택 QR**(`https://10.42.0.1:5000`)이 찍힌다.
   모든 폰·노트북이 두 QR을 차례로 찍고 → 입주민 / 방문자 / 택배기사 / 관리사무소 중 하나를 고른다.

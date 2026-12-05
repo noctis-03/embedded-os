@@ -11,6 +11,7 @@ import argparse
 import importlib.util
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -121,7 +122,14 @@ def print_qr(text: str) -> None:
         pass
 
 
+def _stop_on_term(signum, frame):
+    raise KeyboardInterrupt      # 메뉴의 '시연 끄기'(SIGTERM)도 Ctrl+C처럼 하위 서버를 정리하고 끈다
+
+
 def main() -> None:
+    signal.signal(signal.SIGTERM, _stop_on_term)
+    if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     parser = argparse.ArgumentParser(description="QR 출입 시스템 한 번에 실행")
     parser.add_argument("--camera", action="store_true", help="카메라로 QR 읽기 (Pi)")
     parser.add_argument("--no-gpio", action="store_true", help="--camera 와 함께: 부품 없이")
