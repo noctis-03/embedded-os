@@ -32,7 +32,7 @@ ESP32_TIMEOUT_SECONDS = 3        # 이 시간 동안 ESP32 연락이 없으면 �
 
 # ---- GPIO (BCM) · 로비 부품(릴레이 27, LED 22·23·24, 부저 5)·UART 14/15·I2C 2/3과 겹치지 않게 ----
 DOOR_REED_PIN = 17               # 현관문 리드 스위치 (닫힘 = 자석 붙음 = LOW)
-INNER_REED_PIN = 26              # 중문 리드 스위치
+INNER_REED_PIN = 26              # 중문 리드 스위치 (HOME_IO = "gpio"일 때만. 로비 시연 끄기 버튼과 겹침)
 DOORLOCK_RELAY_PIN = 16          # 모형 도어락 신호선 (릴레이 IN 또는 서보 신호선)
 # 공동현관 = Keyestudio 릴레이 모듈(로비 GPIO27). 솔레노이드 잠금장치가 없어서 세대 도어락은 서보
 # (SunFounder Metal Gear Pro Servo). 릴레이로 바꾸려면 "relay".

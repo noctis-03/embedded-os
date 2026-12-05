@@ -24,7 +24,7 @@
 | **접근 감지 PIR** | SunFounder Motion Sensor (HC-SR501) | VCC → 5V(4) · GND → GND(25) · OUT → **GPIO6 (31)** |
 | **문 모터** | Keyestudio 130 Motor 모듈 (KS0347, HR1124S 드라이버) | G → GND(6) · V → 5V(2) · IN+ → **GPIO12 (32)** · IN- → **GPIO13 (33)** |
 | **OLED 화면** | SunFounder 0.96" OLED (SSD1306, I²C) | GND → GND(20) · VCC → **3.3V(1)** (스피커와 브레드보드로 나눠 씀) · SDA → **GPIO2 (3)** · SCL → **GPIO3 (5)** |
-| **시연 끄기 버튼** | 3핀 버튼 모듈 (V·G·S) | V → 3.3V(1, 브레드보드로 스피커·OLED와 나눠 씀) · G → GND(34) · S → **GPIO16 (36)** |
+| **시연 끄기 버튼** | 3핀 버튼 모듈 (V·G·S) | V → 3.3V(1, 브레드보드로 스피커·OLED와 나눠 씀) · G → GND(39) · S → **GPIO26 (37)** |
 | (문 서보, 예전) | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → GPIO12 (32) · 빨강 → 5V(2) · 갈색 → GND(6) — `DOOR_KIND = "servo"` |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
@@ -55,7 +55,7 @@
 - **시연 끄기** (`USE_STOP_BUTTON = True`): 버튼을 **3초 길게** 누르면 OLED에 "시연을 끕니다" → 서버·전체 화면 브라우저를 정리하고 끈다.
   짧게 누르면 아무 일도 없다. 누를 때 S가 HIGH인지 LOW인지는 모듈마다 달라서 **켤 때 자동으로 알아낸다**
   (켤 때 버튼을 누르고 있지 않을 것). 점검: 데드락 메뉴 **끄기 버튼 10초**.
-  V는 꼭 **3.3V** (5V면 S도 5V가 되어 Pi 핀이 위험). 다리 2개 버튼이면 GPIO16·GND에만 꽂고 `STOP_BUTTON_MODULE = False`.
+  V는 꼭 **3.3V** (5V면 S도 5V가 되어 Pi 핀이 위험). 다리 2개 버튼이면 GPIO26·GND에만 꽂고 `STOP_BUTTON_MODULE = False`.
   - 버튼이 없어도 **로비폰 화면 왼쪽 위 구석(동 이름)을 3초** 누르면 "시연을 끌까요?" 창이 뜬다.
     Pi 모니터에서만 동작한다 (핫스팟에 붙은 관객 폰·iPad는 못 끈다, `/api/stop`은 127.0.0.1만).
   - 둘 다 `common/demo_stop.py` → 부모 run.py에 SIGTERM → Ctrl+C와 같은 정리. 데드락 메뉴의 '시연 끄기'도 같은 결과.

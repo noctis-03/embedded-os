@@ -332,13 +332,13 @@ class DemoStopTest(unittest.TestCase):
                 DOOR_KIND = "none"
                 USE_STOP_BUTTON = True
                 STOP_BUTTON_MODULE = False
-                PIN_STOP_BUTTON = 16
+                PIN_STOP_BUTTON = 26
                 STOP_HOLD_SECONDS = 0.2
                 LOBBY_DONG = "101"
             hw = Hardware(Cfg)
             called = threading.Event()
             hw.on_stop_hold(called.set)
-            pin = Device.pin_factory.pin(16)
+            pin = Device.pin_factory.pin(26)
             pin.drive_low()                            # 누름 (풀업 → GND)
             pin.drive_high()                           # 짧게 떼면 아무 일 없음
             self.assertFalse(called.wait(0.4))
@@ -360,8 +360,8 @@ class DemoStopTest(unittest.TestCase):
             from lobby.hardware import make_stop_button
 
             class Cfg:
-                PIN_STOP_BUTTON, STOP_BUTTON_MODULE, STOP_HOLD_SECONDS = 16, True, 3
-            pin = Device.pin_factory.pin(16)
+                PIN_STOP_BUTTON, STOP_BUTTON_MODULE, STOP_HOLD_SECONDS = 26, True, 3
+            pin = Device.pin_factory.pin(26)
             pin.drive_high()                           # 평소 HIGH 모듈 → 누르면 LOW
             b, _ = make_stop_button(Cfg)
             self.assertFalse(b.is_pressed)
