@@ -27,6 +27,11 @@ const char* WIFI_PASSWORD = "12345678";    // run.py --hotspot 기본 비밀번�
 const char* PI_HOST       = "10.42.0.1";       // 핫스팟일 때 Pi 주소. 학교 와이파이면 Pi의 IP로 바꾼다
 const int   PI_PORT       = 8200;              // 세대 모듈 포트
 
+// ---------- 센서만 시험 (와이파이·Pi 없이) ----------
+// true: 와이파이에 붙지 않고 0.5초마다 센서 값을 시리얼 모니터에 찍는다. 켤 때 부저를 0.2초 울린다.
+// 배선을 다 끝내고 Pi와 연결할 때 false로 바꿔 다시 업로드한다.
+const bool SENSOR_TEST_ONLY = true;
+
 // ---------- 쓰는 부품 (안 단 부품은 false: 빈 핀을 읽어 '열림'으로 오해하지 않게) ----------
 const bool USE_DOOR_REED  = true;    // 현관문 리드 스위치
 const bool USE_INNER_REED = false;   // 중문 리드 스위치 (중문이 없으면 false → 늘 '닫힘')
@@ -166,10 +171,34 @@ void setup() {
   ESP32PWM::allocateTimer(0);
   lockServo.setPeriodHertz(50);
   moveServo(true);                 // 켜지면 잠김
+  if (SENSOR_TEST_ONLY) {
+    Serial.println("[시험] 센서만 시험 중 (와이파이 안 씀). 부저 0.2초");
+    setBuzzer(true);
+    delay(200);
+    setBuzzer(false);
+    return;
+  }
   connectWifi();
 }
 
+void sensorTest() {
+  static unsigned long last = 0;
+  if (millis() - last < 500) return;
+  last = millis();
+  bool doorOpen  = digitalRead(PIN_DOOR_REED)  != REED_CLOSED_LEVEL;
+  bool innerOpen = digitalRead(PIN_INNER_REED) != REED_CLOSED_LEVEL;
+  float distance = readDistanceCm();
+  Serial.printf("[시험] 현관문 %s · 중문 %s · 거리 %.1fcm\n",
+                USE_DOOR_REED ? (doorOpen ? "열림" : "닫힘") : "안 씀",
+                USE_INNER_REED ? (innerOpen ? "열림" : "닫힘") : "안 씀",
+                USE_ULTRASONIC ? distance : -2.0f);
+}
+
 void loop() {
+  if (SENSOR_TEST_ONLY) {
+    sensorTest();
+    return;
+  }
   if (servoAttached && millis() - servoMovedAt > SERVO_SETTLE_MS) {
     lockServo.detach();
     servoAttached = false;
