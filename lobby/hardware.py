@@ -1,7 +1,7 @@
-"""문(릴레이·서보)·신호등·소리·접근 감지(PIR)·안내 문구.
+"""문(릴레이·서보·모터)·신호등·소리·접근 감지(PIR)·OLED 안내 문구.
 
 GPIO를 못 쓰는 환경(부품 연결 전, 다른 컴퓨터)에서는 자동으로 화면 출력 모드가 된다.
-OLED 안내 문구는 다음 단계에서 show()에 붙인다.
+OLED: 기다릴 때 "101동 공동현관 / QR을 비춰 주세요", 확인 중, 허용·거부 결과.
 """
 import threading
 import time
@@ -75,6 +75,8 @@ class Hardware:
         self.mock = not cfg.USE_GPIO
         self.pir = None
         self.door_servo = None
+        self.oled = None
+        self.idle_text = (f"{getattr(cfg, 'LOBBY_DONG', '')}동 공동현관", "QR을 비춰 주세요")
         if not self.mock:
             try:
                 from gpiozero import LED, OutputDevice
@@ -111,6 +113,26 @@ class Hardware:
             except Exception as error:
                 print(f"[하드웨어] PIR을 쓸 수 없어요 (화면은 늘 켜 둠): {error}")
 
+        if not self.mock and getattr(cfg, "USE_OLED", False):
+            try:
+                from common.oled import Oled
+                self.oled = Oled(cfg.OLED_I2C_BUS, cfg.OLED_I2C_ADDRESS, getattr(cfg, "OLED_COLUMN_OFFSET", 0))
+                print(f"[하드웨어] OLED I²C 0x{cfg.OLED_I2C_ADDRESS:02X}")
+            except Exception as error:
+                print(f"[하드웨어] OLED를 쓸 수 없어요 (I²C 켜기·배선 확인): {error}")
+        self.idle()
+
+    def _oled(self, title: str, body: str = "") -> None:
+        if self.oled is None:
+            return
+        try:
+            self.oled.show(title, body)
+        except Exception as error:      # 선이 빠져도 출입은 계속
+            print(f"[OLED] 표시 실패: {error}")
+
+    def idle(self) -> None:
+        self._oled(*self.idle_text)
+
     def motion(self):
         """PIR 감지 여부. PIR이 없으면 None."""
         if self.pir is None:
@@ -119,8 +141,10 @@ class Hardware:
 
     def show(self, line1: str, line2: str = "") -> None:
         print(f"[안내] {line1}" + (f" / {line2}" if line2 else ""))
+        self._oled(line1, line2)
 
     def processing(self) -> None:
+        self._oled("확인 중…")
         if not self.mock:
             self.yellow.on()
 
@@ -129,6 +153,7 @@ class Hardware:
             print(f"[문] 열림 ({seconds}초)")
             time.sleep(seconds)
             print("[문] 닫힘")
+            self.idle()
             return
         self.yellow.off()
         self.green.on()
@@ -143,14 +168,18 @@ class Hardware:
         if self.door_servo:
             self.door_servo.off()
         self.green.off()
+        self.idle()
 
     def reject(self) -> None:
         if self.mock:
             print("[경고] 거부음")
             time.sleep(1)
+            self.idle()
             return
         self.yellow.off()
         self.red.on()
         self.sound.reject()
         time.sleep(1.0)
         self.red.off()
+        time.sleep(2.0)                # 거부 이유를 OLED로 조금 더 읽게
+        self.idle()

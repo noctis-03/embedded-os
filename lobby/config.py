@@ -41,6 +41,10 @@ PIN_LED_YELLOW = 23
 PIN_LED_RED = 24
 PIN_BUZZER = 5               # 소리 신호선 (스피커 모듈 S 또는 능동 부저 S)
 # 접근 감지 PIR (SunFounder Motion Sensor, HC-SR501). 사람이 다가오면 로비폰 화면이 켜진다.
+USE_OLED = True              # SunFounder 0.96" OLED (SSD1306, I²C). 안 달았으면 False
+OLED_I2C_BUS = 1
+OLED_I2C_ADDRESS = 0x3C      # i2cdetect -y 1 에 3d로 보이면 0x3D
+OLED_COLUMN_OFFSET = 0       # 화면이 2칸 밀려 보이면 2 (SH1106 칩)
 USE_PIR = True               # PIR을 안 달았으면 False (화면은 늘 켜져 있음)
 PIN_PIR = 6                  # OUT → GPIO6 (물리 31번). VCC는 5V, 출력은 3.3V라 Pi에 안전
 PRESENCE_HOLD_SECONDS = 10   # 마지막 감지 뒤 이만큼은 화면을 켜 둔다 (깜빡임 방지)

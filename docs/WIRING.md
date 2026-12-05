@@ -23,6 +23,7 @@
 | **스피커** | Keyestudio Speaker Module | V → 3.3V(1) (소리가 작으면 5V(4)) · G → GND(9) · S → **GPIO5 (29)** |
 | **접근 감지 PIR** | SunFounder Motion Sensor (HC-SR501) | VCC → 5V(4) · GND → GND(25) · OUT → **GPIO6 (31)** |
 | **문 모터** | Keyestudio 130 Motor 모듈 (KS0347, HR1124S 드라이버) | G → GND(6) · V → 5V(2) · IN+ → **GPIO12 (32)** · IN- → **GPIO13 (33)** |
+| **OLED 화면** | SunFounder 0.96" OLED (SSD1306, I²C) | GND → GND(20) · VCC → **3.3V(1)** (스피커와 브레드보드로 나눠 씀) · SDA → **GPIO2 (3)** · SCL → **GPIO3 (5)** |
 | (문 서보, 예전) | Keyestudio 9G 90° Servo (SG90) | 주황/노랑(신호) → GPIO12 (32) · 빨강 → 5V(2) · 갈색 → GND(6) — `DOOR_KIND = "servo"` |
 | **카메라** | SunFounder Camera Module | CSI 리본 케이블 (전원 끄고 꽂기) |
 
@@ -43,6 +44,13 @@
   - 맞추기: `python3 -m lobby.parts_test motor` (o 열기 · c 닫기 · s 세기 · t 여는 시간 · u 닫는 시간 · r 방향). 끝나면 적을 값을 보여 준다.
   - 너무 빠르면 세기를 낮추거나 V를 3.3V로 (1·17번은 스피커·신호등이 써서 브레드보드로 나눠 씀). 움직일 때 Pi가 재부팅되면 외부 5V + GND 공통.
   - 위치가 자꾸 어긋나면 예비 Keyestudio 홀 센서 + 자석으로 닫힘 위치를 감지하게 바꿀 수 있다 (아직 없음).
+- **OLED** (`USE_OLED = True`): 기다릴 때 "101동 공동현관 / QR을 비춰 주세요", QR을 읽으면 "확인 중…", 그다음 허용·거부 문구.
+  - VCC는 **3.3V**로. 5V로 주면 모듈의 I²C 풀업이 5V가 되어 Pi GPIO2·3에 위험할 수 있다.
+    3.3V 핀(1·17)은 스피커·신호등이 쓰고 있어서 브레드보드 + 줄에서 나눠 쓴다 (OLED는 20mA쯤이라 충분).
+  - 처음 한 번: `sudo raspi-config nonint do_i2c 0` → 재부팅, `sudo apt install -y python3-smbus i2c-tools`.
+  - 확인: `i2cdetect -y 1`에 `3c`(또는 `3d` → `OLED_I2C_ADDRESS = 0x3D`). 점검: `python3 -m lobby.parts_test oled`.
+  - 글자가 2칸 밀려 보이면 SH1106 칩이라 `OLED_COLUMN_OFFSET = 2`. 한글이 □로 나오면 `fonts-noto-cjk` 설치.
+  - OLED가 없거나 선이 빠져도 출입은 그대로 된다 (터미널에 "OLED를 쓸 수 없어요"만 뜬다).
 - 문 서보 (예전, `DOOR_KIND = "servo"`): QR 허용 때 열림 각도로 돌고 3초 뒤 닫힌다. 각도는 `DOOR_SERVO_CLOSED_ANGLE` / `DOOR_SERVO_OPEN_ANGLE`(0° / 90°),
   안 달았으면 `USE_DOOR_SERVO = False`. 점검: `python3 -m lobby.parts_test servo`.
   9G 서보 1개는 Pi 5V(2번)로 충분하다. 움직일 때 Pi가 재부팅되면 외부 5V로 바꾸고 GND만 Pi와 묶는다.

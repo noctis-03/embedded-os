@@ -262,3 +262,32 @@ class MotorPwmTest(MotorDoorTest):
         door.set_pwm_hz(500)
         self.assertEqual(self.factory.pin(13).frequency, 500)
         door.close()
+
+
+class OledRenderTest(unittest.TestCase):
+    def test_pages_layout_and_wrap(self):
+        from PIL import Image
+        from common import oled
+        image = Image.new("1", (128, 64), 0)
+        image.putpixel((0, 0), 1)
+        image.putpixel((5, 9), 1)              # 페이지 1, 1번 비트
+        data = oled.to_pages(image)
+        self.assertEqual(len(data), 1024)
+        self.assertEqual(data[0], 0b1)
+        self.assertEqual(data[128 + 5], 0b10)
+        font = oled.load_font(12)
+        lines = oled.wrap("가나다라마바사아자차카타파하" * 2, font)
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(font.getlength(line) <= 128 for line in lines))
+        self.assertEqual(oled.render("출입 허용", "긴 글 " * 30).size, (128, 64))
+
+    def test_hardware_survives_without_oled(self):
+        from lobby.hardware import Hardware
+
+        class Cfg:
+            USE_GPIO = False
+            USE_OLED = True
+            LOBBY_DONG = "101"
+        hw = Hardware(Cfg)
+        self.assertIsNone(hw.oled)
+        hw.show("출입 허용")

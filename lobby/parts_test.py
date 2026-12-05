@@ -1,7 +1,7 @@
 """공동현관 부품 하나씩 확인 (배선 점검용). Pi에서만.
 
     python3 -m lobby.parts_test            # 전부 차례로
-    python3 -m lobby.parts_test relay      # 릴레이만 (relay · green · yellow · red · servo · motor · buzzer)
+    python3 -m lobby.parts_test relay      # 릴레이만 (relay · green · yellow · red · servo · motor · buzzer · oled)
     python3 -m lobby.parts_test motor      # 문 모터 맞추기 (세기·시간을 바꿔 가며)
 
 각 부품을 1초 켰다 끈다. 핀은 lobby/config.py 그대로 쓴다.
@@ -18,6 +18,7 @@ PARTS = {
     "red": ("신호등 빨강", config.PIN_LED_RED),
     "servo": ("문 서보 (열림 → 닫힘)", config.PIN_DOOR_SERVO),
     "motor": ("문 모터 (열기 → 닫기)", getattr(config, "PIN_DOOR_MOTOR_A", 12)),
+    "oled": ("OLED 화면", getattr(config, "OLED_I2C_ADDRESS", 0x3C)),
     "buzzer": ("스피커" if getattr(config, "SOUND", "buzzer") == "speaker" else "부저", config.PIN_BUZZER),
 }
 
@@ -69,12 +70,34 @@ def motor_tune() -> None:
     print("  ❌ 안 돌면: 선(G·V·IN+·IN-), 세기 올리기(s 0.7), 출발 세게(MOTOR_KICK_SECONDS)")
 
 
+def oled_test() -> None:
+    from common.oled import Oled
+    address = config.OLED_I2C_ADDRESS
+    print(f"[OLED] I²C 버스 {config.OLED_I2C_BUS} · 주소 0x{address:02X} (SDA GPIO2(3) · SCL GPIO3(5))")
+    try:
+        oled = Oled(config.OLED_I2C_BUS, address, getattr(config, "OLED_COLUMN_OFFSET", 0))
+    except Exception as error:
+        print(f"  ❌ 연결 안 됨: {error}")
+        print("  확인할 것: sudo raspi-config nonint do_i2c 0 → 재부팅, i2cdetect -y 1 에 3c/3d가 보이나, SDA·SCL 바뀜, VCC·GND")
+        return
+    oled.show("101동 공동현관", "QR을 비춰 주세요")
+    answer = input("  화면에 '101동 공동현관'이 보이나요? (y/n) ").strip().lower()
+    if answer.startswith("y"):
+        oled.show("출입 허용", "CJ대한통운 · 101동 1203호 택배")
+        input("  긴 글이 두 줄로 나뉘어 보이면 Enter ")
+        print("  ✅ 정상 (글자가 2칸 밀려 보이면 OLED_COLUMN_OFFSET = 2)")
+    else:
+        print("  ❌ 확인할 것: 주소(0x3C/0x3D), 한글이 □면 sudo apt install fonts-noto-cjk")
+    oled.close()
+
+
 def main() -> None:
     from lobby.hardware import door_kind
     kind = door_kind(config)
     names = sys.argv[1:] or [n for n in PARTS
                              if (n != "relay" or getattr(config, "USE_RELAY", True))
-                             and (n not in ("servo", "motor") or n == kind)]
+                             and (n not in ("servo", "motor") or n == kind)
+                             and (n != "oled" or getattr(config, "USE_OLED", False))]
     unknown = [n for n in names if n not in PARTS]
     if unknown:
         sys.exit(f"모르는 부품: {', '.join(unknown)} (가능: {', '.join(PARTS)})")
@@ -86,6 +109,9 @@ def main() -> None:
         label, pin = PARTS[name]
         if name == "motor":
             motor_tune()
+            continue
+        if name == "oled":
+            oled_test()
             continue
         if name == "servo":
             from common.servo import ServoDoor
