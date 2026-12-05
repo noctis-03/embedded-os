@@ -122,7 +122,23 @@ def main():
         sys.exit(f"필요한 것이 없어요 (Pi에서 실행하세요): {error}")
     except Exception as error:
         busy = "busy" in str(error).lower() or "in use" in str(error).lower()
-        sys.exit("핀을 이미 쓰고 있어요. 시연을 끄고 다시 눌러 주세요" if busy else f"실패: {error}")
+        if not busy:
+            sys.exit(f"실패: {error}")
+        print(f"핀을 이미 쓰고 있어요 ({error})", flush=True)
+        running = demo_processes()
+        if running:
+            print("켜져 있는 시연 프로그램:", flush=True)
+            for line in running:
+                print("  " + line, flush=True)
+            sys.exit("→ 메뉴의 '■ 시연 끄기'를 누르고 다시 눌러 주세요")
+        sys.exit("→ 시연은 꺼져 있어요. 다른 터미널에서 parts_test 등을 켜 두었으면 끄고, 그래도 안 되면 '다시 시작'")
+
+
+def demo_processes() -> list:
+    import subprocess
+    result = subprocess.run(["pgrep", "-af", "[r]un.py|[-]m (lobby[.]main|home[.]main|lobby[.]parts_test)"],
+                            capture_output=True, text=True)
+    return [line for line in result.stdout.splitlines() if line.strip()]
 
 
 if __name__ == "__main__":

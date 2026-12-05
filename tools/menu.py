@@ -85,7 +85,9 @@ class Menu:
                            wrap="char")
         self.out.pack(fill="both", expand=True)
         tk.Button(bottom, text="출력 지우기", command=lambda: self.out.delete("1.0", "end")).pack(anchor="e", pady=(4, 0))
+        self.outside_demo = False      # 메뉴 밖(아이콘·터미널)에서 켠 시연도 '켜짐'으로
         self.root.after(100, self.pump)
+        self.root.after(500, self.check_outside)
 
     def log(self, text: str) -> None:
         self.lines.put(text)
@@ -94,10 +96,20 @@ class Menu:
         while not self.lines.empty():
             self.out.insert("end", self.lines.get())
             self.out.see("end")
-        running = self.demo is not None and self.demo.poll() is None
+        running = (self.demo is not None and self.demo.poll() is None) or self.outside_demo
         self.status.config(text="시연: 켜짐 ●" if running else "시연: 꺼짐",
                            fg="#1d7a35" if running else "#555")
         self.root.after(150, self.pump)
+
+    def check_outside(self) -> None:
+        def look():
+            try:
+                out = subprocess.run(["pgrep", "-f", "[r]un.py"], capture_output=True, text=True).stdout
+                self.outside_demo = bool(out.strip())
+            except FileNotFoundError:
+                pass
+        threading.Thread(target=look, daemon=True).start()
+        self.root.after(2000, self.check_outside)
 
     def press(self, label: str, cmd, confirm) -> None:
         name = label.replace("\n", " ")
@@ -106,7 +118,7 @@ class Menu:
         if cmd == "stop":
             cmd = STOP_DEMO
         if confirm == DEMO:
-            if self.demo is not None and self.demo.poll() is None:
+            if (self.demo is not None and self.demo.poll() is None) or self.outside_demo:
                 messagebox.showinfo("시연", "시연이 이미 켜져 있어요. 다시 하려면 먼저 '시연 끄기'.")
                 return
             self.demo = self.run(name, cmd)
