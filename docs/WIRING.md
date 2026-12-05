@@ -98,7 +98,7 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 
 ### 부품만 있는 부저(SunFounder) 구동 회로
 
-ESP32 핀은 전류가 약해서 부저를 직접 울리지 않는다. 키트의 S8050과 1kΩ로:
+ESP32 핀은 전류가 약해서 부저를 직접 울리지 않는다. 키트의 S8050과 1kΩ로 (그림: [`wiring_buzzer.svg`](wiring_buzzer.svg)):
 
 ```
 GPIO27 ── 1kΩ ── S8050 B(가운데)

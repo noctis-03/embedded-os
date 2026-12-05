@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 600" width="860" height="600" font-family="'Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <title>세대 도어락 ESP32 부저 연결 (S8050 + 1kΩ)</title>
+  <rect width="860" height="600" fill="#FFFFFF"/>
+  <text x="30" y="40" font-size="22" font-weight="700" fill="#111827">ESP32 부저 연결</text>
+  <text x="30" y="64" font-size="14" fill="#4B5563">SunFounder 능동 부저(다리만 있는 부품)는 ESP32 핀 힘이 약해서 트랜지스터 S8050으로 켠다</text>
+
+  <!-- ESP32 -->
+  <rect x="40" y="90" width="150" height="320" rx="10" fill="#1F2937"/>
+  <text x="115" y="250" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="middle">ESP32</text>
+  <text x="115" y="272" font-size="12" fill="#9CA3AF" text-anchor="middle">DevKit V4</text>
+  <text x="115" y="290" font-size="12" fill="#9CA3AF" text-anchor="middle">(왼쪽 줄 핀)</text>
+  <g font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="end">
+    <text x="182" y="125">3V3</text>
+    <text x="182" y="245">27</text>
+    <text x="182" y="375">GND</text>
+  </g>
+  <g fill="#F59E0B"><circle cx="190" cy="120" r="6"/><circle cx="190" cy="240" r="6"/><circle cx="190" cy="370" r="6"/></g>
+
+  <!-- 3V3 → 부저 + (빨강) -->
+  <path d="M190 120 H680 V142" fill="none" stroke="#DC2626" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- 부저 -->
+  <circle cx="680" cy="178" r="36" fill="#111827"/>
+  <circle cx="680" cy="178" r="8" fill="#374151"/>
+    <text x="730" y="160" font-size="16" font-weight="700" fill="#DC2626">+</text>
+  <text x="730" y="178" font-size="13" fill="#374151">긴 다리</text>
+  <text x="730" y="206" font-size="16" font-weight="700" fill="#7C3AED">−</text>
+  <text x="730" y="222" font-size="13" fill="#374151">짧은 다리</text>
+  <text x="680" y="100" font-size="15" font-weight="700" fill="#111827" text-anchor="middle">부저</text>
+
+  <!-- 27 → 1kΩ → B (파랑) -->
+  <path d="M190 240 H245" fill="none" stroke="#2563EB" stroke-width="4"/>
+  <path d="M245 240 l8 -12 l14 24 l14 -24 l14 24 l14 -24 l14 24 l8 -12" fill="none" stroke="#2563EB" stroke-width="3" stroke-linejoin="round"/>
+  <text x="290" y="216" font-size="15" font-weight="700" fill="#2563EB" text-anchor="middle">1kΩ 저항</text>
+  <text x="290" y="272" font-size="12" fill="#6B7280" text-anchor="middle">(갈·검·빨 띠)</text>
+  <path d="M335 240 H400 V430 H500 V352" fill="none" stroke="#2563EB" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- S8050 (평평한 면이 앞, 다리는 아래) -->
+  <path d="M452 310 V262 Q452 240 474 240 H526 Q548 240 548 262 V310 Z" fill="#111827"/>
+  <text x="500" y="270" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">S8050</text>
+  <text x="500" y="300" font-size="15" font-weight="700" fill="#FCD34D" text-anchor="middle" letter-spacing="14">EBC</text>
+  <g stroke="#9CA3AF" stroke-width="4" stroke-linecap="round"><line x1="470" y1="310" x2="470" y2="352"/><line x1="500" y1="310" x2="500" y2="352"/><line x1="530" y1="310" x2="530" y2="352"/></g>
+  <text x="500" y="232" font-size="12" fill="#374151" text-anchor="middle">평평한 면(글씨)을 앞으로, 다리는 아래</text>
+
+  <!-- C → 부저 − (보라) -->
+  <path d="M530 352 V390 H680 V214" fill="none" stroke="#7C3AED" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- E → GND (검정), 파랑 선을 건너감 -->
+  <path d="M470 352 V370 H408 A8 8 0 0 0 392 370 H190" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- 연결점 -->
+  <g fill="#111827"><circle cx="470" cy="352" r="5"/><circle cx="500" cy="352" r="5"/><circle cx="530" cy="352" r="5"/></g>
+
+  <!-- 다리 이름 -->
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <text x="300" y="360" fill="#111827">E → GND</text>
+    <text x="450" y="452" fill="#2563EB">B ← 저항</text>
+    <text x="628" y="412" fill="#7C3AED">C → 부저 −</text>
+  </g>
+
+  <!-- 범례 · 순서 -->
+  <g font-size="14" fill="#111827">
+    <text x="30" y="492" font-weight="700">꽂는 순서</text>
+    <text x="30" y="516">① 27 → 1kΩ → S8050 가운데(B)   ② S8050 왼쪽(E) → GND   ③ S8050 오른쪽(C) → 부저 짧은 다리(−)   ④ 부저 긴 다리(+) → 3V3</text>
+    <text x="30" y="542" fill="#4B5563">확인: EN 버튼 → 켜질 때 "삑" 0.2초.  계속 울리면 S8050 방향이 반대(E·C 바뀜).  소리가 작으면 부저 + 를 5V로 (ESP32 핀은 안전).</text>
+    <text x="30" y="566" fill="#4B5563">검정 선의 반원 = 파랑 선을 건너감 (연결 아님).  3V3·GND는 홀 센서·초음파와 브레드보드 +/− 줄에서 나눠 씀.</text>
+  </g>
+</svg>
