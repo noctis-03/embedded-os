@@ -37,6 +37,10 @@ const bool USE_DOOR_REED  = true;    // 현관문 리드 스위치
 const bool USE_INNER_REED = false;   // 중문 리드 스위치 (중문이 없으면 false → 늘 '닫힘')
 const bool USE_ULTRASONIC = true;    // 초음파 SR01 (현관 구역 거리)
 const bool USE_SERVO      = false;   // 서보 도어락 (방향 B에서는 Pi 모터 문을 쓰므로 false)
+// 부저 종류: 밑면에 초록 기판이 보이면 수동 부저(true) → 주파수로 울린다. 까맣게 막혀 있으면 능동 부저(false).
+// 수동 부저를 false로 두면 '딸깍' 소리만 난다.
+const bool BUZZER_PASSIVE = true;
+const int  BUZZER_HZ      = 2700;    // 수동 부저 음 높이 (보통 2~4kHz에서 가장 크다)
 
 // ---------- 핀 (ESP32 GPIO) ----------
 const int PIN_DOOR_REED  = 25;   // 현관문 리드 스위치 (Keyestudio Reed Switch)
@@ -80,8 +84,17 @@ void moveServo(bool locked) {
   Serial.println(locked ? "[도어락] 잠김" : "[도어락] 열림");
 }
 
+bool buzzerOn = false;
+
 void setBuzzer(bool on) {
-  digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
+  if (on == buzzerOn) return;          // 0.2초마다 불려도 소리가 끊기지 않게
+  buzzerOn = on;
+  if (BUZZER_PASSIVE) {
+    if (on) tone(PIN_BUZZER, BUZZER_HZ);
+    else { noTone(PIN_BUZZER); digitalWrite(PIN_BUZZER, LOW); }
+  } else {
+    digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
+  }
 }
 
 void connectWifi() {
@@ -165,11 +178,14 @@ void setup() {
   pinMode(PIN_DOOR_REED, INPUT_PULLUP);
   pinMode(PIN_INNER_REED, INPUT_PULLUP);
   pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, LOW);
   pinMode(PIN_US_TRIG, OUTPUT);
   pinMode(PIN_US_ECHO, INPUT);
   setBuzzer(false);
-  ESP32PWM::allocateTimer(0);
-  lockServo.setPeriodHertz(50);
+  if (USE_SERVO) {                 // 서보를 안 쓰면 PWM 타이머를 잡지 않는다 (수동 부저 tone()과 겹치지 않게)
+    ESP32PWM::allocateTimer(0);
+    lockServo.setPeriodHertz(50);
+  }
   moveServo(true);                 // 켜지면 잠김
   if (SENSOR_TEST_ONLY) {
     Serial.println("[시험] 센서만 시험 중 (와이파이 안 씀). 부저 0.2초");
