@@ -62,6 +62,29 @@ class PresenceHold:
         return self.last_seen is not None and now - self.last_seen < self.hold
 
 
+def stop_button_active_high(pin: int) -> bool:
+    """3핀 버튼 모듈: 안 누른 상태의 S를 읽는다. 평소 HIGH면 누를 때 LOW (반대도 마찬가지).
+    켤 때 버튼을 누르고 있지 않다고 가정한다."""
+    from gpiozero import DigitalInputDevice
+    probe = DigitalInputDevice(pin, pull_up=None, active_state=True)
+    try:
+        idle_high = bool(probe.value)
+    finally:
+        probe.close()
+    return not idle_high
+
+
+def make_stop_button(cfg):
+    """(버튼, 설명) 를 돌려준다."""
+    from gpiozero import Button
+    pin, hold = cfg.PIN_STOP_BUTTON, getattr(cfg, "STOP_HOLD_SECONDS", 3)
+    if getattr(cfg, "STOP_BUTTON_MODULE", False):
+        high = stop_button_active_high(pin)
+        return (Button(pin, pull_up=None, active_state=high, hold_time=hold),
+                f"3핀 모듈, 누르면 {'HIGH' if high else 'LOW'}")
+    return Button(pin, pull_up=True, hold_time=hold), "2핀, 누르면 GND"
+
+
 def door_kind(cfg) -> str:
     """문을 무엇이 여나: motor · servo · none. (DOOR_KIND가 없던 예전 설정은 USE_DOOR_SERVO로)"""
     kind = getattr(cfg, "DOOR_KIND", None)
@@ -123,12 +146,8 @@ class Hardware:
                 print(f"[하드웨어] OLED를 쓸 수 없어요 (I²C 켜기·배선 확인): {error}")
         if not self.mock and getattr(cfg, "USE_STOP_BUTTON", False):
             try:
-                from gpiozero import Button
-                high = getattr(cfg, "STOP_BUTTON_ACTIVE_HIGH", False)
-                self.stop_button = Button(cfg.PIN_STOP_BUTTON, pull_up=None if high else True,
-                                          active_state=True if high else None,
-                                          hold_time=getattr(cfg, "STOP_HOLD_SECONDS", 3))
-                print(f"[하드웨어] 시연 끄기 버튼 GPIO{cfg.PIN_STOP_BUTTON} ({self.stop_button.hold_time:g}초 길게)")
+                self.stop_button, kind_text = make_stop_button(cfg)
+                print(f"[하드웨어] 시연 끄기 버튼 GPIO{cfg.PIN_STOP_BUTTON} ({kind_text}, {self.stop_button.hold_time:g}초 길게)")
             except Exception as error:
                 print(f"[하드웨어] 시연 끄기 버튼을 쓸 수 없어요: {error}")
         self.idle()

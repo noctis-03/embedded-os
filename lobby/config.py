@@ -46,8 +46,9 @@ OLED_I2C_BUS = 1
 OLED_I2C_ADDRESS = 0x3C      # i2cdetect -y 1 에 3d로 보이면 0x3D
 OLED_COLUMN_OFFSET = 0       # 화면이 2칸 밀려 보이면 2 (SH1106 칩)
 USE_STOP_BUTTON = True       # 실물 '시연 끄기' 버튼: 3초 길게 누르면 시연을 끈다. 안 달았으면 False
-PIN_STOP_BUTTON = 16         # 버튼 한쪽 → GPIO16 (물리 36번), 다른 쪽 → GND (34번). 3.3V 필요 없음
-STOP_BUTTON_ACTIVE_HIGH = False  # 3핀 버튼 모듈(V·G·S)이라 누를 때 S가 HIGH가 되면 True
+PIN_STOP_BUTTON = 16         # S → GPIO16 (물리 36번)
+STOP_BUTTON_MODULE = True    # 3핀 모듈(V·G·S): V → 3.3V, G → GND(34). 누를 때 HIGH/LOW는 켤 때 자동으로 알아낸다
+                             # False: 다리 2개 버튼 (한쪽 GPIO16, 다른 쪽 GND, Pi 내부 풀업)
 STOP_HOLD_SECONDS = 3
 USE_PIR = True               # PIR을 안 달았으면 False (화면은 늘 켜져 있음)
 PIN_PIR = 6                  # OUT → GPIO6 (물리 31번). VCC는 5V, 출력은 3.3V라 Pi에 안전

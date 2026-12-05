@@ -32,6 +32,7 @@ SECTIONS = [
         ("문 닫기\n(위치 맞추기)", [PY, "-m", "lobby.quick_test", "door_close"], None),
         ("OLED", [PY, "-m", "lobby.quick_test", "oled"], None),
         ("PIR 10초", [PY, "-m", "lobby.quick_test", "pir"], None),
+        ("끄기 버튼 10초", [PY, "-m", "lobby.quick_test", "button"], None),
     ]),
     ("상태", [
         ("온도 · 전원", ["bash", "-c", "vcgencmd measure_temp; vcgencmd get_throttled; "

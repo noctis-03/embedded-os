@@ -331,6 +331,7 @@ class DemoStopTest(unittest.TestCase):
                 PIN_LED_GREEN, PIN_LED_YELLOW, PIN_LED_RED, PIN_BUZZER = 22, 23, 24, 5
                 DOOR_KIND = "none"
                 USE_STOP_BUTTON = True
+                STOP_BUTTON_MODULE = False
                 PIN_STOP_BUTTON = 16
                 STOP_HOLD_SECONDS = 0.2
                 LOBBY_DONG = "101"
@@ -344,6 +345,35 @@ class DemoStopTest(unittest.TestCase):
             pin.drive_low()
             self.assertTrue(called.wait(1.0))          # 길게 누르면 끈다
             pin.drive_high()
+        finally:
+            Device.pin_factory.reset()
+            Device.pin_factory = None
+
+    def test_three_pin_module_polarity_detected(self):
+        try:
+            from gpiozero import Device
+            from gpiozero.pins.mock import MockFactory
+        except ImportError:
+            self.skipTest("gpiozero 없음")
+        Device.pin_factory = MockFactory()
+        try:
+            from lobby.hardware import make_stop_button
+
+            class Cfg:
+                PIN_STOP_BUTTON, STOP_BUTTON_MODULE, STOP_HOLD_SECONDS = 16, True, 3
+            pin = Device.pin_factory.pin(16)
+            pin.drive_high()                           # 평소 HIGH 모듈 → 누르면 LOW
+            b, _ = make_stop_button(Cfg)
+            self.assertFalse(b.is_pressed)
+            pin.drive_low()
+            self.assertTrue(b.is_pressed)
+            b.close()
+            pin.drive_low()                            # 평소 LOW 모듈 → 누르면 HIGH
+            b, _ = make_stop_button(Cfg)
+            self.assertFalse(b.is_pressed)
+            pin.drive_high()
+            self.assertTrue(b.is_pressed)
+            b.close()
         finally:
             Device.pin_factory.reset()
             Device.pin_factory = None

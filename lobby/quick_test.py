@@ -1,6 +1,6 @@
 """부품 하나를 묻지 않고 바로 움직여 본다 (메뉴 버튼용). parts_test와 달리 Enter·y/n을 치지 않는다.
 
-    python3 -m lobby.quick_test lights|sound|door|door_close|oled|pir
+    python3 -m lobby.quick_test lights|sound|door|door_close|oled|pir|button
 
 시연이 켜져 있으면 핀을 이미 쓰고 있어서 실패한다 → 먼저 시연을 끈다.
 """
@@ -92,7 +92,23 @@ def pir():
     sensor.close()
 
 
-ACTIONS = {"lights": lights, "sound": sound, "door": door, "door_close": door_close, "oled": oled, "pir": pir}
+def button():
+    from lobby.hardware import make_stop_button
+    b, kind = make_stop_button(config)
+    print(f"시연 끄기 버튼 GPIO{config.PIN_STOP_BUTTON} ({kind}). 10초 동안 눌러 보세요", flush=True)
+    last = None
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        now = b.is_pressed
+        if now != last:
+            print("  누름 ●" if now else "  뗌 ○", flush=True)
+            last = now
+        time.sleep(0.05)
+    b.close()
+    print("누를 때 '누름'이 안 나오면: V·G·S 선, 그리고 버튼을 누르지 않은 채로 다시 시험", flush=True)
+
+
+ACTIONS = {"lights": lights, "sound": sound, "door": door, "door_close": door_close, "oled": oled, "pir": pir, "button": button}
 
 
 def main():
