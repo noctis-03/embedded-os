@@ -2,6 +2,9 @@
 import datetime as dt
 import tempfile
 import unittest
+import threading
+import time
+from unittest import mock
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -229,3 +232,31 @@ class Esp32IoTest(unittest.TestCase):
     def test_io_refused_when_not_esp32_mode(self):
         web = create_app(Home(VirtualDevices(), {}, db_path=":memory:", apt_url="http://127.0.0.1:9")).test_client()
         self.assertEqual(web.post("/api/io", json={}).status_code, 409)
+
+
+class SharedLobbyDoorTest(unittest.TestCase):
+    """방향 B: 도어락 택배 QR이 통과하면 공동현관 모터 문(로비폰)에 열어 달라고 한다."""
+
+    def test_unlock_asks_lobby_to_open_door(self):
+        courier = Ed25519PrivateKey.generate()
+        home = Home(RemoteDevices(), {"CJ": courier.public_key()}, db_path=":memory:", apt_url="http://127.0.0.1:9")
+        token = make_parcel_token(courier, "CJ", config.DONG, config.HO, "991")
+        with mock.patch("home.main.requests.post") as post, mock.patch.object(config, "SHARED_LOBBY_DOOR", True):
+            self.assertTrue(home.scan(token)["ok"])
+            for _ in range(50):
+                if post.called:
+                    break
+                time.sleep(0.02)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], config.LOBBY_DOOR_URL)
+
+    def test_lobby_door_api_only_local_and_calls_opener(self):
+        from lobby import web as lobby_web
+        from lobby.ui_state import UIState
+        opened = threading.Event()
+        client = lobby_web.create_app(UIState("101동")).test_client()
+        with mock.patch.object(lobby_web, "door_opener", lambda s: opened.set()):
+            self.assertEqual(client.post("/api/door/open", environ_base={"REMOTE_ADDR": "10.42.0.5"}).status_code, 403)
+            self.assertEqual(client.post("/api/door/open", json={"seconds": 1},
+                                         environ_base={"REMOTE_ADDR": "127.0.0.1"}).status_code, 200)
+            self.assertTrue(opened.wait(1))

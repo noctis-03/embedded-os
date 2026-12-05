@@ -81,6 +81,8 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 | ESP32 전원 | — | USB (보조배터리나 Pi USB 포트) |
 
 - **방향 B (2026-12-05)**: 세대 문은 공동현관과 같은 **Pi 모터 문**을 함께 쓴다 (스케치 `USE_SERVO = false`).
+  도어락 택배 QR이 통과하면 세대 모듈이 로비폰 `POST :8000/api/door/open`(Pi 안에서만)으로 모터 문을 3초 연다
+  (`home/config.py` `SHARED_LOBBY_DOOR`). 현관문 상태는 문틀의 **홀 센서 + 문짝 자석**(GPIO25)으로 읽는다.
   중문은 없고, **초음파 거리 기준선**으로 "거실 쪽 진입"을 본다 (`USE_INNER_REED = false`). 실제 제품의 mmWave 레이더 자리.
   - 초음파는 거실 쪽 벽에서 현관문을 바라보게 둔다. 구역 기준은 `home/config.py`:
     `ULTRASONIC_LINE_CM`(이보다 가까우면 선 넘음 → 위반), `ULTRASONIC_EMPTY_CM`(이보다 멀면 비어 있음, 센서~현관문 거리보다 조금 짧게).

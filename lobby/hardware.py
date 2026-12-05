@@ -242,6 +242,16 @@ class Hardware:
         self.green.off()
         self.idle()
 
+    def open_door(self, seconds: float) -> None:
+        """문만 연다 (신호등·소리 없이). 방향 B에서 세대 도어락이 같은 문을 쓸 때."""
+        if self.door_servo is None:
+            print(f"[문] (세대 도어락) 열림 {seconds}초 — 문 부품 없음")
+            return
+        print(f"[문] 세대 도어락으로 열림 ({seconds}초)")
+        self.door_servo.on()
+        time.sleep(seconds)
+        self.door_servo.off()
+
     def reject(self) -> None:
         if self.mock:
             print("[경고] 거부음")

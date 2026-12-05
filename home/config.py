@@ -32,6 +32,10 @@ ULTRASONIC_LINE_CM = 10          # 이보다 가까우면 거실 쪽 (기준선)
 ULTRASONIC_EMPTY_CM = 25         # 이보다 멀거나 반사가 없으면 비어 있음 (센서~현관문 거리보다 조금 짧게)
 ULTRASONIC_STEADY = 2            # 같은 구역이 이만큼 연달아 나와야 바꾼다 (0.2초 간격 → 0.4초, 튀는 값 무시)
 
+# ---- 방향 B: 세대 문 = 공동현관 모터 문 (같은 Pi의 로비폰이 돌린다) ----
+SHARED_LOBBY_DOOR = True         # 도어락 택배 QR이 통과하면 공동현관 모터 문도 연다
+LOBBY_DOOR_URL = "http://127.0.0.1:8000/api/door/open"
+
 # ---- 세대 부품을 누가 맡나 ----
 # "esp32": 세대 도어락 ESP32가 Wi-Fi로 리드 스위치·초음파·부저(·서보)를 맡는다 (esp32/doorlock/). 기본.
 # "gpio" : Pi GPIO에 직접 (python3 -m home.main --gpio 일 때만). 아래 핀 설정을 쓴다.

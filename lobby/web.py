@@ -17,6 +17,10 @@ from lobby.server_client import AptClient
 from lobby.ui_state import UIState
 
 
+# 세대 모듈이 같은 모터 문을 열 때 부른다 (방향 B). lobby.main이 하드웨어를 만든 뒤 채운다.
+door_opener = None
+
+
 def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=None, inbox=None) -> Flask:
     """scan_queue가 있으면 /api/scan 으로 QR 문자열을 받는다 (카메라 대신 테스트 패널에서).
     inbox가 있으면 /api/frame 으로 다른 기기(발표자 iPad)의 카메라 프레임을 받는다."""
@@ -128,6 +132,18 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         paused = bool(body.get("paused", not state.data.get("presence_paused")))
         state.update(presence_paused=paused)
         return jsonify(paused=paused)
+
+    @app.post("/api/door/open")
+    def open_shared_door():
+        """방향 B: 세대 도어락에서 택배 QR이 통과하면 세대 모듈이 이 공동현관 모터 문을 연다. Pi 안에서만."""
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify(ok=False), 403
+        if door_opener is None:
+            return jsonify(ok=False, reason="이 로비폰에는 문이 없어요"), 409
+        seconds = float((request.get_json(silent=True) or {}).get("seconds", 3))
+        import threading
+        threading.Thread(target=door_opener, args=(seconds,), daemon=True).start()
+        return jsonify(ok=True)
 
     @app.post("/api/stop")
     def stop():

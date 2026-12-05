@@ -328,6 +328,9 @@ def main() -> None:
 
     stop, wake = threading.Event(), threading.Event()
     hardware = Hardware(config)
+    if hardware.door_servo is not None or hardware.mock:
+        from lobby import web as lobby_web
+        lobby_web.door_opener = hardware.open_door  # 방향 B: 세대 도어락도 이 문을 연다
     from common.demo_stop import stop_demo
     hardware.on_stop_hold(stop_demo)
     lobby = Lobby(store, client, trusted_keys, hardware, wake, ui)

@@ -30,6 +30,14 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 log = logging.getLogger("home")
 
 
+def open_lobby_door() -> None:
+    """방향 B: 세대 문 = 공동현관 모터 문. 로비폰에 열어 달라고 한다 (실패해도 판정은 계속)."""
+    try:
+        requests.post(config.LOBBY_DOOR_URL, json={"seconds": config.RELAY_OPEN_SECONDS}, timeout=1.5)
+    except requests.RequestException as error:
+        log.warning("공동현관 모터 문을 열지 못했어요: %s", error)
+
+
 class Home:
     def __init__(self, devices, trusted_keys: dict, db_path=config.DB_PATH, apt_url=config.APT_URL):
         self.devices = devices
@@ -117,6 +125,8 @@ class Home:
         self.db.commit()
         self.unit = unit                               # 이번 배송이 끝날 때까지 이 세대의 현관
         self.devices.open_lock()
+        if config.SHARED_LOBBY_DOOR:
+            threading.Thread(target=open_lobby_door, daemon=True).start()
         self._record(self.judge.unlock(Delivery(company=info["company"], invoice=info["invoice"]), snap, time.monotonic()))
         return {**info, "ok": True, "reason": f"{unit[1]}호 택배 · 처음 사용 · 중문 닫힘", "online": server is not None}
 
