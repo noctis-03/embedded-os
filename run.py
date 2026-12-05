@@ -83,7 +83,8 @@ def open_kiosk(url: str) -> None:
     for exe in ("chromium", "chromium-browser"):
         if shutil.which(exe):
             # 시연 준비 화면이 Pi 자신의 https(자체 인증서)라서 인증서 경고를 건너뛴다 (Pi 모니터 전용)
-            subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars",
+            # --password-store=basic: 자동 로그인일 때 뜨는 '키링 잠금 해제' 비밀번호 창을 막는다
+            subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars", "--password-store=basic",
                               "--incognito", "--ignore-certificate-errors", "--test-type", url],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
