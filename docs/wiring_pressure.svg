@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" font-family="'Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <title>세대 현관 무게 매트 (박막 압력 센서) → ESP32 GPIO34 연결</title>
+  <rect width="1000" height="580" fill="#FFFFFF"/>
+  <text x="30" y="40" font-size="22" font-weight="700" fill="#111827">ESP32 무게 매트 (박막 압력 센서) 연결</text>
+  <text x="30" y="64" font-size="14" fill="#4B5563">센서 모양에 맞는 쪽 하나만 하면 된다. 신호는 둘 다 GPIO34 (왼쪽 줄 위에서 5번째: 3V3 · EN · VP · VN · 34)</text>
+
+  <!-- ===== A: 선 2개짜리 ===== -->
+  <text x="30" y="104" font-size="17" font-weight="700" fill="#111827">A. 선 2개짜리 (필름에 선만 나옴) → 10kΩ 필요</text>
+  <rect x="30" y="130" width="120" height="270" rx="10" fill="#1F2937"/>
+  <text x="80" y="270" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">ESP32</text>
+  <g font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="end">
+    <text x="142" y="165">3V3</text><text x="142" y="275">34</text><text x="142" y="385">GND</text>
+  </g>
+  <g fill="#F59E0B"><circle cx="150" cy="160" r="6"/><circle cx="150" cy="270" r="6"/><circle cx="150" cy="380" r="6"/></g>
+
+  <!-- 3V3 → 센서 한쪽 -->
+  <path d="M150 160 H330" fill="none" stroke="#DC2626" stroke-width="4"/>
+  <!-- 34 → 센서 다른 쪽 -->
+  <path d="M150 270 H330" fill="none" stroke="#16A34A" stroke-width="4"/>
+  <!-- 34 갈림 → 10kΩ → GND -->
+  <circle cx="240" cy="270" r="6" fill="#16A34A"/>
+  <path d="M240 270 V290" fill="none" stroke="#16A34A" stroke-width="4"/>
+  <path d="M240 290 l-12 8 l24 14 l-24 14 l24 14 l-24 14 l24 14 l-12 8" fill="none" stroke="#111827" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M240 376 V380 H150" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round"/>
+  <text x="262" y="325" font-size="15" font-weight="700" fill="#111827">10kΩ</text>
+  <text x="262" y="345" font-size="12" fill="#6B7280">갈·검·주황 띠</text>
+
+  <!-- 센서 그림: 꼬리(선 2개) + 둥근 감지면 -->
+  <rect x="330" y="150" width="70" height="20" rx="4" fill="#C9A227"/>
+  <rect x="330" y="260" width="70" height="20" rx="4" fill="#C9A227"/>
+  <path d="M400 160 H430 V205 M400 270 H430 V225" fill="none" stroke="#C9A227" stroke-width="6"/>
+  <circle cx="470" cy="215" r="48" fill="#1F2937"/>
+  <circle cx="470" cy="215" r="34" fill="none" stroke="#4B5563" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="470" y="210" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">누르는</text>
+  <text x="470" y="228" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">면</text>
+  <text x="365" y="210" font-size="12" fill="#6B7280" text-anchor="middle">방향 없음</text>
+  <text x="470" y="292" font-size="13" fill="#374151" text-anchor="middle">박막 압력 센서</text>
+
+  <!-- ===== B: 모듈 ===== -->
+  <line x1="545" y1="90" x2="545" y2="420" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="570" y="104" font-size="17" font-weight="700" fill="#111827">B. 기판이 붙은 모듈 (핀 V · G · AO)</text>
+  <rect x="570" y="130" width="120" height="270" rx="10" fill="#1F2937"/>
+  <text x="620" y="270" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">ESP32</text>
+  <g font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="end">
+    <text x="682" y="165">3V3</text><text x="682" y="275">34</text><text x="682" y="385">GND</text>
+  </g>
+  <g fill="#F59E0B"><circle cx="690" cy="160" r="6"/><circle cx="690" cy="270" r="6"/><circle cx="690" cy="380" r="6"/></g>
+  <path d="M690 160 H830" fill="none" stroke="#DC2626" stroke-width="4"/>
+  <path d="M690 270 H830" fill="none" stroke="#16A34A" stroke-width="4"/>
+  <path d="M690 380 H830" fill="none" stroke="#111827" stroke-width="4"/>
+  <rect x="830" y="130" width="140" height="270" rx="10" fill="#1D4ED8"/>
+  <g font-size="15" font-weight="700" fill="#FFFFFF">
+    <text x="846" y="165">V (VCC)</text><text x="846" y="275">AO (S)</text><text x="846" y="385">G (GND)</text>
+  </g>
+  <g fill="#F59E0B"><circle cx="830" cy="160" r="6"/><circle cx="830" cy="270" r="6"/><circle cx="830" cy="380" r="6"/></g>
+  <text x="900" y="222" font-size="13" fill="#DBEAFE" text-anchor="middle">압력 센서 모듈</text>
+  <text x="900" y="318" font-size="13" font-weight="700" fill="#FDE68A" text-anchor="middle">DO 말고 AO</text>
+  <text x="760" y="300" font-size="12" fill="#6B7280" text-anchor="middle">저항 필요 없음</text>
+
+  <!-- ===== 확인 ===== -->
+  <g font-size="14" fill="#111827">
+    <text x="30" y="458" font-weight="700">확인 (시리얼 모니터의 '압력' 값, 0~4095)</text>
+    <text x="30" y="484">· 아무것도 안 올림 → 0 근처 · 손가락으로 누름 → 숫자가 커짐 (세게 누를수록 4095 쪽)</text>
+    <text x="30" y="508">· 늘 4095: A면 10kΩ의 다른 쪽이 GND인지, 3V3 선과 34 선이 브레드보드 같은 줄이 아닌지. B면 AO인지 (DO면 켜짐/꺼짐만)</text>
+    <text x="30" y="532">· 늘 0: 3V3 선이 빠졌거나, 센서 꼬리가 브레드보드에 덜 꽂힘 (필름 꼬리는 얇아서 잘 빠진다)</text>
+    <text x="30" y="556" fill="#4B5563">3V3·GND는 홀 센서·초음파·부저와 브레드보드 +/− 줄에서 나눠 쓴다.  색: 빨강 3V3 · 초록 신호(34) · 검정 GND</text>
+  </g>
+</svg>
