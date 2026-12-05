@@ -62,27 +62,58 @@ class PresenceHold:
         return self.last_seen is not None and now - self.last_seen < self.hold
 
 
-def stop_button_active_high(pin: int) -> bool:
-    """3핀 버튼 모듈: 안 누른 상태의 S를 읽는다. 평소 HIGH면 누를 때 LOW (반대도 마찬가지).
-    켤 때 버튼을 누르고 있지 않다고 가정한다."""
-    from gpiozero import DigitalInputDevice
-    probe = DigitalInputDevice(pin, pull_up=None, active_state=True)
-    try:
-        idle_high = bool(probe.value)
-    finally:
-        probe.close()
-    return not idle_high
+class StopButton:
+    """시연 끄기 버튼. 핀을 **한 번만** 열고(다시 열면 Pi가 '사용 중'이라 할 때가 있다) 0.05초마다 읽는다.
+    3핀 모듈은 켤 때 읽은 값을 '안 누름'으로 삼는다 → 누를 때 HIGH든 LOW든 상관없다 (켤 때 누르고 있지 말 것)."""
+
+    def __init__(self, pin: int, module: bool, hold_time: float = 3):
+        from gpiozero import DigitalInputDevice
+        if module:
+            self._dev = DigitalInputDevice(pin, pull_up=None, active_state=True)
+            self._idle = self._dev.value
+            self.kind = f"3핀 모듈, 누르면 {'LOW' if self._idle else 'HIGH'}"
+        else:
+            self._dev = DigitalInputDevice(pin, pull_up=True)   # 누르면 GND → 1
+            self._idle = 0
+            self.kind = "2핀, 누르면 GND"
+        self.hold_time = hold_time
+        self.when_held = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._watch, daemon=True)
+        self._thread.start()
+
+    @property
+    def is_pressed(self) -> bool:
+        return self._dev.value != self._idle
+
+    def _watch(self) -> None:
+        since = None
+        fired = False
+        while not self._stop.wait(0.05):
+            try:
+                pressed = self.is_pressed
+            except Exception:
+                return                                   # 닫힘
+            now = time.monotonic()
+            if not pressed:
+                since, fired = None, False
+                continue
+            since = since or now
+            if not fired and now - since >= self.hold_time and self.when_held:
+                fired = True                             # 한 번 누름에 한 번만
+                self.when_held()
+
+    def close(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=1)
+        self._dev.close()
 
 
 def make_stop_button(cfg):
     """(버튼, 설명) 를 돌려준다."""
-    from gpiozero import Button
-    pin, hold = cfg.PIN_STOP_BUTTON, getattr(cfg, "STOP_HOLD_SECONDS", 3)
-    if getattr(cfg, "STOP_BUTTON_MODULE", False):
-        high = stop_button_active_high(pin)
-        return (Button(pin, pull_up=None, active_state=high, hold_time=hold),
-                f"3핀 모듈, 누르면 {'HIGH' if high else 'LOW'}")
-    return Button(pin, pull_up=True, hold_time=hold), "2핀, 누르면 GND"
+    button = StopButton(cfg.PIN_STOP_BUTTON, getattr(cfg, "STOP_BUTTON_MODULE", False),
+                        getattr(cfg, "STOP_HOLD_SECONDS", 3))
+    return button, button.kind
 
 
 def door_kind(cfg) -> str:
