@@ -98,12 +98,20 @@ def start_hotspot(ssid: str, password: str) -> str | None:
         print("nmcli가 없어서 핫스팟을 켤 수 없어요 (Pi에서만 됩니다)")
         return None
     print(f"핫스팟 켜는 중… (와이파이로 연결한 SSH·Connect는 끊겨요)")
-    result = subprocess.run(["sudo", "nmcli", "device", "wifi", "hotspot", "ifname", "wlan0",
-                             "con-name", "Hotspot", "ssid", ssid, "password", password],
-                            capture_output=True, text=True)
+    cmd = ["nmcli", "device", "wifi", "hotspot", "ifname", "wlan0",
+           "con-name", "Hotspot", "ssid", ssid, "password", password]
+    # 바탕화면 사용자는 보통 sudo 없이 된다. 안 되면 비밀번호를 묻지 않는 sudo(-n)로 (메뉴에는 칠 곳이 없어서)
+    for attempt in (cmd, ["sudo", "-n"] + cmd):
+        result = subprocess.run(attempt, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if result.returncode == 0:
+            break
     if result.returncode != 0:
-        print("핫스팟을 켜지 못했어요:", (result.stderr or result.stdout).strip())
-        print("  → sudo raspi-config 에서 WLAN Country를 KR로 설정했는지 확인하세요")
+        error = (result.stderr or result.stdout).strip()
+        print("핫스팟을 켜지 못했어요:", error)
+        if "password" in error or "authoriz" in error.lower() or "권한" in error:
+            print("  → 한 번만 터미널에서: bash tools/make_desktop_shortcut.sh (비밀번호 없이 핫스팟을 켜게 설정)")
+        else:
+            print("  → sudo raspi-config 에서 WLAN Country를 KR로 설정했는지 확인하세요")
         return None
     for _ in range(20):                            # 주소가 붙을 때까지 잠깐 기다린다
         if HOTSPOT_IP in local_ips():
@@ -215,7 +223,7 @@ def main() -> None:
         if pi_ip:
             print("-" * 60)
             print(f"  와이파이  {args.ssid}   비밀번호  {args.wifi_password}")
-            print("  핫스팟 끄기: sudo nmcli connection down Hotspot")
+            print("  핫스팟 끄기: nmcli connection down Hotspot  (안 되면 앞에 sudo)")
             print("=" * 60)
             print("\n[1] 폰 카메라로 찍으면 와이파이 연결")
             print_qr(f"WIFI:T:WPA;S:{args.ssid};P:{args.wifi_password};;")

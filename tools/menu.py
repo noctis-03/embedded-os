@@ -23,7 +23,7 @@ SECTIONS = [
         ("▶ 시연 시작\n(핫스팟)", [PY, "run.py", "--camera", "--kiosk", "--hotspot"], DEMO),
         ("▶ 시연 시작\n(지금 와이파이)", [PY, "run.py", "--camera", "--kiosk"], DEMO),
         ("■ 시연 끄기", "stop", None),
-        ("핫스팟 끄기", ["sudo", "nmcli", "connection", "down", "Hotspot"], None),
+        ("핫스팟 끄기", ["bash", "-c", "nmcli connection down Hotspot || sudo -n nmcli connection down Hotspot"], None),
     ]),
     ("부품 (시연을 끈 뒤)", [
         ("신호등", [PY, "-m", "lobby.quick_test", "lights"], None),
@@ -41,8 +41,8 @@ SECTIONS = [
         ("최신으로\n받기", ["git", "pull", "--ff-only"], None),
     ]),
     ("Pi", [
-        ("다시 시작", ["sudo", "reboot"], "Pi를 다시 시작할까요?"),
-        ("전원 끄기", ["sudo", "poweroff"], "Pi를 끌까요? 다시 켜려면 전원선을 뽑았다 꽂아야 해요."),
+        ("다시 시작", ["bash", "-c", "systemctl reboot || sudo -n reboot"], "Pi를 다시 시작할까요?"),
+        ("전원 끄기", ["bash", "-c", "systemctl poweroff || sudo -n poweroff"], "Pi를 끌까요? 다시 켜려면 전원선을 뽑았다 꽂아야 해요."),
     ]),
 ]
 

@@ -25,6 +25,19 @@ DESKTOP
 make deadlock-menu "데드락 메뉴" "python3 tools/menu.py" applications-utilities false
 make deadlock-demo "시연 시작" "python3 run.py --camera --kiosk --hotspot" media-playback-start
 
+# 메뉴에는 비밀번호를 칠 곳이 없다 → 핫스팟(nmcli)·재시작·끄기만 비밀번호 없이 sudo 되게 (지금 한 번 비밀번호를 묻는다)
+RULE="/etc/sudoers.d/deadlock-demo"
+if [ ! -f "$RULE" ] && command -v nmcli >/dev/null; then
+  TMP="$(mktemp)"
+  echo "$USER ALL=(root) NOPASSWD: $(command -v nmcli), $(command -v reboot), $(command -v poweroff)" > "$TMP"
+  if sudo visudo -cf "$TMP" >/dev/null && sudo install -m 0440 "$TMP" "$RULE"; then
+    echo "설정함: 핫스팟·재시작·끄기는 비밀번호 없이 ($RULE)"
+  else
+    echo "비밀번호 없는 sudo 설정을 못 했어요. 핫스팟은 터미널에서 켜 주세요."
+  fi
+  rm -f "$TMP"
+fi
+
 # 두 번 눌렀을 때 '실행할까요?' 창을 묻지 않게 (파일 관리자 설정)
 CONF="$HOME/.config/libfm/libfm.conf"
 if [ -f "$CONF" ]; then
