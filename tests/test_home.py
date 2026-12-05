@@ -230,6 +230,7 @@ class Esp32IoTest(unittest.TestCase):
         self.assertEqual(send(empty + 5, 2)["zone"], "none")
 
     def test_pressure_sensor_becomes_weight(self):
+        self.enterContext(mock.patch.object(config, "PRESSURE_INVERT", False))
         self.web.post("/api/io", json={"pressure_raw": config.PRESSURE_ZERO_RAW - 20})
         state = self.home.state()
         self.assertEqual(state["sensors"]["weight_g"], 0)
@@ -237,6 +238,13 @@ class Esp32IoTest(unittest.TestCase):
         raw = config.PRESSURE_ZERO_RAW + (config.PLACED_MIN_GRAMS + 50) / config.PRESSURE_G_PER_RAW
         self.web.post("/api/io", json={"pressure_raw": raw})
         self.assertGreaterEqual(self.home.state()["sensors"]["weight_g"], config.PLACED_MIN_GRAMS)
+
+    def test_inverted_pressure_module(self):
+        with mock.patch.object(config, "PRESSURE_INVERT", True):
+            self.web.post("/api/io", json={"pressure_raw": 4095})                  # 빈 매트
+            self.assertEqual(self.home.state()["sensors"]["weight_g"], 0)
+            self.web.post("/api/io", json={"pressure_raw": 1500})                  # 눌림
+            self.assertGreaterEqual(self.home.state()["sensors"]["weight_g"], config.PLACED_MIN_GRAMS)
 
     def test_io_refused_when_not_esp32_mode(self):
         web = create_app(Home(VirtualDevices(), {}, db_path=":memory:", apt_url="http://127.0.0.1:9")).test_client()

@@ -65,6 +65,8 @@ class VirtualDevices:
 
 def pressure_to_grams(raw: float) -> float:
     """박막 압력 센서 값 → 대략 g (저울 아님. '놓였나'를 보는 용도)."""
+    if config.PRESSURE_INVERT:
+        raw = 4095 - raw
     return max(0.0, raw - config.PRESSURE_ZERO_RAW) * config.PRESSURE_G_PER_RAW
 
 

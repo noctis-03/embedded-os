@@ -91,7 +91,7 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
   - 와이파이 없이 배선부터 할 때는 스케치의 `SENSOR_TEST_ONLY = true` (기본): 0.5초마다 `[시험] 현관문 … · 거리 …cm`,
     켤 때 부저 0.2초. 배선이 끝나면 `false`로 바꿔 다시 업로드하고 Pi에 연결한다.
   - 무게 매트 배선 그림: [`wiring_pressure.svg`](wiring_pressure.svg). 저울이 아니라 '놓였나'를 본다. 시리얼 모니터의 `압력` 값(0~4095)을 보고 `home/config.py`의
-    `PRESSURE_ZERO_RAW`(빈 매트 값보다 조금 크게), `PRESSURE_G_PER_RAW`(상자를 올렸을 때 200g 넘게)를 맞춘다.
+    `PRESSURE_INVERT`(누를수록 값이 작아지는 모듈이면 True, 지금 모듈), `PRESSURE_ZERO_RAW`(빈 매트 값보다 조금 크게), `PRESSURE_G_PER_RAW`(상자를 올렸을 때 200g 넘게)를 맞춘다.
     GPIO34는 와이파이와 함께 쓸 수 있는 아날로그 핀(32~39) 중 하나다.
   - SR01은 3.3V 전원이면 Echo도 3.3V라 ESP32에 바로 꽂는다. 3.3V에서 거리가 안 나오면(-1만) 5V 전원 + Echo에 저항 분압(1kΩ/2kΩ).
 - 핀을 바꾸면 스케치 위쪽 `PIN_...`만 고친다. GPIO 0·2·5·12·15(부팅 핀)와 34~39(입력 전용)는 출력에 쓰지 않는다.
