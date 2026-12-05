@@ -79,16 +79,17 @@ def keep_screen_on() -> list[str]:
     return done
 
 
-def open_kiosk(url: str) -> None:
+def open_kiosk(url: str):
+    """전체 화면 브라우저를 연다. 끌 때 닫을 수 있게 프로세스를 돌려준다."""
     for exe in ("chromium", "chromium-browser"):
         if shutil.which(exe):
             # 시연 준비 화면이 Pi 자신의 https(자체 인증서)라서 인증서 경고를 건너뛴다 (Pi 모니터 전용)
             # --password-store=basic: 자동 로그인일 때 뜨는 '키링 잠금 해제' 비밀번호 창을 막는다
-            subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars", "--password-store=basic",
+            return subprocess.Popen([exe, "--kiosk", "--noerrdialogs", "--disable-infobars", "--password-store=basic",
                               "--incognito", "--ignore-certificate-errors", "--test-type", url],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return
     open_browser(url)
+    return None
 
 
 def start_hotspot(ssid: str, password: str) -> str | None:
@@ -166,6 +167,7 @@ def main() -> None:
     ensure_cert()                                  # 핫스팟 주소까지 들어간 인증서
 
     procs = []
+    kiosk_procs = []          # 전체 화면 브라우저 (끌 때 같이 닫는다)
     try:
         env = dict(os.environ)
         if pi_ip:                                  # 발표자 화면의 참여 안내에 와이파이 정보 표시
@@ -236,7 +238,9 @@ def main() -> None:
             off = keep_screen_on()
             print("Pi 화면 꺼짐 끔: " + ", ".join(off) if off else
                   "Pi 화면 꺼짐을 끄지 못했어요 → sudo raspi-config → Display Options → Screen Blanking → No")
-            open_kiosk("https://localhost:5000/setup")   # 발표자 지정 후 로비폰 화면으로 바뀐다
+            kiosk = open_kiosk("https://localhost:5000/setup")   # 발표자 지정 후 로비폰 화면으로 바뀐다
+            if kiosk:
+                kiosk_procs.append(kiosk)
         elif not args.no_browser:
             open_browser("https://localhost:5000/setup")     # 처음에는 시연 준비 화면
 
@@ -246,7 +250,7 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\n끄는 중…")
     finally:
-        for p in procs:
+        for p in kiosk_procs + procs:
             if p.poll() is None:
                 p.terminate()
         for p in procs:

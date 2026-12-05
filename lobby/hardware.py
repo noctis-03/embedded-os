@@ -76,6 +76,7 @@ class Hardware:
         self.pir = None
         self.door_servo = None
         self.oled = None
+        self.stop_button = None
         self.idle_text = (f"{getattr(cfg, 'LOBBY_DONG', '')}동 공동현관", "QR을 비춰 주세요")
         if not self.mock:
             try:
@@ -120,7 +121,28 @@ class Hardware:
                 print(f"[하드웨어] OLED I²C 0x{cfg.OLED_I2C_ADDRESS:02X}")
             except Exception as error:
                 print(f"[하드웨어] OLED를 쓸 수 없어요 (I²C 켜기·배선 확인): {error}")
+        if not self.mock and getattr(cfg, "USE_STOP_BUTTON", False):
+            try:
+                from gpiozero import Button
+                high = getattr(cfg, "STOP_BUTTON_ACTIVE_HIGH", False)
+                self.stop_button = Button(cfg.PIN_STOP_BUTTON, pull_up=None if high else True,
+                                          active_state=True if high else None,
+                                          hold_time=getattr(cfg, "STOP_HOLD_SECONDS", 3))
+                print(f"[하드웨어] 시연 끄기 버튼 GPIO{cfg.PIN_STOP_BUTTON} ({self.stop_button.hold_time:g}초 길게)")
+            except Exception as error:
+                print(f"[하드웨어] 시연 끄기 버튼을 쓸 수 없어요: {error}")
         self.idle()
+
+    def on_stop_hold(self, callback) -> None:
+        """버튼을 hold_time초 누르고 있으면 callback. 짧게 누르면 아무 일도 없다 (실수 방지)."""
+        if self.stop_button is None:
+            return
+
+        def held():
+            self._oled("시연을 끕니다", "잠시 기다려 주세요")
+            print("[시연] 실물 버튼으로 시연 끄기")
+            callback()
+        self.stop_button.when_held = held
 
     def _oled(self, title: str, body: str = "") -> None:
         if self.oled is None:

@@ -129,6 +129,17 @@ def create_app(state: UIState, scan_queue: "queue.Queue | None" = None, db_path=
         state.update(presence_paused=paused)
         return jsonify(paused=paused)
 
+    @app.post("/api/stop")
+    def stop():
+        """로비폰 화면 구석을 3초 누르고 '시연 끄기'를 고르면. Pi 자신의 화면에서만 (관객 폰은 못 끈다)."""
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify(ok=False, reason="Pi 화면에서만 끌 수 있어요"), 403
+        import threading
+        from common.demo_stop import stop_demo
+        print("[시연] 로비폰 화면에서 시연 끄기")
+        threading.Timer(0.5, stop_demo).start()      # 응답을 먼저 보내고 끈다
+        return jsonify(ok=True)
+
     @app.post("/api/reset")
     def reset():
         """시연용 전체 초기화: 이 로비폰의 기록(사용한 QR·오프라인 대기·출입 기록)을 지운다."""

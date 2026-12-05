@@ -328,6 +328,8 @@ def main() -> None:
 
     stop, wake = threading.Event(), threading.Event()
     hardware = Hardware(config)
+    from common.demo_stop import stop_demo
+    hardware.on_stop_hold(stop_demo)
     lobby = Lobby(store, client, trusted_keys, hardware, wake, ui)
     if ui and hardware.pir is not None:
         threading.Thread(target=presence_loop, args=(ui, hardware), daemon=True).start()

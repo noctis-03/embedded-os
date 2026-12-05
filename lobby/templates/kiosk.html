@@ -147,6 +147,24 @@
   #near .bubble3d.ok { color: #166534; border: 2px solid #15803D; }
   #near .bubble3d.no { color: #B42318; border: 2px solid #B42318; }
   #near .bubble3d.warn { color: #8A5100; border: 2px solid #F5C77E; }
+  /* 시연 끄기: Pi 화면 왼쪽 위 구석을 3초 누르기 (관객에게는 안 보임) */
+  #stopzone { position: fixed; left: 0; top: 0; width: 90px; height: 90px; z-index: 50; display: none;
+              -webkit-tap-highlight-color: transparent; touch-action: none; }
+  #stopzone.on { display: block; }
+  #stopring { position: fixed; left: 14px; top: 14px; width: 62px; height: 62px; z-index: 51; pointer-events: none;
+              opacity: 0; transition: opacity .15s; }
+  #stopring.on { opacity: 1; }
+  #stopask { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+             background: rgba(5, 8, 15, .78); }
+  #stopask.on { display: flex; }
+  #stopask .box { background: #161C2A; border: 1px solid #34405A; border-radius: 16px; padding: 28px 32px; text-align: center;
+                  color: #FFFFFF; min-width: 340px; }
+  #stopask h2 { margin: 0 0 6px; font-size: 26px; }
+  #stopask p { margin: 0 0 22px; color: #9AA1AC; font-size: 15px; }
+  #stopask .row { display: flex; gap: 12px; justify-content: center; }
+  #stopask button { font: inherit; font-size: 18px; font-weight: 700; min-width: 140px; min-height: 56px; border-radius: 10px;
+                    border: 1px solid #34405A; background: transparent; color: #FFFFFF; cursor: pointer; }
+  #stopask #stopyes { background: #B42318; border-color: #B42318; }
 </style>
 </head>
 <body>
@@ -456,6 +474,59 @@ async function live() {
   } catch (e) {}
 }
 live(); setInterval(live, 2000);
+</script>
+<div id="stopzone" aria-hidden="true"></div>
+<svg id="stopring" viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="27" fill="rgba(0,0,0,.5)" stroke="#34405A" stroke-width="5"/><circle id="stoparc" cx="31" cy="31" r="27" fill="none" stroke="#F87171" stroke-width="5" stroke-linecap="round" transform="rotate(-90 31 31)" stroke-dasharray="169.6" stroke-dashoffset="169.6"/></svg>
+<div id="stopask" role="dialog" aria-modal="true" aria-labelledby="stoptitle">
+  <div class="box">
+    <h2 id="stoptitle">시연을 끌까요?</h2>
+    <p id="stopmsg">서버와 이 화면을 모두 닫고 바탕화면으로 돌아가요</p>
+    <div class="row"><button type="button" id="stopno">취소</button><button type="button" id="stopyes">시연 끄기</button></div>
+  </div>
+</div>
+<script>
+// 시연 끄기 (Pi 모니터에서만): 왼쪽 위 구석을 3초 누르면 확인 창. 관객 폰·iPad·테스트 패널 안에서는 꺼져 있다.
+(() => {
+  const onPi = ["localhost", "127.0.0.1"].includes(location.hostname) && window.top === window;
+  if (!onPi) return;
+  const HOLD = 3000, LEN = 169.6;
+  const zone = document.getElementById("stopzone"), ring = document.getElementById("stopring");
+  const arc = document.getElementById("stoparc"), ask = document.getElementById("stopask");
+  zone.classList.add("on");
+  let start = 0, raf = 0;
+  function reset() {
+    cancelAnimationFrame(raf); start = 0;
+    ring.classList.remove("on"); arc.style.strokeDashoffset = LEN;
+  }
+  function frame(t) {
+    if (!start) return;
+    const p = Math.min(1, (t - start) / HOLD);
+    arc.style.strokeDashoffset = LEN * (1 - p);
+    if (p >= 1) { reset(); ask.classList.add("on"); document.getElementById("stopno").focus(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  zone.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); zone.setPointerCapture(e.pointerId);
+    start = performance.now(); ring.classList.add("on"); raf = requestAnimationFrame(frame);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((t) => zone.addEventListener(t, reset));
+  zone.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.getElementById("stopno").addEventListener("click", () => ask.classList.remove("on"));
+  document.getElementById("stopyes").addEventListener("click", async () => {
+    document.getElementById("stoptitle").textContent = "시연을 끄는 중…";
+    document.getElementById("stopmsg").textContent = "잠시 뒤 이 화면이 닫혀요";
+    ask.querySelector(".row").style.display = "none";
+    try {
+      const res = await fetch("/api/stop", { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).reason || res.status);
+    } catch (e) {
+      document.getElementById("stoptitle").textContent = "끄지 못했어요";
+      document.getElementById("stopmsg").textContent = String(e.message || e) + " · 데드락 메뉴의 '시연 끄기'를 써 주세요";
+      ask.querySelector(".row").style.display = "";
+    }
+  });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") ask.classList.remove("on"); });
+})();
 </script>
 </body>
 </html>

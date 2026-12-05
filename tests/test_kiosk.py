@@ -291,3 +291,59 @@ class OledRenderTest(unittest.TestCase):
         hw = Hardware(Cfg)
         self.assertIsNone(hw.oled)
         hw.show("출입 허용")
+
+
+class DemoStopTest(unittest.TestCase):
+    """시연 끄기: 로비폰 화면 구석(A)은 Pi 자신만, 실물 버튼(D)은 길게 눌러야."""
+
+    def test_stop_api_only_from_pi_itself(self):
+        from lobby.ui_state import UIState
+        from lobby.web import create_app
+        web = create_app(UIState("101동")).test_client()
+        with mock.patch("common.demo_stop.stop_demo") as stop, mock.patch("threading.Timer") as timer:
+            res = web.post("/api/stop", environ_base={"REMOTE_ADDR": "10.42.0.23"})
+            self.assertEqual(res.status_code, 403)
+            timer.assert_not_called()
+            res = web.post("/api/stop", environ_base={"REMOTE_ADDR": "127.0.0.1"})
+            self.assertEqual(res.status_code, 200)
+            timer.assert_called_once()
+            stop.assert_not_called()                  # 응답을 먼저 보내고 Timer가 끈다
+
+    def test_parent_detection(self):
+        import os
+        from common.demo_stop import parent_is_run_py
+        self.assertFalse(parent_is_run_py(os.getpid()))
+        self.assertFalse(parent_is_run_py(999999999))
+
+    def test_button_hold_calls_stop(self):
+        try:
+            from gpiozero import Device
+            from gpiozero.pins.mock import MockFactory
+        except ImportError:
+            self.skipTest("gpiozero 없음")
+        Device.pin_factory = MockFactory()
+        try:
+            from lobby.hardware import Hardware
+
+            class Cfg:
+                USE_GPIO = True
+                USE_RELAY = False
+                PIN_LED_GREEN, PIN_LED_YELLOW, PIN_LED_RED, PIN_BUZZER = 22, 23, 24, 5
+                DOOR_KIND = "none"
+                USE_STOP_BUTTON = True
+                PIN_STOP_BUTTON = 16
+                STOP_HOLD_SECONDS = 0.2
+                LOBBY_DONG = "101"
+            hw = Hardware(Cfg)
+            called = threading.Event()
+            hw.on_stop_hold(called.set)
+            pin = Device.pin_factory.pin(16)
+            pin.drive_low()                            # 누름 (풀업 → GND)
+            pin.drive_high()                           # 짧게 떼면 아무 일 없음
+            self.assertFalse(called.wait(0.4))
+            pin.drive_low()
+            self.assertTrue(called.wait(1.0))          # 길게 누르면 끈다
+            pin.drive_high()
+        finally:
+            Device.pin_factory.reset()
+            Device.pin_factory = None
