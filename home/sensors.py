@@ -63,6 +63,20 @@ class VirtualDevices:
         pass
 
 
+def ultrasonic_zone(cm: float) -> str:
+    if cm < 0 or cm >= config.ULTRASONIC_EMPTY_CM:
+        return "none"
+    return "living" if cm < config.ULTRASONIC_LINE_CM else "entry"
+
+
+def ultrasonic_to_room_cm(cm: float) -> float:
+    """모형 거리 → 실제 집 크기로 환산 (화면의 3D 현관은 레이더 기준선 180cm, 현관 끝 400cm로 그린다)."""
+    line, empty = config.ULTRASONIC_LINE_CM, config.ULTRASONIC_EMPTY_CM
+    if cm < line:
+        return max(0.0, cm) / line * config.RADAR_ENTRY_MIN_CM
+    return config.RADAR_ENTRY_MIN_CM + (cm - line) / (empty - line) * (400 - config.RADAR_ENTRY_MIN_CM)
+
+
 class RemoteDevices(VirtualDevices):
     """ESP32 세대 도어락. 최근 ESP32_TIMEOUT_SECONDS 안에 연락이 있으면 실제 부품으로 본다."""
     REMOTE_PARTS = ("door", "inner", "relay", "buzzer")    # ESP32가 맡는 부품 (relay = 화면의 '도어락')
@@ -70,19 +84,38 @@ class RemoteDevices(VirtualDevices):
     def __init__(self):
         super().__init__()
         self.last_seen = None
+        self.distance_cm = None                  # 초음파가 마지막으로 잰 거리 (모형 cm)
+        self._zone_seen, self._zone_runs = None, 0
 
     @property
     def real(self) -> bool:
         return self.last_seen is not None and time.monotonic() - self.last_seen < config.ESP32_TIMEOUT_SECONDS
 
-    def report(self, door_open: bool, inner_open: bool) -> dict:
-        """ESP32가 보낸 리드 스위치 값. 돌려주는 값으로 ESP32가 서보·부저를 움직인다."""
+    def report(self, door_open: bool, inner_open: bool, distance_cm=None) -> dict:
+        """ESP32가 보낸 리드 스위치 값과 초음파 거리. 돌려주는 값으로 ESP32가 부저(·서보)를 움직인다."""
         with self.lock:
             self.snap.door_open = bool(door_open)
             self.snap.inner_open = bool(inner_open)
+            if distance_cm is not None:
+                self._ultrasonic(float(distance_cm))
         self.last_seen = time.monotonic()
         self.parts.update({part: True for part in self.REMOTE_PARTS})
+        if distance_cm is not None:
+            self.parts["radar"] = True           # 화면의 '레이더' 칸 = 초음파 (레이더 대체)
         return {"locked": self.locked, "buzzer": self.buzzer}
+
+    def _ultrasonic(self, cm: float) -> None:
+        """거리 → 구역. 같은 구역이 ULTRASONIC_STEADY번 연달아 나와야 바꾼다 (한 번 튄 값으로 알람이 울리지 않게)."""
+        zone = ultrasonic_zone(cm)
+        self.distance_cm = cm if cm >= 0 else None
+        if zone == self._zone_seen:
+            self._zone_runs += 1
+        else:
+            self._zone_seen, self._zone_runs = zone, 1
+        if self._zone_runs >= config.ULTRASONIC_STEADY:
+            self.snap.zone = zone
+            self.snap.count = 0 if zone == "none" else 1
+            self.snap.y_cm = None if zone == "none" else ultrasonic_to_room_cm(cm)
 
     def read(self) -> Snapshot:
         if not self.real and self.parts:

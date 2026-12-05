@@ -24,8 +24,16 @@ RELAY_OPEN_SECONDS = 3           # 도어락을 열어 두는 시간 (릴레이�
 RADAR_PORT = "/dev/serial0"      # Pi UART (TX=GPIO14, RX=GPIO15), 115200bps
 RADAR_ENTRY_MIN_CM = 180         # 레이더에서 이보다 멀면 현관, 가까우면 거실
 
+# ---- 초음파 SR01 (모형에서 mmWave 레이더 대체, ESP32가 잰다) ----
+# 거실 쪽 벽에서 현관(현관문)을 바라보게 둔다. 센서에서 잰 거리로 구역을 나눈다.
+#   0 ─── LINE ───────── EMPTY ─── (현관문)
+#   거실 쪽(선 넘음 = 위반) │ 현관(정상) │ 아무도 없음
+ULTRASONIC_LINE_CM = 10          # 이보다 가까우면 거실 쪽 (기준선). 모형에 맞춰 잰다
+ULTRASONIC_EMPTY_CM = 25         # 이보다 멀거나 반사가 없으면 비어 있음 (센서~현관문 거리보다 조금 짧게)
+ULTRASONIC_STEADY = 2            # 같은 구역이 이만큼 연달아 나와야 바꾼다 (0.2초 간격 → 0.4초, 튀는 값 무시)
+
 # ---- 세대 부품을 누가 맡나 ----
-# "esp32": 세대 도어락 ESP32가 Wi-Fi로 리드 스위치·서보·부저를 맡는다 (esp32/doorlock/). 기본.
+# "esp32": 세대 도어락 ESP32가 Wi-Fi로 리드 스위치·초음파·부저(·서보)를 맡는다 (esp32/doorlock/). 기본.
 # "gpio" : Pi GPIO에 직접 (python3 -m home.main --gpio 일 때만). 아래 핀 설정을 쓴다.
 HOME_IO = "esp32"
 ESP32_TIMEOUT_SECONDS = 3        # 이 시간 동안 ESP32 연락이 없으면 끊긴 것으로 본다

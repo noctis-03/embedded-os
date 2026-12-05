@@ -67,7 +67,7 @@
 
 세대 도어락은 **ESP32-WROOM-32E**가 맡는다 (`esp32/doorlock/doorlock.ino`). 보드는 **HG ESP32 DevKit V4**
 (Espressif ESP32-DevKitC V4와 같은 38핀 배치). 쓰는 핀 25·26·27·GND·13이 **왼쪽 줄에 모여 있다**
-(USB를 아래로 두고 칩을 위로 볼 때 왼쪽 줄, 위에서부터 3V3 · EN · VP · VN · 34 · 35 · 32 · 33 · **25 · 26 · 27** · 14 · 12 · **GND · 13** · D2 · D3 · CMD · 5V). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
+(USB를 아래로 두고 칩을 위로 볼 때 왼쪽 줄, 위에서부터 3V3 · EN · VP · VN · 34 · 35 · **32 · 33 · 25 · 26 · 27** · 14 · 12 · **GND · 13** · D2 · D3 · CMD · 5V). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
 ESP32는 0.2초마다 `POST http://<Pi>:8200/api/io`로 리드 스위치 값을 보내고 돌아온 `locked`·`buzzer`대로 서보·부저를 움직인다.
 Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의 `HOME_IO = "esp32"`(기본).
 
@@ -75,10 +75,17 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 |---|---|---|
 | **도어락 서보** | SunFounder Metal Gear Pro Servo | 주황(신호) → **GPIO13** · 빨강 → **외부 5V** · 갈색 → 외부 GND **+ ESP32 GND** |
 | **현관문 리드** | Keyestudio Reed Switch Sensor | VCC → 3V3 · GND → GND · S → **GPIO25** |
-| **중문 리드** | SunFounder Reed Switch Module | VCC → 3V3 · GND → GND · DO → **GPIO26** |
+| **중문 리드** (지금 안 씀) | SunFounder Reed Switch Module | VCC → 3V3 · GND → GND · DO → **GPIO26** (스케치 `USE_INNER_REED`) |
+| **초음파 (현관 구역)** | Keyestudio SR01 | VCC → **3V3** · GND → GND · Trig → **GPIO32** · Echo → **GPIO33** |
 | **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO27** |
 | ESP32 전원 | — | USB (보조배터리나 Pi USB 포트) |
 
+- **방향 B (2026-12-05)**: 세대 문은 공동현관과 같은 **Pi 모터 문**을 함께 쓴다 (스케치 `USE_SERVO = false`).
+  중문은 없고, **초음파 거리 기준선**으로 "거실 쪽 진입"을 본다 (`USE_INNER_REED = false`). 실제 제품의 mmWave 레이더 자리.
+  - 초음파는 거실 쪽 벽에서 현관문을 바라보게 둔다. 구역 기준은 `home/config.py`:
+    `ULTRASONIC_LINE_CM`(이보다 가까우면 선 넘음 → 위반), `ULTRASONIC_EMPTY_CM`(이보다 멀면 비어 있음, 센서~현관문 거리보다 조금 짧게).
+  - 시리얼 모니터에 1초마다 `[센서] 현관문 … · 거리 …cm`가 찍힌다. 손을 넣어 보며 두 값을 정한다.
+  - SR01은 3.3V 전원이면 Echo도 3.3V라 ESP32에 바로 꽂는다. 3.3V에서 거리가 안 나오면(-1만) 5V 전원 + Echo에 저항 분압(1kΩ/2kΩ).
 - 핀을 바꾸면 스케치 위쪽 `PIN_...`만 고친다. GPIO 0·2·5·12·15(부팅 핀)와 34~39(입력 전용)는 출력에 쓰지 않는다.
 - 서보 각도는 스케치의 `SERVO_LOCKED_ANGLE` / `SERVO_OPEN_ANGLE`(0° / 90°)을 모형에 맞춘다.
 - **서보 전원은 따로** (5V 2A 어댑터나 USB 보조배터리). ESP32 3V3·5V 핀에 물리지 않는다.

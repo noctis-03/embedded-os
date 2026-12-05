@@ -1,10 +1,13 @@
 // 세대 도어락 ESP32 (101동 1203호 모형 현관)
 //
-// 하는 일: 리드 스위치 2개(현관문·중문)를 읽어 Pi 세대 모듈로 보내고,
-//          돌아온 상태대로 서보(도어락)와 부저를 움직인다.
+// 하는 일: 현관문 리드 스위치와 초음파 거리(현관 구역, mmWave 레이더 대체)를 읽어 Pi 세대 모듈로 보내고,
+//          돌아온 상태대로 부저(와 서보 도어락, 쓰면)를 움직인다.
+// 지금 모형(방향 B): 문은 공동현관과 같은 Pi 모터 문을 함께 쓴다 → USE_SERVO = false.
+//                    중문 대신 초음파 거리 기준선으로 '거실 쪽 진입'을 본다 → USE_INNER_REED = false.
 // QR 확인·배송 판정은 Pi(home/)가 한다. 이 보드는 센서를 읽고 모터를 움직이기만 한다.
 //
-// 통신: 0.2초마다  POST http://<Pi>:8200/api/io  {"door_open":false,"inner_open":false}
+// 통신: 0.2초마다  POST http://<Pi>:8200/api/io  {"door_open":false,"inner_open":false,"distance_cm":23.4}
+//       (distance_cm: 초음파가 잰 거리, 반사가 없으면 -1)
 //       응답        {"ok":true,"locked":true,"buzzer":false}
 // Pi와 연결이 끊기면 잠금 유지 + 부저 끔 (안전 쪽으로).
 //
@@ -24,11 +27,20 @@ const char* WIFI_PASSWORD = "12345678";    // run.py --hotspot 기본 비밀번�
 const char* PI_HOST       = "10.42.0.1";       // 핫스팟일 때 Pi 주소. 학교 와이파이면 Pi의 IP로 바꾼다
 const int   PI_PORT       = 8200;              // 세대 모듈 포트
 
+// ---------- 쓰는 부품 (안 단 부품은 false: 빈 핀을 읽어 '열림'으로 오해하지 않게) ----------
+const bool USE_DOOR_REED  = true;    // 현관문 리드 스위치
+const bool USE_INNER_REED = false;   // 중문 리드 스위치 (중문이 없으면 false → 늘 '닫힘')
+const bool USE_ULTRASONIC = true;    // 초음파 SR01 (현관 구역 거리)
+const bool USE_SERVO      = false;   // 서보 도어락 (방향 B에서는 Pi 모터 문을 쓰므로 false)
+
 // ---------- 핀 (ESP32 GPIO) ----------
 const int PIN_DOOR_REED  = 25;   // 현관문 리드 스위치 (Keyestudio Reed Switch)
 const int PIN_INNER_REED = 26;   // 중문 리드 스위치 (SunFounder Reed Switch Module)
 const int PIN_SERVO      = 13;   // 도어락 서보 신호선
-const int PIN_BUZZER     = 27;   // 능동 부저 모듈 신호선
+const int PIN_BUZZER     = 27;   // 부저 (S8050 트랜지스터 회로)
+const int PIN_US_TRIG    = 32;   // 초음파 Trig
+const int PIN_US_ECHO    = 33;   // 초음파 Echo (SR01은 3.3V 전원이면 Echo도 3.3V라 바로 연결)
+const unsigned long US_TIMEOUT_US = 25000;     // 이 시간 안에 반사가 없으면 '없음' (약 4m)
 
 // 리드 스위치: 자석이 붙어 문이 닫혔을 때 나오는 값. 화면에서 열림/닫힘이 반대면 HIGH로 바꾼다.
 const int REED_CLOSED_LEVEL = LOW;
@@ -50,6 +62,7 @@ int fails = 0;
 unsigned long lastPoll = 0;
 
 void moveServo(bool locked) {
+  if (!USE_SERVO) return;
   if (servoReady && locked == servoLocked) return;   // 이미 그 자리면 다시 움직이지 않는다
   servoReady = true;
   if (!servoAttached) {
@@ -82,6 +95,18 @@ void connectWifi() {
   }
 }
 
+// 초음파 거리(cm). 반사가 없으면 -1.
+float readDistanceCm() {
+  digitalWrite(PIN_US_TRIG, LOW);
+  delayMicroseconds(3);
+  digitalWrite(PIN_US_TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(PIN_US_TRIG, LOW);
+  unsigned long us = pulseIn(PIN_US_ECHO, HIGH, US_TIMEOUT_US);
+  if (us == 0) return -1;
+  return us * 0.0343 / 2.0;
+}
+
 // 응답 JSON에서 "key":true 인지 본다 (공백 무시). 라이브러리 없이 간단히.
 bool jsonTrue(String body, const char* key) {
   body.replace(" ", "");
@@ -89,8 +114,9 @@ bool jsonTrue(String body, const char* key) {
 }
 
 void poll() {
-  bool doorOpen  = digitalRead(PIN_DOOR_REED)  != REED_CLOSED_LEVEL;
-  bool innerOpen = digitalRead(PIN_INNER_REED) != REED_CLOSED_LEVEL;
+  bool doorOpen  = USE_DOOR_REED  && digitalRead(PIN_DOOR_REED)  != REED_CLOSED_LEVEL;
+  bool innerOpen = USE_INNER_REED && digitalRead(PIN_INNER_REED) != REED_CLOSED_LEVEL;
+  float distance = USE_ULTRASONIC ? readDistanceCm() : -2;   // -2: 초음파 안 씀
 
   HTTPClient http;
   http.setConnectTimeout(500);
@@ -99,8 +125,16 @@ void poll() {
   http.begin(url);
   http.addHeader("Content-Type", "application/json");
   String body = String("{\"door_open\":") + (doorOpen ? "true" : "false") +
-                ",\"inner_open\":" + (innerOpen ? "true" : "false") + "}";
+                ",\"inner_open\":" + (innerOpen ? "true" : "false");
+  if (USE_ULTRASONIC) body += String(",\"distance_cm\":") + String(distance, 1);
+  body += "}";
   int code = http.POST(body);
+
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 1000) {
+    lastPrint = millis();
+    Serial.printf("[센서] 현관문 %s · 거리 %.1fcm · Pi 응답 %d\n", doorOpen ? "열림" : "닫힘", distance, code);
+  }
 
   if (code == 200) {
     String res = http.getString();
@@ -126,6 +160,8 @@ void setup() {
   pinMode(PIN_DOOR_REED, INPUT_PULLUP);
   pinMode(PIN_INNER_REED, INPUT_PULLUP);
   pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_US_TRIG, OUTPUT);
+  pinMode(PIN_US_ECHO, INPUT);
   setBuzzer(false);
   ESP32PWM::allocateTimer(0);
   lockServo.setPeriodHertz(50);

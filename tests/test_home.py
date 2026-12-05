@@ -209,6 +209,23 @@ class Esp32IoTest(unittest.TestCase):
         self.assertEqual(self.home.state()["devices"], "virtual")
         self.assertEqual(self.home.state()["parts"], {})
 
+    def test_ultrasonic_distance_becomes_zone(self):
+        line, empty = config.ULTRASONIC_LINE_CM, config.ULTRASONIC_EMPTY_CM
+        mid = (line + empty) / 2
+
+        def send(cm, times=1):
+            for _ in range(times):
+                self.web.post("/api/io", json={"door_open": True, "inner_open": False, "distance_cm": cm})
+            return self.home.state()["sensors"]
+
+        self.assertEqual(send(mid, 2)["zone"], "entry")                  # 현관
+        self.assertTrue(self.home.state()["parts"]["radar"])
+        self.assertEqual(send(line - 1)["zone"], "entry")                # 한 번 튄 값은 무시
+        self.assertEqual(send(line - 1)["zone"], "living")               # 연달아 나오면 선 넘음
+        self.assertLess(self.home.state()["sensors"]["y_cm"], config.RADAR_ENTRY_MIN_CM)
+        self.assertEqual(send(-1, 2)["zone"], "none")                    # 반사 없음 = 비어 있음
+        self.assertEqual(send(empty + 5, 2)["zone"], "none")
+
     def test_io_refused_when_not_esp32_mode(self):
         web = create_app(Home(VirtualDevices(), {}, db_path=":memory:", apt_url="http://127.0.0.1:9")).test_client()
         self.assertEqual(web.post("/api/io", json={}).status_code, 409)
