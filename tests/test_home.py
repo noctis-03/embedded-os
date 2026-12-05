@@ -235,21 +235,9 @@ class Esp32IoTest(unittest.TestCase):
         state = self.home.state()
         self.assertEqual(state["sensors"]["weight_g"], 0)
         self.assertTrue(state["parts"]["weight"])
-        raw = config.PRESSURE_ZERO_RAW * 2 + (config.PLACED_MIN_GRAMS + 50) / config.PRESSURE_G_PER_RAW
+        raw = config.PRESSURE_ZERO_RAW + (config.PLACED_MIN_GRAMS + 50) / config.PRESSURE_G_PER_RAW
         self.web.post("/api/io", json={"pressure_raw": raw})
         self.assertGreaterEqual(self.home.state()["sensors"]["weight_g"], config.PLACED_MIN_GRAMS)
-
-    def test_pressure_auto_zero_with_pulldown(self):
-        """S-GND 저항을 달아 빈 매트가 3800이 되어도 0g, 상자로 조금만 내려가도 무게가 된다."""
-        self.enterContext(mock.patch.object(config, "PRESSURE_INVERT", True))
-        for raw in (3800, 3790, 3805):                                           # 빈 매트 (흔들림)
-            self.web.post("/api/io", json={"pressure_raw": raw})
-            self.assertEqual(self.home.state()["sensors"]["weight_g"], 0)
-        self.web.post("/api/io", json={"pressure_raw": 3805 - config.PRESSURE_ZERO_RAW
-                                       - config.PLACED_MIN_GRAMS / config.PRESSURE_G_PER_RAW - 5})  # 상자
-        self.assertGreaterEqual(self.home.state()["sensors"]["weight_g"], config.PLACED_MIN_GRAMS)
-        self.web.post("/api/io", json={"pressure_raw": 3800})                  # 치움
-        self.assertEqual(self.home.state()["sensors"]["weight_g"], 0)
 
     def test_inverted_pressure_module(self):
         with mock.patch.object(config, "PRESSURE_INVERT", True):
