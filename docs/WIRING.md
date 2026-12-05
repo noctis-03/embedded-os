@@ -65,7 +65,9 @@
 
 ## 101동 1203호 세대 도어락 → ESP32 (Wi-Fi로 Pi와 연동)
 
-세대 도어락은 **ESP32-WROOM-32E**가 맡는다 (`esp32/doorlock/doorlock.ino`). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
+세대 도어락은 **ESP32-WROOM-32E**가 맡는다 (`esp32/doorlock/doorlock.ino`). 보드는 **HG ESP32 DevKit V4**
+(Espressif ESP32-DevKitC V4와 같은 38핀 배치). 쓰는 핀 25·26·27·GND·13이 **왼쪽 줄에 모여 있다**
+(USB를 아래로 두고 칩을 위로 볼 때 왼쪽 줄, 위에서부터 3V3 · EN · VP · VN · 34 · 35 · 32 · 33 · **25 · 26 · 27** · 14 · 12 · **GND · 13** · D2 · D3 · CMD · 5V). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
 ESP32는 0.2초마다 `POST http://<Pi>:8200/api/io`로 리드 스위치 값을 보내고 돌아온 `locked`·`buzzer`대로 서보·부저를 움직인다.
 Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의 `HOME_IO = "esp32"`(기본).
 
@@ -99,6 +101,8 @@ S8050 다리 순서는 평평한 면을 보고 왼쪽부터 E·B·C.
 ### 처음 연결하기
 
 1. Arduino IDE → 보드 매니저에서 **esp32 (Espressif)** 설치, 보드는 **ESP32 Dev Module**.
+   포트가 안 보이면 보드의 USB 칩(CP2102 또는 CH340, 칩 글씨로 확인) 드라이버를 설치한다.
+   업로드가 `Connecting....`에서 멈추면 **BOOT 버튼을 누른 채** 기다렸다가 `Writing`이 뜨면 뗀다.
 2. 라이브러리 매니저에서 **ESP32Servo** (Kevin Harrington) 설치.
 3. 스케치 위쪽 `WIFI_SSID`·`WIFI_PASSWORD`·`PI_HOST`를 맞춘다.
    `run.py --hotspot`이면 기본값(`DEADLOCK-DEMO` / `12345678` / `10.42.0.1`) 그대로.
