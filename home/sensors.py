@@ -63,11 +63,16 @@ class VirtualDevices:
         pass
 
 
-def pressure_to_grams(raw: float) -> float:
-    """박막 압력 센서 값 → 대략 g (저울 아님. '놓였나'를 보는 용도)."""
-    if config.PRESSURE_INVERT:
-        raw = 4095 - raw
-    return max(0.0, raw - config.PRESSURE_ZERO_RAW) * config.PRESSURE_G_PER_RAW
+def pressure_level(raw: float) -> float:
+    """센서 값 → '눌린 정도' (클수록 세게 눌림). 이 모듈은 누를수록 값이 작아져서 뒤집는다."""
+    return 4095 - raw if config.PRESSURE_INVERT else raw
+
+
+def pressure_to_grams(raw: float, empty_level: float = 0.0) -> float:
+    """박막 압력 센서 값 → 대략 g (저울 아님. '놓였나'를 보는 용도).
+    empty_level: 빈 매트의 눌린 정도 (자동 영점). 거기서 PRESSURE_ZERO_RAW(흔들림 폭)보다 더 눌려야 무게로 친다."""
+    pressed = pressure_level(raw) - empty_level
+    return max(0.0, pressed - config.PRESSURE_ZERO_RAW) * config.PRESSURE_G_PER_RAW
 
 
 def ultrasonic_zone(cm: float) -> str:
@@ -93,6 +98,7 @@ class RemoteDevices(VirtualDevices):
         self.last_seen = None
         self.distance_cm = None                  # 초음파가 마지막으로 잰 거리 (모형 cm)
         self._zone_seen, self._zone_runs = None, 0
+        self.pressure_empty = None               # 자동 영점: 지금까지 본 가장 덜 눌린 값 = 빈 매트
 
     @property
     def real(self) -> bool:
@@ -106,7 +112,7 @@ class RemoteDevices(VirtualDevices):
             if distance_cm is not None:
                 self._ultrasonic(float(distance_cm))
             if pressure_raw is not None and float(pressure_raw) >= 0:
-                self.snap.weight_g = pressure_to_grams(float(pressure_raw))
+                self.snap.weight_g = self._pressure(float(pressure_raw))
         self.last_seen = time.monotonic()
         self.parts.update({part: True for part in self.REMOTE_PARTS})
         if distance_cm is not None:
@@ -114,6 +120,16 @@ class RemoteDevices(VirtualDevices):
         if pressure_raw is not None and float(pressure_raw) >= 0:
             self.parts["weight"] = True          # 화면의 '무게 매트' 칸 = 박막 압력 센서
         return {"locked": self.locked, "buzzer": self.buzzer}
+
+    def _pressure(self, raw: float) -> float:
+        """빈 매트 값을 스스로 기억한다 (S-GND 저항을 달면 빈 매트가 4095가 아니고, 저항마다 다르다).
+        가장 덜 눌린 값을 영점으로 → 상자가 있어도 영점이 올라가지 않는다."""
+        if not config.PRESSURE_AUTO_ZERO:
+            return pressure_to_grams(raw)
+        level = pressure_level(raw)
+        if self.pressure_empty is None or level < self.pressure_empty:
+            self.pressure_empty = level
+        return pressure_to_grams(raw, self.pressure_empty)
 
     def _ultrasonic(self, cm: float) -> None:
         """거리 → 구역. 같은 구역이 ULTRASONIC_STEADY번 연달아 나와야 바꾼다 (한 번 튄 값으로 알람이 울리지 않게)."""

@@ -55,7 +55,8 @@
   <g fill="#F59E0B"><circle cx="830" cy="160" r="6"/><circle cx="830" cy="270" r="6"/><circle cx="830" cy="380" r="6"/></g>
   <text x="900" y="222" font-size="13" fill="#DBEAFE" text-anchor="middle">압력 센서 모듈</text>
   <text x="900" y="318" font-size="13" font-weight="700" fill="#FDE68A" text-anchor="middle">DO 말고 AO</text>
-  <text x="760" y="300" font-size="12" fill="#6B7280" text-anchor="middle">저항 필요 없음</text>
+  <text x="760" y="300" font-size="12" fill="#6B7280" text-anchor="middle">상자를 올려도 늘 4095면</text>
+  <text x="760" y="318" font-size="12" font-weight="700" fill="#16A34A" text-anchor="middle">AO–GND에 100kΩ (갈·검·노)</text>
 
   <!-- ===== 확인 ===== -->
   <g font-size="14" fill="#111827">
