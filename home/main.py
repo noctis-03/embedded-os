@@ -218,7 +218,7 @@ def create_app(home: Home, inbox=None) -> Flask:
             return jsonify(ok=False, reason="세대 부품이 ESP32 모드가 아니에요 (config.HOME_IO)"), 409
         body = request.get_json(silent=True) or {}
         out = home.devices.report(body.get("door_open", False), body.get("inner_open", False),
-                                  body.get("distance_cm"))
+                                  body.get("distance_cm"), body.get("pressure_raw"))
         home.tick()
         return jsonify(ok=True, **out)
 

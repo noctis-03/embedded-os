@@ -6,7 +6,7 @@
 //                    중문 대신 초음파 거리 기준선으로 '거실 쪽 진입'을 본다 → USE_INNER_REED = false.
 // QR 확인·배송 판정은 Pi(home/)가 한다. 이 보드는 센서를 읽고 모터를 움직이기만 한다.
 //
-// 통신: 0.2초마다  POST http://<Pi>:8200/api/io  {"door_open":false,"inner_open":false,"distance_cm":23.4}
+// 통신: 0.2초마다  POST http://<Pi>:8200/api/io  {"door_open":false,"inner_open":false,"distance_cm":23.4,"pressure_raw":120}
 //       (distance_cm: 초음파가 잰 거리, 반사가 없으면 -1)
 //       응답        {"ok":true,"locked":true,"buzzer":false}
 // Pi와 연결이 끊기면 잠금 유지 + 부저 끔 (안전 쪽으로).
@@ -36,6 +36,7 @@ const bool SENSOR_TEST_ONLY = true;
 const bool USE_DOOR_REED  = true;    // 현관문 리드 스위치
 const bool USE_INNER_REED = false;   // 중문 리드 스위치 (중문이 없으면 false → 늘 '닫힘')
 const bool USE_ULTRASONIC = true;    // 초음파 SR01 (현관 구역 거리)
+const bool USE_PRESSURE   = true;    // 박막 압력 센서 (현관 바닥 '무게 매트', 택배 놓임)
 const bool USE_SERVO      = false;   // 서보 도어락 (방향 B에서는 Pi 모터 문을 쓰므로 false)
 // 부저 종류: 밑면에 초록 기판이 보이면 수동 부저(true) → 주파수로 울린다. 까맣게 막혀 있으면 능동 부저(false).
 // 수동 부저를 false로 두면 '딸깍' 소리만 난다.
@@ -49,6 +50,7 @@ const int PIN_SERVO      = 13;   // 도어락 서보 신호선
 const int PIN_BUZZER     = 27;   // 부저 (S8050 트랜지스터 회로)
 const int PIN_US_TRIG    = 32;   // 초음파 Trig
 const int PIN_US_ECHO    = 33;   // 초음파 Echo (SR01은 3.3V 전원이면 Echo도 3.3V라 바로 연결)
+const int PIN_PRESSURE    = 34;   // 박막 압력 센서 (아날로그 입력 전용 핀. 와이파이와 함께 쓰려면 32~39번만)
 const unsigned long US_TIMEOUT_US = 25000;     // 이 시간 안에 반사가 없으면 '없음' (약 4m)
 
 // 리드 스위치: 자석이 붙어 문이 닫혔을 때 나오는 값. 화면에서 열림/닫힘이 반대면 HIGH로 바꾼다.
@@ -125,6 +127,13 @@ float readDistanceCm() {
   return us * 0.0343 / 2.0;
 }
 
+// 박막 압력 센서 값 0~4095 (누를수록 커짐). 4번 읽어 평균.
+int readPressure() {
+  long sum = 0;
+  for (int i = 0; i < 4; i++) sum += analogRead(PIN_PRESSURE);
+  return sum / 4;
+}
+
 // 응답 JSON에서 "key":true 인지 본다 (공백 무시). 라이브러리 없이 간단히.
 bool jsonTrue(String body, const char* key) {
   body.replace(" ", "");
@@ -135,6 +144,7 @@ void poll() {
   bool doorOpen  = USE_DOOR_REED  && digitalRead(PIN_DOOR_REED)  != REED_CLOSED_LEVEL;
   bool innerOpen = USE_INNER_REED && digitalRead(PIN_INNER_REED) != REED_CLOSED_LEVEL;
   float distance = USE_ULTRASONIC ? readDistanceCm() : -2;   // -2: 초음파 안 씀
+  int pressure = USE_PRESSURE ? readPressure() : -1;
 
   HTTPClient http;
   http.setConnectTimeout(500);
@@ -145,13 +155,14 @@ void poll() {
   String body = String("{\"door_open\":") + (doorOpen ? "true" : "false") +
                 ",\"inner_open\":" + (innerOpen ? "true" : "false");
   if (USE_ULTRASONIC) body += String(",\"distance_cm\":") + String(distance, 1);
+  if (USE_PRESSURE) body += String(",\"pressure_raw\":") + pressure;
   body += "}";
   int code = http.POST(body);
 
   static unsigned long lastPrint = 0;
   if (millis() - lastPrint > 1000) {
     lastPrint = millis();
-    Serial.printf("[센서] 현관문 %s · 거리 %.1fcm · Pi 응답 %d\n", doorOpen ? "열림" : "닫힘", distance, code);
+    Serial.printf("[센서] 현관문 %s · 거리 %.1fcm · 압력 %d · Pi 응답 %d\n", doorOpen ? "열림" : "닫힘", distance, pressure, code);
   }
 
   if (code == 200) {
@@ -181,6 +192,7 @@ void setup() {
   digitalWrite(PIN_BUZZER, LOW);
   pinMode(PIN_US_TRIG, OUTPUT);
   pinMode(PIN_US_ECHO, INPUT);
+  analogSetPinAttenuation(PIN_PRESSURE, ADC_11db);   // 0~3.3V 전체를 읽는다
   setBuzzer(false);
   if (USE_SERVO) {                 // 서보를 안 쓰면 PWM 타이머를 잡지 않는다 (수동 부저 tone()과 겹치지 않게)
     ESP32PWM::allocateTimer(0);
@@ -204,10 +216,11 @@ void sensorTest() {
   bool doorOpen  = digitalRead(PIN_DOOR_REED)  != REED_CLOSED_LEVEL;
   bool innerOpen = digitalRead(PIN_INNER_REED) != REED_CLOSED_LEVEL;
   float distance = readDistanceCm();
-  Serial.printf("[시험] 현관문 %s · 중문 %s · 거리 %.1fcm\n",
+  int pressure = USE_PRESSURE ? readPressure() : -1;
+  Serial.printf("[시험] 현관문 %s · 중문 %s · 거리 %.1fcm · 압력 %d\n",
                 USE_DOOR_REED ? (doorOpen ? "열림" : "닫힘") : "안 씀",
                 USE_INNER_REED ? (innerOpen ? "열림" : "닫힘") : "안 씀",
-                USE_ULTRASONIC ? distance : -2.0f);
+                USE_ULTRASONIC ? distance : -2.0f, pressure);
 }
 
 void loop() {

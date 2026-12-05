@@ -32,6 +32,11 @@ ULTRASONIC_LINE_CM = 12          # 이보다 가까우면 거실 쪽 (기준선 
 ULTRASONIC_EMPTY_CM = 22         # 이보다 멀거나 반사가 없으면 비어 있음. 모형: 비었을 때 25.2~25.6cm (2026-12-05)
 ULTRASONIC_STEADY = 2            # 같은 구역이 이만큼 연달아 나와야 바꾼다 (0.2초 간격 → 0.4초, 튀는 값 무시)
 
+# ---- 박막 압력 센서 = 모형의 무게 매트 (ESP32 GPIO34, 값 0~4095) ----
+# 저울이 아니라 '놓였나'를 본다. 화면의 kg은 대략값: (값 - 영점) × 배율.
+PRESSURE_ZERO_RAW = 100          # 아무것도 없을 때 값보다 조금 크게 (시리얼 모니터 '압력'으로 확인)
+PRESSURE_G_PER_RAW = 1.0         # 값 1당 g. 택배 상자를 올렸을 때 값이 PLACED_MIN_GRAMS(200)을 넘게
+
 # ---- 방향 B: 세대 문 = 공동현관 모터 문 (같은 Pi의 로비폰이 돌린다) ----
 SHARED_LOBBY_DOOR = True         # 도어락 택배 QR이 통과하면 공동현관 모터 문도 연다
 LOBBY_DOOR_URL = "http://127.0.0.1:8000/api/door/open"

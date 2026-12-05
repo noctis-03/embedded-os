@@ -63,6 +63,11 @@ class VirtualDevices:
         pass
 
 
+def pressure_to_grams(raw: float) -> float:
+    """박막 압력 센서 값 → 대략 g (저울 아님. '놓였나'를 보는 용도)."""
+    return max(0.0, raw - config.PRESSURE_ZERO_RAW) * config.PRESSURE_G_PER_RAW
+
+
 def ultrasonic_zone(cm: float) -> str:
     if cm < 0 or cm >= config.ULTRASONIC_EMPTY_CM:
         return "none"
@@ -91,17 +96,21 @@ class RemoteDevices(VirtualDevices):
     def real(self) -> bool:
         return self.last_seen is not None and time.monotonic() - self.last_seen < config.ESP32_TIMEOUT_SECONDS
 
-    def report(self, door_open: bool, inner_open: bool, distance_cm=None) -> dict:
+    def report(self, door_open: bool, inner_open: bool, distance_cm=None, pressure_raw=None) -> dict:
         """ESP32가 보낸 리드 스위치 값과 초음파 거리. 돌려주는 값으로 ESP32가 부저(·서보)를 움직인다."""
         with self.lock:
             self.snap.door_open = bool(door_open)
             self.snap.inner_open = bool(inner_open)
             if distance_cm is not None:
                 self._ultrasonic(float(distance_cm))
+            if pressure_raw is not None and float(pressure_raw) >= 0:
+                self.snap.weight_g = pressure_to_grams(float(pressure_raw))
         self.last_seen = time.monotonic()
         self.parts.update({part: True for part in self.REMOTE_PARTS})
         if distance_cm is not None:
             self.parts["radar"] = True           # 화면의 '레이더' 칸 = 초음파 (레이더 대체)
+        if pressure_raw is not None and float(pressure_raw) >= 0:
+            self.parts["weight"] = True          # 화면의 '무게 매트' 칸 = 박막 압력 센서
         return {"locked": self.locked, "buzzer": self.buzzer}
 
     def _ultrasonic(self, cm: float) -> None:

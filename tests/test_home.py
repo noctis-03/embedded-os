@@ -229,6 +229,15 @@ class Esp32IoTest(unittest.TestCase):
         self.assertEqual(send(-1, 2)["zone"], "none")                    # 반사 없음 = 비어 있음
         self.assertEqual(send(empty + 5, 2)["zone"], "none")
 
+    def test_pressure_sensor_becomes_weight(self):
+        self.web.post("/api/io", json={"pressure_raw": config.PRESSURE_ZERO_RAW - 20})
+        state = self.home.state()
+        self.assertEqual(state["sensors"]["weight_g"], 0)
+        self.assertTrue(state["parts"]["weight"])
+        raw = config.PRESSURE_ZERO_RAW + (config.PLACED_MIN_GRAMS + 50) / config.PRESSURE_G_PER_RAW
+        self.web.post("/api/io", json={"pressure_raw": raw})
+        self.assertGreaterEqual(self.home.state()["sensors"]["weight_g"], config.PLACED_MIN_GRAMS)
+
     def test_io_refused_when_not_esp32_mode(self):
         web = create_app(Home(VirtualDevices(), {}, db_path=":memory:", apt_url="http://127.0.0.1:9")).test_client()
         self.assertEqual(web.post("/api/io", json={}).status_code, 409)

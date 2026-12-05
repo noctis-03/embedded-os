@@ -67,7 +67,7 @@
 
 세대 도어락은 **ESP32-WROOM-32E**가 맡는다 (`esp32/doorlock/doorlock.ino`). 보드는 **HG ESP32 DevKit V4**
 (Espressif ESP32-DevKitC V4와 같은 38핀 배치). 쓰는 핀 25·26·27·GND·13이 **왼쪽 줄에 모여 있다**
-(USB를 아래로 두고 칩을 위로 볼 때 왼쪽 줄, 위에서부터 3V3 · EN · VP · VN · 34 · 35 · **32 · 33 · 25 · 26 · 27** · 14 · 12 · **GND · 13** · D2 · D3 · CMD · 5V). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
+(USB를 아래로 두고 칩을 위로 볼 때 왼쪽 줄, 위에서부터 3V3 · EN · VP · VN · **34** · 35 · **32 · 33 · 25 · 26 · 27** · 14 · 12 · **GND · 13** · D2 · D3 · CMD · 5V). QR 확인·배송 판정은 그대로 Pi(`home/`)가 하고,
 ESP32는 0.2초마다 `POST http://<Pi>:8200/api/io`로 리드 스위치 값을 보내고 돌아온 `locked`·`buzzer`대로 서보·부저를 움직인다.
 Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의 `HOME_IO = "esp32"`(기본).
 
@@ -77,6 +77,7 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
 | **현관문 리드** | Keyestudio Reed Switch Sensor | VCC → 3V3 · GND → GND · S → **GPIO25** |
 | **중문 리드** (지금 안 씀) | SunFounder Reed Switch Module | VCC → 3V3 · GND → GND · DO → **GPIO26** (스케치 `USE_INNER_REED`) |
 | **초음파 (현관 구역)** | Keyestudio SR01 | VCC → **3V3** · GND → GND · Trig → **GPIO32** · Echo → **GPIO33** |
+| **무게 매트 (택배 놓임)** | 박막 압력 센서 | 선 2개짜리: 한쪽 → **3V3**, 다른 쪽 → **GPIO34** + 10kΩ → GND. 모듈(V·G·S/AO)이면 V → 3V3 · G → GND · S → **GPIO34** |
 | **부저** | SunFounder Active Buzzer (부품만) | 아래 트랜지스터 회로로 **GPIO27** |
 | ESP32 전원 | — | USB (보조배터리나 Pi USB 포트) |
 
@@ -89,6 +90,9 @@ Pi와 끊기면 잠금 유지 + 부저 끔. Pi 쪽 설정은 `home/config.py`의
   - 시리얼 모니터에 1초마다 `[센서] 현관문 … · 거리 …cm`가 찍힌다. 손을 넣어 보며 두 값을 정한다.
   - 와이파이 없이 배선부터 할 때는 스케치의 `SENSOR_TEST_ONLY = true` (기본): 0.5초마다 `[시험] 현관문 … · 거리 …cm`,
     켤 때 부저 0.2초. 배선이 끝나면 `false`로 바꿔 다시 업로드하고 Pi에 연결한다.
+  - 무게 매트: 저울이 아니라 '놓였나'를 본다. 시리얼 모니터의 `압력` 값(0~4095)을 보고 `home/config.py`의
+    `PRESSURE_ZERO_RAW`(빈 매트 값보다 조금 크게), `PRESSURE_G_PER_RAW`(상자를 올렸을 때 200g 넘게)를 맞춘다.
+    GPIO34는 와이파이와 함께 쓸 수 있는 아날로그 핀(32~39) 중 하나다.
   - SR01은 3.3V 전원이면 Echo도 3.3V라 ESP32에 바로 꽂는다. 3.3V에서 거리가 안 나오면(-1만) 5V 전원 + Echo에 저항 분압(1kΩ/2kΩ).
 - 핀을 바꾸면 스케치 위쪽 `PIN_...`만 고친다. GPIO 0·2·5·12·15(부팅 핀)와 34~39(입력 전용)는 출력에 쓰지 않는다.
 - 서보 각도는 스케치의 `SERVO_LOCKED_ANGLE` / `SERVO_OPEN_ANGLE`(0° / 90°)을 모형에 맞춘다.
