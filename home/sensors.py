@@ -1,7 +1,7 @@
 """세대 센서·출력 장치.
 
 VirtualDevices : 부품 없이 (개발 컴퓨터, 부품을 아직 안 붙인 Pi). 값은 테스트 패널이 /api/sensors 로 넣는다.
-RemoteDevices  : 세대 도어락 ESP32 (Wi-Fi). ESP32가 /api/io 로 리드 스위치 값을 보내고 도어락·부저 상태를 받아 간다.
+RemoteDevices  : 세대 도어락 ESP32 (Wi-Fi). ESP32가 /api/io 로 현관문 홀 센서 값을 보내고 도어락·부저 상태를 받아 간다.
                  ESP32가 안 붙어 있으면 VirtualDevices와 똑같다.
 HardwareDevices: Pi + 부품. 없는 부품은 건너뛰고 그 값만 가상으로 둔다 (부분 연결 가능).
   - HLK-LD2410C 레이더 (UART) → 현관/거실 구역
@@ -99,7 +99,7 @@ class RemoteDevices(VirtualDevices):
         return self.last_seen is not None and time.monotonic() - self.last_seen < config.ESP32_TIMEOUT_SECONDS
 
     def report(self, door_open: bool, inner_open: bool, distance_cm=None, pressure_raw=None) -> dict:
-        """ESP32가 보낸 리드 스위치 값과 초음파 거리. 돌려주는 값으로 ESP32가 부저(·서보)를 움직인다."""
+        """ESP32가 보낸 현관문 홀 센서 값과 초음파 거리. 돌려주는 값으로 ESP32가 부저(·서보)를 움직인다."""
         with self.lock:
             self.snap.door_open = bool(door_open)
             self.snap.inner_open = bool(inner_open)

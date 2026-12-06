@@ -1,6 +1,6 @@
 // 세대 도어락 ESP32 (101동 1203호 모형 현관)
 //
-// 하는 일: 현관문 리드 스위치와 초음파 거리(현관 구역, mmWave 레이더 대체)를 읽어 Pi 세대 모듈로 보내고,
+// 하는 일: 현관문 홀 센서와 초음파 거리(현관 구역, mmWave 레이더 대체)를 읽어 Pi 세대 모듈로 보내고,
 //          돌아온 상태대로 부저(와 서보 도어락, 쓰면)를 움직인다.
 // 지금 모형(방향 B): 문은 공동현관과 같은 Pi 모터 문을 함께 쓴다 → USE_SERVO = false.
 //                    중문 대신 초음파 거리 기준선으로 '거실 쪽 진입'을 본다 → USE_INNER_REED = false.
@@ -33,7 +33,7 @@ const int   PI_PORT       = 8200;              // 세대 모듈 포트
 const bool SENSOR_TEST_ONLY = true;
 
 // ---------- 쓰는 부품 (안 단 부품은 false: 빈 핀을 읽어 '열림'으로 오해하지 않게) ----------
-const bool USE_DOOR_REED  = true;    // 현관문 리드 스위치
+const bool USE_DOOR_REED  = true;    // 현관문 홀 센서 (변수 이름은 예전 리드 스위치 그대로)
 const bool USE_INNER_REED = false;   // 중문 리드 스위치 (중문이 없으면 false → 늘 '닫힘')
 const bool USE_ULTRASONIC = true;    // 초음파 SR01 (현관 구역 거리)
 const bool USE_PRESSURE   = true;    // 박막 압력 센서 (현관 바닥 '무게 매트', 택배 놓임)
@@ -44,7 +44,7 @@ const bool BUZZER_PASSIVE = true;
 const int  BUZZER_HZ      = 2700;    // 수동 부저 음 높이 (보통 2~4kHz에서 가장 크다)
 
 // ---------- 핀 (ESP32 GPIO) ----------
-const int PIN_DOOR_REED  = 25;   // 현관문 리드 스위치 (Keyestudio Reed Switch)
+const int PIN_DOOR_REED  = 25;   // 현관문 홀 센서 + 자석 (리드 스위치가 닫혀도 '열림'으로 읽혀 교체)
 const int PIN_INNER_REED = 26;   // 중문 리드 스위치 (SunFounder Reed Switch Module)
 const int PIN_SERVO      = 13;   // 도어락 서보 신호선
 const int PIN_BUZZER     = 27;   // 부저 (S8050 트랜지스터 회로)
@@ -53,7 +53,7 @@ const int PIN_US_ECHO    = 33;   // 초음파 Echo (SR01은 3.3V 전원이면 Ec
 const int PIN_PRESSURE    = 34;   // 박막 압력 센서 (아날로그 입력 전용 핀. 와이파이와 함께 쓰려면 32~39번만)
 const unsigned long US_TIMEOUT_US = 25000;     // 이 시간 안에 반사가 없으면 '없음' (약 4m)
 
-// 리드 스위치: 자석이 붙어 문이 닫혔을 때 나오는 값. 화면에서 열림/닫힘이 반대면 HIGH로 바꾼다.
+// 현관문 홀 센서(·중문 리드 스위치): 자석이 붙어 문이 닫혔을 때 나오는 값. 화면에서 열림/닫힘이 반대면 HIGH로 바꾼다.
 const int REED_CLOSED_LEVEL = LOW;
 
 // ---------- 서보 각도 (모형에 달고 맞춘다) ----------

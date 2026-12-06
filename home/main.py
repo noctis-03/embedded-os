@@ -213,7 +213,7 @@ def create_app(home: Home, inbox=None) -> Flask:
 
     @app.post("/api/io")
     def io():
-        """세대 도어락 ESP32: 리드 스위치 값·초음파 거리를 받고, 도어락(locked)·부저(buzzer) 상태를 돌려준다."""
+        """세대 도어락 ESP32: 홀 센서(현관문) 값·초음파 거리를 받고, 도어락(locked)·부저(buzzer) 상태를 돌려준다."""
         if not isinstance(home.devices, RemoteDevices):
             return jsonify(ok=False, reason="세대 부품이 ESP32 모드가 아니에요 (config.HOME_IO)"), 409
         body = request.get_json(silent=True) or {}

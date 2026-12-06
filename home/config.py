@@ -44,7 +44,7 @@ SHARED_LOBBY_DOOR = True         # 도어락 택배 QR이 통과하면 공동현
 LOBBY_DOOR_URL = "http://127.0.0.1:8000/api/door/open"
 
 # ---- 세대 부품을 누가 맡나 ----
-# "esp32": 세대 도어락 ESP32가 Wi-Fi로 리드 스위치·초음파·부저(·서보)를 맡는다 (esp32/doorlock/). 기본.
+# "esp32": 세대 도어락 ESP32가 Wi-Fi로 홀 센서·초음파·부저(·서보)를 맡는다 (esp32/doorlock/). 기본.
 # "gpio" : Pi GPIO에 직접 (python3 -m home.main --gpio 일 때만). 아래 핀 설정을 쓴다.
 HOME_IO = "esp32"
 ESP32_TIMEOUT_SECONDS = 3        # 이 시간 동안 ESP32 연락이 없으면 끊긴 것으로 본다
