@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시스템 시나리오 상세</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 팀 내부 설명 자료, 차분한 기술 문서
+   IDEA 인쇄해서 나눠 주는 A4 운영 절차서: 누가, 무엇을, 어디로, 무엇을 확인하나
+   PICTURE 폰·서버·로비폰·세대 모듈·ESP32를 잇는 시스템 지도
+   COLOUR 흰 바탕, 먹색 글자, 진한 파랑(정상 흐름), 빨강(거부·위반), 주황(오프라인·주의)
+   TYPE IBM Plex Sans KR + IBM Plex Mono(값과 경로)
+   LAYOUT 210mm 폭 한 단, 시나리오마다 단계 표 + 예외 표 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15191e,#e8eaed);--sub:light-dark(#555c66,#a6adb6);--line:light-dark(#d5d9de,#343a42);--soft:light-dark(#f3f5f7,#1b1f24);--blue:light-dark(#1d4fa8,#7fb0ff);--red:light-dark(#b3261e,#ff8a80);--amber:light-dark(#a25b00,#ffc266);--green:light-dark(#1f7a3d,#7fd49a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.sheet{max-width:210mm;margin:0 auto;padding:clamp(24px,5vw,56px) max(16px,5vw)}
+h1{font-size:clamp(30px,5vw,40px);line-height:1.15;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-size:22px;line-height:1.3;margin:40px 0 10px;padding-top:14px;border-top:2px solid var(--ink);break-after:avoid}
+h3{font-size:17px;margin:22px 0 6px;break-after:avoid}
+p{margin:0 0 12px}
+.meta{color:var(--sub);font-size:14px;margin-bottom:22px}
+.lead{font-size:18px;background:var(--soft);border-left:4px solid var(--blue);padding:14px 18px;margin:0 0 22px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:0 0 8px;padding:0;list-style:none}
+.toc a{color:var(--blue);text-decoration:none}
+figure{margin:20px 0;break-inside:avoid}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:14px;color:var(--sub);margin-top:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 16px}
+tr{break-inside:avoid}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600;border-top:1px solid var(--ink)}
+td.n{white-space:nowrap;font-weight:600;color:var(--blue);width:2.6em}
+td.w{white-space:nowrap;font-weight:600}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.r{color:var(--red);font-weight:600}
+.a{color:var(--amber);font-weight:600}
+.g{color:var(--green);font-weight:600}
+.note{font-size:14px;color:var(--sub)}
+.box{border:1px solid var(--line);padding:12px 16px;margin:12px 0 16px;break-inside:avoid}
+.box h3{margin-top:0}
+.states{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;font-size:14.5px}
+.states span{border:1px solid var(--line);padding:4px 10px;white-space:nowrap}
+.states i{font-style:normal;color:var(--sub)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}}
+@page{size:A4;margin:15mm 14mm}
+@media print{:root{color-scheme:light}body{font-size:10.5pt}.sheet{max-width:none;padding:0}h2{margin-top:22px}.toc{display:none}.lead{font-size:11.5pt}}
+</style>
+</head>
+<body>
+<main class="sheet">
+<h1>시스템 시나리오 상세</h1>
+<div class="meta">팀 데드락 · 비밀번호 없는 공동현관 출입 시스템 · 설명 자료</div>
+
+<p class="lead">시스템은 네 가지 흐름으로 움직인다. <b>방문자</b>는 입주민이 보낸 링크로 30초마다 바뀌는 QR을 받고, <b>택배기사</b>는 택배사가 서명한 10분짜리 QR을 받는다. 공동현관 로비폰은 택배 QR을 서버 없이도 확인하며, 실내 배송에 동의한 세대에서는 같은 QR로 세대 도어락까지 열고 현관 안에서만 움직이게 한다.</p>
+
+<ul class="toc">
+<li><a href="#map">구성</a></li><li><a href="#visit">A 방문자</a></li><li><a href="#parcel">B 택배</a></li><li><a href="#offline">C 오프라인</a></li><li><a href="#inner">D 실내 배송</a></li><li><a href="#except">예외 모음</a></li>
+</ul>
+
+<figure id="map">
+<svg viewBox="0 0 800 380" role="img" aria-label="폰, 택배사 서버, 단지 서버, 로비폰, 세대 모듈, ESP32의 연결 관계">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4">
+<rect x="10" y="20" width="150" height="58" rx="6"/>
+<rect x="10" y="160" width="150" height="58" rx="6"/>
+<rect x="10" y="300" width="150" height="58" rx="6"/>
+<rect x="320" y="20" width="160" height="58" rx="6"/>
+<rect x="320" y="160" width="160" height="58" rx="6"/>
+<rect x="320" y="300" width="160" height="58" rx="6"/>
+<rect x="630" y="20" width="160" height="58" rx="6"/>
+<rect x="630" y="160" width="160" height="58" rx="6"/>
+<rect x="630" y="300" width="160" height="58" rx="6"/>
+<line x1="160" y1="49" x2="318" y2="49" marker-end="url(#ar)"/>
+<line x1="160" y1="189" x2="318" y2="189" marker-end="url(#ar)"/>
+<line x1="160" y1="318" x2="318" y2="208" marker-end="url(#ar)"/>
+<line x1="400" y1="160" x2="400" y2="80" marker-end="url(#ar)"/>
+<line x1="482" y1="189" x2="628" y2="189" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<line x1="710" y1="160" x2="710" y2="80" marker-end="url(#ar)" style="stroke:var(--blue)"/>
+<line x1="482" y1="329" x2="628" y2="329" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<line x1="400" y1="300" x2="400" y2="220" marker-end="url(#ar)"/>
+<line x1="470" y1="300" x2="650" y2="220" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+</g>
+<g font-family="IBM Plex Sans KR, sans-serif" font-size="14" fill="currentColor" text-anchor="middle">
+<text x="85" y="46" font-weight="700">택배기사 폰</text><text x="85" y="66" font-size="12">오늘 배송·택배 QR</text>
+<text x="85" y="186" font-weight="700">방문자 폰</text><text x="85" y="206" font-size="12">링크·30초 QR</text>
+<text x="85" y="326" font-weight="700">입주민 폰</text><text x="85" y="346" font-size="12">초대 만들기·주문</text>
+<text x="400" y="46" font-weight="700">택배사 서버 :7000</text><text x="400" y="66" font-size="12">일정·QR 서명 발급</text>
+<text x="400" y="186" font-weight="700">단지 서버 :5000</text><text x="400" y="206" font-size="12">초대·사용 기록·폐기</text>
+<text x="400" y="326" font-weight="700">세대 모듈 :8200</text><text x="400" y="346" font-size="12">도어락·실내 배송 판정</text>
+<text x="710" y="46" font-weight="700">공동현관 문</text><text x="710" y="66" font-size="12">모터 (모형 문 하나)</text>
+<text x="710" y="186" font-weight="700">로비폰 :8000</text><text x="710" y="206" font-size="12">QR 판정·신호등·소리</text>
+<text x="710" y="326" font-weight="700">ESP32</text><text x="710" y="346" font-size="12">홀·초음파·압력·부저</text>
+<text x="239" y="40" font-size="12">QR 받기</text>
+<text x="239" y="180" font-size="12">공개키 등록</text>
+<text x="200" y="262" font-size="12" text-anchor="end">초대·주문</text>
+<text x="408" y="125" font-size="12" text-anchor="start">주문 전달</text>
+<text x="555" y="180" font-size="12">확인·기록·동기화</text>
+<text x="718" y="125" font-size="12" text-anchor="start" style="fill:var(--blue)">열기</text>
+<text x="555" y="320" font-size="12">센서값 0.2초 · 부저</text>
+<text x="392" y="262" font-size="12" text-anchor="end">폐기·동의 확인</text>
+<text x="585" y="282" font-size="12">문 열기 요청</text>
+</g>
+</svg>
+<figcaption>시스템 구성. 모형에서는 라즈베리파이 한 대가 단지 서버·택배사 서버·로비폰·세대 모듈을 모두 실행하고, 각 프로그램은 HTTP로만 통신한다. 방문자 폰과 택배기사 폰이 보여 주는 QR은 로비폰 카메라(시연에서는 iPad 카메라)가 읽는다. 점선 화살표는 모형에서만 쓰는 연결이다(세대 도어락 통과 시 같은 문을 연다).</figcaption>
+</figure>
+
+<h2>구성 요소</h2>
+<div class="scroll"><table>
+<thead><tr><th>구성 요소</th><th>실제로는</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td class="w">단지 서버</td><td>아파트 관리 서버</td><td>방문 초대와 기기 등록, 방문자 QR 확인, 택배 QR의 단지 전체 1회 사용·폐기, 출입 기록</td></tr>
+<tr><td class="w">택배사 서버</td><td>택배사 시스템</td><td>주문을 배송 일정에 배정, 택배 QR에 Ed25519 개인키로 서명해 발급</td></tr>
+<tr><td class="w">로비폰</td><td>공동현관 로비폰</td><td>QR 판정, 문 모터·신호등·스피커·OLED 제어, 오프라인 기록과 동기화</td></tr>
+<tr><td class="w">세대 모듈</td><td>세대 도어락</td><td>도어락 QR 판정, 실내 배송 상태 판정 (배송 중·위반·완료)</td></tr>
+<tr><td class="w">ESP32</td><td>세대 현관 센서</td><td>홀 센서(문 열림), 초음파(현관 구역·기준선), 압력 센서(물건 놓임), 부저</td></tr>
+</tbody></table></div>
+
+<h2 id="visit">시나리오 A. 방문자 출입</h2>
+<p>방문자 QR은 단지 서버에서만 확인한다. 입주민의 승인(초대)이 출발점이고, 링크를 처음 연 폰에만 QR이 나온다.</p>
+<div class="scroll"><table>
+<thead><tr><th>단계</th><th>누가</th><th>무엇을 하나</th><th>시스템이 확인·기록하는 것</th></tr></thead>
+<tbody>
+<tr><td class="n">A1</td><td class="w">입주민</td><td>폰에서 방문 시간을 고르고 초대를 만든다</td><td>단지 서버가 초대(동·호수·시작·끝 시각)를 만들고 공유 링크를 준다</td></tr>
+<tr><td class="n">A2</td><td class="w">입주민</td><td>링크를 문자나 메신저로 보낸다</td><td>링크에는 출입 권한이 없다. 아직 어떤 폰에도 묶이지 않았다</td></tr>
+<tr><td class="n">A3</td><td class="w">방문자 폰</td><td>링크를 처음 연다</td><td>폰이 꺼낼 수 없는 개인키(ECDSA P-256)를 만들고, 공개키만 서버에 등록한다. 서버는 이 공개키를 초대에 묶는다</td></tr>
+<tr><td class="n">A4</td><td class="w">방문자 폰</td><td>QR 화면을 띄운다</td><td>30초마다 <code>초대ID|시간칸</code>에 서명해 QR을 새로 그린다</td></tr>
+<tr><td class="n">A5</td><td class="w">로비폰</td><td>QR을 읽어 단지 서버에 보낸다</td><td>신호등 노랑. 서버가 초대·취소 여부·기기 등록·30초 칸(앞뒤 1칸 허용)·서명·동·방문 시간·사용 여부를 차례로 확인</td></tr>
+<tr><td class="n">A6</td><td class="w">로비폰</td><td>문을 연다</td><td>신호등 초록, 허용음, 문 3초 열림. 초대는 사용 처리되고 입주민에게 방문 알림, 출입 기록 저장</td></tr>
+</tbody></table></div>
+
+<h2 id="parcel">시나리오 B. 택배기사 출입 (온라인)</h2>
+<p>택배기사는 입주민의 응답 없이 들어갈 수 있어야 하므로, 택배사가 배송 정보에 서명해 발급하고 로비폰이 서명을 먼저 확인한다.</p>
+<div class="scroll"><table>
+<thead><tr><th>단계</th><th>누가</th><th>무엇을 하나</th><th>시스템이 확인·기록하는 것</th></tr></thead>
+<tbody>
+<tr><td class="n">B1</td><td class="w">입주민</td><td>쇼핑몰에서 주문하고 배송일을 고른다</td><td>택배사 서버가 배송일(오늘부터 7일 안)과 시간대를 정해 일정표에 넣는다</td></tr>
+<tr><td class="n">B2</td><td class="w">택배기사</td><td>배송 당일, 오늘 배송 목록에서 그 집의 QR 받기를 누른다</td><td>발급 조건: 취소 안 됨, 배송일이 오늘, 운송장당 하루 5회 이내. 배송 예정 시간은 보지 않는다(늦어도 받을 수 있게)</td></tr>
+<tr><td class="n">B3</td><td class="w">택배사 서버</td><td>QR을 만든다</td><td>본문(택배사·동·호수·유효시간·운송장)에 개인키로 서명. 유효시간은 받은 순간부터 10분</td></tr>
+<tr><td class="n">B4</td><td class="w">로비폰</td><td>QR을 읽는다</td><td>신호등 노랑, 화면에 판정 단계 체크리스트 표시</td></tr>
+<tr><td class="n">B5</td><td class="w">로비폰</td><td>① 택배사 서명</td><td>저장된 택배사 공개키로 서명 확인. 기기 안에서, 서버 없이</td></tr>
+<tr><td class="n">B6</td><td class="w">로비폰</td><td>② 동·유효시간</td><td>QR의 동이 이 로비폰의 동인지, 지금이 유효시간 안인지 (시계 오차 60초 허용)</td></tr>
+<tr><td class="n">B7</td><td class="w">로비폰</td><td>③ 이 로비폰 기록</td><td>이 로비폰에서 이미 쓴 QR인지</td></tr>
+<tr><td class="n">B8</td><td class="w">단지 서버</td><td>④ 단지 서버</td><td>단지 전체에서 처음인지, 폐기되지 않았는지. 사용 기록 저장</td></tr>
+<tr><td class="n">B9</td><td class="w">로비폰</td><td>문을 연다</td><td>신호등 초록, 허용음, 문 3초 열림. 출입 기록 저장</td></tr>
+</tbody></table></div>
+
+<h2 id="offline">시나리오 C. 네트워크가 끊긴 동안의 택배 출입</h2>
+<p>서버와 연결이 끊겨도 택배는 들어가야 한다. 로비폰은 기기 안에서 할 수 있는 확인만으로 문을 열고, 나중에 서버와 맞춰 본다.</p>
+<div class="scroll"><table>
+<thead><tr><th>단계</th><th>상황</th><th>로비폰의 동작</th></tr></thead>
+<tbody>
+<tr><td class="n">C1</td><td>단지 서버가 응답하지 않음</td><td>①~③(서명·동·유효시간·이 로비폰 기록)은 그대로 확인한다</td></tr>
+<tr><td class="n">C2</td><td>①~③ 통과</td><td><span class="a">④ 단계를 "연결 끊김 · 연결되면 맞춰 봐요"로 표시하고 문을 연다.</span> 이 QR을 사용됨으로 기록하고 올릴 목록에 넣는다</td></tr>
+<tr><td class="n">C3</td><td>연결이 돌아옴</td><td>쌓인 기록을 단지 서버에 올린다(동기화)</td></tr>
+<tr><td class="n">C4</td><td>다른 동에서 같은 QR이 이미 쓰였음</td><td><span class="r">"중복 사용 경고 (오프라인 중 사용)"</span>를 기록에 남기고 관리사무소가 확인한다</td></tr>
+</tbody></table></div>
+<p class="note">방문자 QR은 오프라인에서 열리지 않는다. 서명을 확인할 공개키가 단지 서버에만 있기 때문이다. 이때는 입주민이 기존 방식(월패드·앱)으로 원격으로 열어 줄 수 있다.</p>
+
+<h2 id="inner">시나리오 D. 실내 배송 (동의한 세대)</h2>
+<p>공동현관을 통과한 같은 택배 QR을 세대 도어락에 한 번 더 쓴다. 도어락이 열리면 세대 모듈이 배송 모드로 들어가 ESP32 센서값으로 기사의 행동을 판정한다.</p>
+<h3>D-1. 세대 도어락이 여는 조건 (순서대로)</h3>
+<div class="scroll"><table>
+<thead><tr><th>확인</th><th>내용</th><th>실패 시</th></tr></thead>
+<tbody>
+<tr><td class="w">QR 종류</td><td>방문자 QR이면 거부</td><td>방문자 QR은 공동현관에서만 써요</td></tr>
+<tr><td class="w">택배사 서명</td><td>로비폰과 같은 공개키로 확인</td><td>서명 불일치 (위조 의심)</td></tr>
+<tr><td class="w">동·호수·유효시간</td><td>QR의 동·호수가 이 세대인지, 유효시간 안인지</td><td>다른 동 택배 · 유효시간 지남</td></tr>
+<tr><td class="w">도어락 1회</td><td>이 도어락에서 이미 쓴 QR인지</td><td>도어락에서 이미 쓴 QR이에요</td></tr>
+<tr><td class="w">단지 서버</td><td>취소·폐기 여부와 입주민의 실내 배송 동의</td><td>취소된 주문의 QR이에요 · 현관 안 배송을 꺼 뒀어요 (문 앞에 두세요)</td></tr>
+<tr><td class="w">배송 중 여부</td><td>이미 다른 배송이 진행 중인지</td><td>이미 배송 중이에요</td></tr>
+</tbody></table></div>
+<p class="note">모형에는 문이 하나뿐이라, 도어락 QR이 통과하면 세대 모듈이 로비폰에 문을 열어 달라고 요청해 같은 모터 문을 세대 현관문으로 쓴다. 모형은 찍은 QR의 세대를 그 현관으로 본다.</p>
+
+<h3>D-2. 문이 열린 뒤의 판정</h3>
+<div class="states"><span>외출</span><i>→ 도어락 열림 →</i><span>배송 중</span><i>→ 문 닫힘 + 현관 비움 →</i><span class="g">배송 완료</span><i>/ 기준선 넘음 →</i><span class="r">위반</span></div>
+<div class="scroll"><table>
+<thead><tr><th>센서가 본 것</th><th>판정</th><th>시스템 동작</th></tr></thead>
+<tbody>
+<tr><td>도어락이 열렸는데 60초 안에 문을 안 엶</td><td>다시 잠금</td><td>배송 모드를 끝내고 잠근다</td></tr>
+<tr><td>홀 센서: 문 열림 · 초음파: 현관 구역</td><td>배송 중</td><td>정상. 실시간 기록에 남김</td></tr>
+<tr><td>압력 센서: 값이 기준보다 내려감</td><td>물건 놓임</td><td>"놓임" 표시</td></tr>
+<tr><td>초음파: 12cm보다 가까움 (기준선 = 중문 위치)</td><td class="r">위반</td><td>같은 구역이 두 번 연달아 나와야 판정을 바꾼다(튀는 값 무시). 부저, 입주민 알림, 그 QR(택배사·운송장)에 위반 기록</td></tr>
+<tr><td>현관에 60초 넘게 머묾</td><td class="a">주의</td><td>"현관에 60초 넘게 머물러요" 기록</td></tr>
+<tr><td>나간 뒤 문이 10초 넘게 열려 있음</td><td class="a">이상</td><td>"기사가 나갔는데 현관문이 열려 있어요" 기록</td></tr>
+<tr><td>문 닫힘 + 현관 비움</td><td class="g">배송 완료</td><td>완료 기록, 잠금</td></tr>
+</tbody></table></div>
+<p>ESP32는 0.2초마다 문 상태·거리·압력값을 세대 모듈에 보내고, 응답으로 부저를 켜고 끈다. 연속 5번 응답을 받지 못하면 연결이 끊긴 것으로 보고 <b>문을 열지 않고 잠금을 유지</b>한다.</p>
+
+<h2 id="except">예외 모음</h2>
+<div class="scroll"><table>
+<thead><tr><th>상황</th><th>어디서 막히나</th><th>화면·기록 문구</th></tr></thead>
+<tbody>
+<tr><td>방문자 링크를 다른 폰에서 연다</td><td>단지 서버 (기기 등록)</td><td>초대받지 않은 사람 안내, QR 안 나옴</td></tr>
+<tr><td>방문자 QR 화면을 캡처해 나중에 보여 준다</td><td>단지 서버 (30초 칸)</td><td class="r">만료된 QR (캡처 의심)</td></tr>
+<tr><td>방문자 QR을 직접 만들어 보여 준다</td><td>단지 서버 (서명)</td><td class="r">등록되지 않은 기기의 QR</td></tr>
+<tr><td>방문 시간 밖에 온다 · 다른 동에 간다</td><td>단지 서버</td><td>방문 시간이 아님 · 다른 동 방문</td></tr>
+<tr><td>택배 QR을 다시 보여 준다</td><td>로비폰 ③ 또는 단지 서버 ④</td><td class="r">이미 사용된 QR</td></tr>
+<tr><td>택배 QR의 호수를 고친다</td><td>로비폰 ① 서명</td><td class="r">서명 불일치 (위조 의심)</td></tr>
+<tr><td>등록되지 않은 택배사 QR</td><td>로비폰 ① 서명</td><td class="r">등록되지 않은 택배사</td></tr>
+<tr><td>받은 지 10분이 지난 택배 QR</td><td>로비폰 ② 유효시간</td><td>택배 QR 유효시간 지남</td></tr>
+<tr><td>다른 동 로비폰에 택배 QR</td><td>로비폰 ② 동</td><td>다른 동 택배</td></tr>
+<tr><td>취소된 주문</td><td>택배사 서버 (발급 거부) · 단지 서버 (폐기)</td><td>폐기된 택배 QR</td></tr>
+<tr><td>오프라인 중 두 동에서 같은 QR</td><td>동기화 때 단지 서버</td><td class="a">중복 사용 경고</td></tr>
+<tr><td>실내 배송에 동의하지 않은 집</td><td>세대 도어락</td><td>현관 안 배송을 꺼 뒀어요 (문 앞에 두세요)</td></tr>
+<tr><td>기사가 거실로 들어간다</td><td>세대 모듈 (초음파 기준선)</td><td class="r">위반 · 부저 · 입주민 알림</td></tr>
+<tr><td>ESP32 연결 끊김</td><td>ESP32 (연속 5회 실패)</td><td>잠금 유지</td></tr>
+</tbody></table></div>
+<p class="note">값의 근거: lobby/config.py (문 3초, 101동), courier_server/web.py (하루 5회, 7일), common/tokens.py (10분, 시계 오차 60초), common/visitor_token.py (30초, 앞뒤 1칸), home/config.py (60초, 10초, 기준선 12cm), esp32/doorlock.ino (0.2초, 5회).</p>
+</main>
+</body>
+</html>
